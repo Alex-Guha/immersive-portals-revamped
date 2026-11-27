@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -181,6 +182,10 @@ public final class IPShipThroughPortalSync {
                     sendStopTracking(player, synced);
                 } else if (!inSableRange(player, arrivalLevel, sub)) {
                     return false; // beyond Sable's range: still synced here while seen through a portal
+                } else if (!sub.getTrackingPlayers().contains(playerId)) {
+                    // within it, but Sable takes it over only at its next tick (handOverToSable); forgotten before that,
+                    // Sable sent a full sync and every entity on the ship was sent again: a car ridden onto it blinked
+                    return false;
                 }
                 return true;
             });
@@ -190,20 +195,29 @@ public final class IPShipThroughPortalSync {
 
         ServerLevel ownLevel = player.serverLevel();
         Map<UUID, ServerSubLevel> ownShips = null;
-        for (Map.Entry<UUID, Synced> entry : playerSynced.entrySet()) {
+        for (Iterator<Map.Entry<UUID, Synced>> it = playerSynced.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Synced> entry = it.next();
             UUID shipId = entry.getKey();
-            if (visible.containsKey(shipId)) {
-                continue;
-            }
+            ServerSubLevel sub = null;
             if (entry.getValue().dim.equals(ownLevel.dimension())) {
                 if (ownShips == null) {
                     ownShips = indexFor(ownLevel, new HashMap<>());
                 }
-                ServerSubLevel sub = ownShips.get(shipId);
-                if (sub != null && !sub.isRemoved() && inSableRange(player, ownLevel, sub)
-                    && !sub.getTrackingPlayers().contains(player.getUUID())) {
-                    continue; // came within Sable's range: its next tick takes the ship over (handOverToSable)
+                sub = ownShips.get(shipId);
+                if (sub != null && !sub.isRemoved() && sub.getTrackingPlayers().contains(player.getUUID())) {
+                    // Sable tracks it for them: its client copy is Sable's. Taken over here when they left this level
+                    // and back in the same tick (two portals crossed at once), Sable never saw them leave; a stop
+                    // packet removed the ship from their client for good, and anything they rode on it was left at
+                    // its plot coordinates, far out in the world
+                    it.remove();
+                    continue;
                 }
+            }
+            if (visible.containsKey(shipId)) {
+                continue;
+            }
+            if (sub != null && !sub.isRemoved() && inSableRange(player, ownLevel, sub)) {
+                continue; // came within Sable's range: its next tick takes the ship over (handOverToSable)
             }
             gone.add(shipId);
         }

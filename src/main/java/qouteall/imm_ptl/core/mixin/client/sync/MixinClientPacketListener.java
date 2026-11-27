@@ -161,6 +161,14 @@ public abstract class MixinClientPacketListener implements IEClientPlayNetworkHa
                 ci.cancel();
             }
         }
+        else if (java.util.Arrays.equals(entityPassengersSetS2CPacket_1.getPassengers(),
+            entity_1.getPassengers().stream().mapToInt(Entity::getId).toArray())) {
+            // Immersive Aeronautics: a packet that changes nothing is not applied. Vanilla takes every rider off and
+            // seats them again, and a rider taken off an entity on a Sable ship was put down where Sable puts a
+            // dismounting rider, for a frame: a player moved onto an elevator car's far copy by their own client, the
+            // server's packet seating them there came a tick later and moved them about
+            ci.cancel();
+        }
     }
     
     // for debug

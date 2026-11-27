@@ -164,7 +164,13 @@ public class ClientTeleportationManager {
         
         TeleportationUtil.Teleportation lastTeleportation = null;
         ResourceKey<Level> originalDim = client.player.level().dimension();
-        
+
+        // Immersive Aeronautics: a player seated on an elevator car moves onto its far copy the frame their eyes pass
+        // the plane (IPSeatedCrossingHandled vehicles exist only with Create, so the class is loaded only then)
+        if (client.player.getVehicle() instanceof qouteall.imm_ptl.core.compat.IPSeatedCrossingHandled) {
+            qouteall.imm_ptl.core.compat.create_integration.IPElevatorSeatCrossingClient.manage(realPartialTicks);
+        }
+
         if (lastPlayerEyePos != null) {
             for (int i = 0; i <= teleportLimitPerFrame; i++) {
                 TeleportationUtil.Teleportation teleportation = tryTeleport(realPartialTicks);

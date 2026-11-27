@@ -78,6 +78,8 @@ public final class IPElevatorPortals {
     }
 
     private static final Map<LevelAccessor, Map<ElevatorColumn.ColumnCoords, Link>> LINKS = new WeakHashMap<>();
+    /** The floors (level and place of each loaded contact) a linked group was last numbered with, by its pulley's column. */
+    private static final Map<LevelAccessor, Map<ElevatorColumn.ColumnCoords, List<String>>> NUMBERED_WITH = new WeakHashMap<>();
     /** Set while a column calls its linked column, so the call is not mirrored back. */
     private static boolean mirroring;
 
@@ -308,6 +310,23 @@ public final class IPElevatorPortals {
 
     /** A seat's rider changes copy once its head is this far past the plane (the band is twice this). */
     private static final double SEAT_MARGIN = 0.05;
+    /**
+     * A seated player's client moves them onto the other copy itself, the frame their eyes pass the plane
+     * ({@link IPElevatorSeatCrossingClient}); the server hands a player over by itself only once their eyes are this
+     * far past, should the client not have done it (its copy not there yet, say). Handed over by the server, the
+     * player's camera had run past the plane for several frames, showing the far side of the portal in the old level.
+     */
+    private static final double PLAYER_MARGIN = 0.5;
+    /**
+     * After a player's client moved them across, the server leaves them where their client put them this long: the
+     * client's car runs a little ahead of or behind the server's (by two blocks when the car was just sent back), and
+     * the server handing them back by its own car made the two fight.
+     */
+    private static final int CLIENT_CROSSING_TICKS = 20;
+    /** How far from the plane, by the server's car, a player's eyes may be when their client says they crossed it. */
+    private static final double CLIENT_CROSSING_RANGE = 4.0;
+    /** Server: the tick a player last crossed on their client. */
+    private static final Map<java.util.UUID, Integer> CLIENT_CROSSED = new HashMap<>();
     /** Height of a seated rider's head above the seat block's bottom. */
     private static final double SEAT_HEAD = 1.2;
 
@@ -337,9 +356,15 @@ public final class IPElevatorPortals {
                 if (seat == null || seat >= seats.size()) {
                     continue;
                 }
-                // the head's height in the pulley's frame
-                final double head = headY(from, seats.get(seat)) - (fromShaft == null ? 0 : fromShaft.shift().getY());
-                final int to = head < bottom - SEAT_MARGIN ? i + 1 : head > top + SEAT_MARGIN ? i - 1 : i;
+                // the head's height in the pulley's frame: a player's eyes, as their client crosses by them
+                final boolean player = rider instanceof net.minecraft.server.level.ServerPlayer;
+                if (player && crossedOnClientLately((net.minecraft.server.level.ServerPlayer) rider)) {
+                    continue;
+                }
+                final double head = (player ? eyeY(from, rider, seats.get(seat)) : headY(from, seats.get(seat)))
+                    - (fromShaft == null ? 0 : fromShaft.shift().getY());
+                final double margin = player ? PLAYER_MARGIN : SEAT_MARGIN;
+                final int to = head < bottom - margin ? i + 1 : head > top + margin ? i - 1 : i;
                 final AbstractContraptionEntity target = to == i ? null : to < 0 ? home : copies[to];
                 if (target == null || !(target.level() instanceof ServerLevel toLevel)) {
                     continue;
@@ -348,7 +373,7 @@ public final class IPElevatorPortals {
                 moveRider(rider, from, target, toLevel, seat, p -> {
                     final Vec3 inPulleyFrame = fromShaft == null ? p : fromShaft.fromFar(p);
                     return toShaft == null ? inPulleyFrame : toShaft.toFar(inPulleyFrame);
-                });
+                }, false);
             }
         }
     }
@@ -357,29 +382,164 @@ public final class IPElevatorPortals {
         return entity.toGlobalVector(new Vec3(seat.getX() + 0.5, seat.getY() + SEAT_HEAD, seat.getZ() + 0.5), 1.0f).y;
     }
 
-    private static void moveRider(final Entity rider, final AbstractContraptionEntity from, final AbstractContraptionEntity to,
-                                  final ServerLevel toLevel, final int seat, final java.util.function.UnaryOperator<Vec3> map) {
+    /** A rider's eye height in the entity's frame (where its seat puts them). */
+    static double eyeY(final AbstractContraptionEntity entity, final Entity rider, final BlockPos seat) {
+        final Vec3 at = entity.getPassengerPosition(rider, 1.0f);
+        return at == null ? headY(entity, seat) : at.y + rider.getEyeHeight();
+    }
+
+    /**
+     * @param clientMoved the player's client has moved them onto {@code to} already: the server follows without telling
+     *                    it (IP's own teleport for a crossing the client made, no forced teleport back)
+     * @return whether the rider was moved
+     */
+    private static boolean moveRider(final Entity rider, final AbstractContraptionEntity from, final AbstractContraptionEntity to,
+                                     final ServerLevel toLevel, final int seat, final java.util.function.UnaryOperator<Vec3> map,
+                                     final boolean clientMoved) {
         final Vec3 at = from.getPassengerPosition(rider, 1.0f); // in from's frame
         if (at == null) {
-            return;
+            return false;
         }
         // the seat's place on the other copy, in the world (a copy on a ship is in its plot)
         final Vec3 target = IPElevatorFrames.toWorld(toLevel, map.apply(at));
+        if (clientMoved && rider instanceof net.minecraft.server.level.ServerPlayer player) {
+            final Contraption contraption = to.getContraption();
+            if (contraption == null || seatTaken(to, player, seat)) {
+                return false;
+            }
+            ((qouteall.imm_ptl.core.ducks.IEServerPlayerEntity) player).ip_stopRidingWithoutTeleportRequest();
+            qouteall.imm_ptl.core.teleportation.ServerTeleportationManager.of(player.server)
+                .teleportPlayer(player, toLevel.dimension(), target.add(0, player.getEyeHeight(), 0));
+            final Map<java.util.UUID, Integer> seats = new HashMap<>(contraption.getSeatMapping());
+            seats.put(player.getUUID(), seat);
+            contraption.setSeatMapping(seats);
+            ((qouteall.imm_ptl.core.ducks.IEServerPlayerEntity) player).ip_startRidingWithoutTeleportRequest(to);
+            net.createmod.catnip.platform.CatnipServices.NETWORK.sendToClientsTrackingEntity(to,
+                new com.simibubi.create.content.contraptions.sync.ContraptionSeatMappingPacket(to.getId(), contraption.getSeatMapping()));
+            LOGGER.info("[IPElevator] seated {} crossed from {} {} to {} {} (seat {}) on their client", player.getName().getString(),
+                from.level().dimension().location(), from.getId(), to.level().dimension().location(), to.getId(), seat);
+            return true;
+        }
         rider.stopRiding();
         Entity moved = rider;
         if (rider instanceof net.minecraft.server.level.ServerPlayer player) {
             if (!IPCreateRiderTeleport.teleport(player, from, toLevel, target.x, target.y, target.z)) {
-                return;
+                return false;
             }
         } else {
             moved = qouteall.imm_ptl.core.teleportation.ServerTeleportationManager.teleportEntityGeneral(rider, target, toLevel);
             if (moved == null) {
-                return;
+                return false;
             }
         }
         to.addSittingPassenger(moved, seat);
         LOGGER.info("[IPElevator] seated {} handed from {} {} to {} {} (seat {})", moved.getName().getString(),
             from.level().dimension().location(), from.getId(), to.level().dimension().location(), to.getId(), seat);
+        return true;
+    }
+
+    private static boolean crossedOnClientLately(final net.minecraft.server.level.ServerPlayer player) {
+        final Integer at = CLIENT_CROSSED.get(player.getUUID());
+        if (at == null) {
+            return false;
+        }
+        if (player.server.getTickCount() - at > CLIENT_CROSSING_TICKS || player.server.getTickCount() < at) {
+            CLIENT_CROSSED.remove(player.getUUID());
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether someone other than {@code player} sits on that seat of {@code copy}. */
+    private static boolean seatTaken(final AbstractContraptionEntity copy, final Entity player, final int seat) {
+        for (final Entity other : copy.getPassengers()) {
+            final Integer at = copy.getContraption().getSeatMapping().get(other.getUUID());
+            if (other != player && at != null && at == seat) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The car ({@code index} -1) or far copy of a pulley's elevator on this client, or null. */
+    static @Nullable AbstractContraptionEntity clientCopy(final Level homeLevel, final BlockPos pulley, final int index) {
+        if (index < 0) {
+            return homeLevel.getBlockEntity(pulley) instanceof ElevatorPulleyBlockEntity be ? be.movedContraption : null;
+        }
+        return copyOf(CLIENT_COPIES, homeLevel.dimension(), pulley, index, IPElevatorPortalsClient::isLive);
+    }
+
+    /**
+     * Server: a seated player's client moved them from the car or copy {@code fromIndex} (-1: the car) of the pulley's
+     * elevator onto the next one, {@code toIndex}, as their eyes passed the plane between them. The server follows if
+     * that fits what it has (they sit on that copy, their eyes near that plane); else it puts the client back where the
+     * server has them.
+     */
+    static void onClientSeatedCrossing(final net.minecraft.server.level.ServerPlayer player, final ResourceKey<Level> homeDim,
+                                       final BlockPos pulleyPos, final int fromIndex, final int toIndex) {
+        final ServerLevel home = player.server.getLevel(homeDim);
+        final String refused = clientCrossingRefused(player, home, pulleyPos, fromIndex, toIndex);
+        if (refused == null) {
+            CLIENT_CROSSED.put(player.getUUID(), player.server.getTickCount());
+            return;
+        }
+        // the copy the client put them on: its riders as the server has them, so the client takes them off it first
+        // (else IP's forced teleport below carries that copy along into the player's level on the client)
+        final AbstractContraptionEntity clientVehicle = home == null || !(home.getBlockEntity(pulleyPos) instanceof ElevatorPulleyBlockEntity pulley) ? null
+            : toIndex < 0 ? pulley.movedContraption : copyOf(SERVER_COPIES, home.dimension(), pulleyPos, toIndex, ofServer(home));
+        LOGGER.info("[IPElevator] seated {} crossed from copy {} to {} of pulley {} on their client, refused: {}", player.getName().getString(),
+            fromIndex, toIndex, pulleyPos.toShortString(), refused);
+        if (player.getVehicle() instanceof AbstractContraptionEntity vehicle) {
+            // the client stays where the server has them: there, seated as they are
+            IPCreateRiderTeleport.teleport(player, clientVehicle, (ServerLevel) vehicle.level(), player.getX(), player.getY(), player.getZ());
+            qouteall.imm_ptl.core.network.PacketRedirection.sendRedirectedMessage(player, vehicle.level().dimension(),
+                new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(vehicle));
+            if (vehicle.getContraption() != null) {
+                net.createmod.catnip.platform.CatnipServices.NETWORK.sendToClient(player,
+                    new com.simibubi.create.content.contraptions.sync.ContraptionSeatMappingPacket(vehicle.getId(), vehicle.getContraption().getSeatMapping()));
+            }
+        } else {
+            IPCreateRiderTeleport.teleport(player, clientVehicle, player.serverLevel(), player.getX(), player.getY(), player.getZ());
+        }
+    }
+
+    /** Null if the server followed the client's crossing (or had made it already), else why not. */
+    private static @Nullable String clientCrossingRefused(final net.minecraft.server.level.ServerPlayer player, @Nullable final ServerLevel home,
+                                                          final BlockPos pulleyPos, final int fromIndex, final int toIndex) {
+        if (home == null || !home.isLoaded(pulleyPos) || !(home.getBlockEntity(pulleyPos) instanceof ElevatorPulleyBlockEntity pulley)) {
+            return "no pulley there";
+        }
+        final List<IPElevatorShaft> chain = ((IPElevatorPulley) pulley).ip$chain();
+        if (Math.abs(toIndex - fromIndex) != 1 || Math.min(fromIndex, toIndex) < -1 || Math.max(fromIndex, toIndex) >= chain.size()) {
+            return "not neighbours in a shaft of " + chain.size() + " portals";
+        }
+        final AbstractContraptionEntity from = fromIndex < 0 ? pulley.movedContraption : copyOf(SERVER_COPIES, home.dimension(), pulleyPos, fromIndex, ofServer(home));
+        final AbstractContraptionEntity to = toIndex < 0 ? pulley.movedContraption : copyOf(SERVER_COPIES, home.dimension(), pulleyPos, toIndex, ofServer(home));
+        if (from == null || to == null || !(to.level() instanceof ServerLevel toLevel) || from.getContraption() == null) {
+            return "no copy " + (from == null ? fromIndex : toIndex) + " here";
+        }
+        if (player.getVehicle() == to) {
+            return null; // handed over here already
+        }
+        if (player.getVehicle() != from) {
+            return "sits on " + (player.getVehicle() == null ? "nothing" : player.getVehicle().getId()) + " here, not " + from.getId();
+        }
+        final Integer seat = from.getContraption().getSeatMapping().get(player.getUUID());
+        if (seat == null || seat >= from.getContraption().getSeats().size()) {
+            return "no seat";
+        }
+        final IPElevatorShaft fromShaft = fromIndex < 0 ? null : chain.get(fromIndex);
+        final IPElevatorShaft toShaft = toIndex < 0 ? null : chain.get(toIndex);
+        final double eye = eyeY(from, player, from.getContraption().getSeats().get(seat)) - (fromShaft == null ? 0 : fromShaft.shift().getY());
+        final double plane = chain.get(Math.max(fromIndex, toIndex)).planeY();
+        if (Math.abs(eye - plane) > CLIENT_CROSSING_RANGE) {
+            return "eyes " + String.format(java.util.Locale.ROOT, "%.2f", eye - plane) + " from the plane here";
+        }
+        final boolean moved = moveRider(player, from, to, toLevel, seat, p -> {
+            final Vec3 inPulleyFrame = fromShaft == null ? p : fromShaft.fromFar(p);
+            return toShaft == null ? inPulleyFrame : toShaft.toFar(inPulleyFrame);
+        }, true);
+        return moved ? null : "the seat there is taken";
     }
 
     private static void tickClient(final Level level, final ElevatorPulleyBlockEntity pulley) {
@@ -577,6 +737,7 @@ public final class IPElevatorPortals {
     /** Client: a far copy arrived from the server; its car's pulley places it from now on. */
     public static void onClientFarCopy(final ControlledContraptionEntity copy, final IPElevatorFarCopy.FarInfo info) {
         CLIENT_COPIES.computeIfAbsent(info.homeDim(), k -> new HashMap<>()).put(new CopyKey(info.pulleyPos(), info.index()), copy);
+        IPElevatorPortalsClient.listenToTicks();
         // its floors: the server sends them only when they change, and a far copy has no pulley here to ask for them
         net.createmod.catnip.platform.CatnipServices.NETWORK.sendToServer(
             new com.simibubi.create.content.contraptions.elevator.ElevatorFloorListPacket.RequestFloorList(copy));
@@ -775,28 +936,49 @@ public final class IPElevatorPortals {
             fresh |= before == null || before.until() < now || !before.others().equals(others);
             byCoords.put(self.coords(), new Link(List.copyOf(others), now + LINK_TICKS));
         }
-        if (!fresh) {
-            return;
+        if (fresh) {
+            mirroring = true;
+            try {
+                for (final Member member : all) {
+                    if (!member.home()) {
+                        final ElevatorColumn farOne = ElevatorColumn.getOrCreate(member.level(), member.coords());
+                        farOne.gatherAll();
+                        farOne.namesListVersion++;
+                    }
+                }
+                final ElevatorColumn homeOne = ElevatorColumn.get(home, homeColumn);
+                if (homeOne != null) {
+                    homeOne.namesListVersion++;
+                }
+            } finally {
+                mirroring = false;
+            }
         }
-        mirroring = true;
-        try {
-            for (final Member member : all) {
-                if (!member.home()) {
-                    final ElevatorColumn farOne = ElevatorColumn.getOrCreate(member.level(), member.coords());
-                    farOne.gatherAll();
-                    farOne.namesListVersion++;
+        // numbered again whenever the group's floors change, not only when the link forms: a floor whose chunk loads
+        // later joins its column with the name it was saved with, which Create keeps (it numbers only floors without
+        // one), so the lowest floor of a column numbered alone kept "0" next to the group's own "0"
+        final List<String> floors = new ArrayList<>();
+        for (final Member member : all) {
+            final ElevatorColumn column = ElevatorColumn.get(member.level(), member.coords());
+            if (column != null) {
+                for (final BlockPos pos : column.getContacts()) {
+                    if (member.level().getBlockEntity(pos) instanceof ElevatorContactBlockEntity) {
+                        floors.add(member.level().dimension().location() + " " + pos.toShortString());
+                    }
                 }
             }
-            final ElevatorColumn homeOne = ElevatorColumn.get(home, homeColumn);
-            if (homeOne != null) {
-                homeOne.namesListVersion++;
-            }
-        } finally {
-            mirroring = false;
+        }
+        java.util.Collections.sort(floors);
+        final boolean floorsChanged = !floors.equals(NUMBERED_WITH.computeIfAbsent(home, k -> new HashMap<>()).put(homeColumn, floors));
+        if (!fresh && !floorsChanged) {
+            return;
         }
         final ElevatorColumn homeOne = ElevatorColumn.get(home, homeColumn);
         if (homeOne != null) {
             initNamesMerged(homeOne);
+        }
+        if (!fresh) {
+            return;
         }
         final StringBuilder text = new StringBuilder();
         for (final Member member : all.subList(1, all.size())) {
@@ -1073,6 +1255,18 @@ public final class IPElevatorPortals {
         final BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof ElevatorContactBlock block) {
             block.callToContactAndUpdate(column, state, level, pos, false);
+        }
+    }
+
+    /** Calls from clients. */
+    public static final class RemoteCallables {
+        private RemoteCallables() {
+        }
+
+        /** {@link IPElevatorSeatCrossingClient}: the player's client moved them onto the next copy at its plane. */
+        public static void seatedCrossed(final net.minecraft.server.level.ServerPlayer player, final ResourceKey<Level> homeDim,
+                                         final BlockPos pulley, final int fromIndex, final int toIndex) {
+            onClientSeatedCrossing(player, homeDim, pulley, fromIndex, toIndex);
         }
     }
 }

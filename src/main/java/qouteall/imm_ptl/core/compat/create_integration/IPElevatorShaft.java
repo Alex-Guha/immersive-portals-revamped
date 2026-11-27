@@ -56,6 +56,11 @@ public record IPElevatorShaft(UUID portalId, ResourceKey<Level> farDim, double p
         return new Vec3(Math.rint(v.x * 1.0e9) / 1.0e9, Math.rint(v.y * 1.0e9) / 1.0e9, Math.rint(v.z * 1.0e9) / 1.0e9);
     }
 
+    /** {@code v} of the far frame turned back into the pulley's frame (a direction or offset; no shift). */
+    public Vec3 unturn(final Vec3 v) {
+        return turns == 0 ? v : clean(turnOf(4 - turns).rotate(v));
+    }
+
     /** A point of the pulley's frame in the far frame. */
     public Vec3 toFar(final Vec3 pos) {
         return turn(pos).add(shift.getX(), shift.getY(), shift.getZ());

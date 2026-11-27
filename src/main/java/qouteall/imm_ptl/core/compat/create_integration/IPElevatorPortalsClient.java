@@ -103,6 +103,51 @@ public final class IPElevatorPortalsClient {
      */
     public static void beforeLevelRender() {
         DRAWN.clear(); // portal passes come after this level's entities and block entities, so none falls in between
+        placeAllCopies();
+    }
+
+    private static boolean tickListening;
+
+    /** Once a far copy exists on this client: {@link #afterClientTick} from then on. */
+    static void listenToTicks() {
+        if (!tickListening) {
+            tickListening = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(qouteall.imm_ptl.core.IPGlobal.PostClientTickEvent.class, e -> afterClientTick());
+        }
+    }
+
+    /**
+     * End of a client tick, after every level ticked: each far copy is put where its car is, and a player seated on a car
+     * or far copy on its seat with the vehicle's step this tick. Levels tick one after the other, and which comes first
+     * changes as the player crosses into another one: for a tick a far copy was placed from its car before the car moved
+     * (standing still for that tick, then catching up), and the rider stepped off the vehicle's step, a jump at the portal.
+     */
+    private static void afterClientTick() {
+        placeAllCopies();
+        final net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null || !(player.getVehicle() instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity vehicle)
+            || IPElevatorPortals.keep(vehicle) == null) {
+            return; // not a car or far copy of a shaft through portals
+        }
+        final net.minecraft.world.phys.Vec3[] places = IPElevatorSeatCrossingClient.seatPlaces(vehicle, player);
+        if (places == null || places[0].distanceToSqr(player.position()) > 0.25) {
+            return; // far from the seat (getting off, or Create moving them): left alone
+        }
+        if (IPElevatorFrames.isOnShip(vehicle)) {
+            // Sable seats a rider of an entity on a ship itself, by the ship's pose as it is drawn: set here as well, the
+            // rider was pulled between the two every tick and shook. Only their step this tick is the vehicle's.
+            final net.minecraft.world.phys.Vec3 step = places[0].subtract(places[1]);
+            player.xo = player.xOld = player.getX() - step.x;
+            player.yo = player.yOld = player.getY() - step.y;
+            player.zo = player.zOld = player.getZ() - step.z;
+            return;
+        }
+        qouteall.imm_ptl.core.McHelper.setPosAndLastTickPos(player, places[0], places[1]);
+        qouteall.imm_ptl.core.McHelper.updateBoundingBox(player);
+    }
+
+    /** Every far copy on this client where its car is, mapped through its portals. */
+    private static void placeAllCopies() {
         final java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
             java.util.Map<IPElevatorPortals.CopyKey, com.simibubi.create.content.contraptions.ControlledContraptionEntity>> copies =
             IPElevatorPortals.clientCopies();

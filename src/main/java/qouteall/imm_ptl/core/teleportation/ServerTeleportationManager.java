@@ -62,7 +62,10 @@ import qouteall.imm_ptl.core.compat.sable_integration.IPShipPortalTraversal;
 public class ServerTeleportationManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     
-    private final Set<Entity> teleportingEntities = new HashSet<>();
+    // Immersive Aeronautics: by identity, as entities are equal by id. A vehicle taken across is a new entity with the old
+    // one's id, and by id the new one counted as teleporting too: removed in the same tick (a Create seat away from its
+    // seat block discards itself), its removal was never sent, and the rider's client kept riding it, unable to move.
+    private final Set<Entity> teleportingEntities = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final WeakHashMap<Entity, Long> lastTeleportGameTime = new WeakHashMap<>();
     public boolean isFiringMyChangeDimensionEvent = false;
     public final WeakHashMap<ServerPlayer, WithDim<Vec3>> lastPosition = new WeakHashMap<>();
