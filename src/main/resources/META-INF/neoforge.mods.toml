@@ -178,6 +178,17 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
+# Sable 64-bit Physics Patch loads its own build of Sable's physics library in place of Sable's, as we load ours
+# (IPPhysicsBackend). Only one library can run: with theirs, ours steps aside and ships can no longer straddle portals,
+# and their library has none of the functions our portal physics calls.
+[[dependencies.ip_aeronautics]]
+modId="sable64bit"
+type="incompatible"
+reason="Sable 64-bit Physics Patch replaces the physics library of Sable, as Immersive Portals Revamped does, and only one of them can run: with it, ships cannot be partly through a portal. Remove Sable 64-bit Physics Patch."
+versionRange="*"
+ordering="NONE"
+side="BOTH"
+
 # The versions tested. A mod outside them still loads, but what we hook in it can stop working with nothing to show for
 # it (most compat injectors are require = 0), so players are told at load. The range names the versions warned about.
 # Sodium and Iris report "0.8.13+mc1.21.1": for a range that sorts after 0.8.13, so their ranges start at the next minor.
