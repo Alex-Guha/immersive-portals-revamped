@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 
 /**
  * Makes Sable's ship block-entity renderer draw into the render buffers of the pass being rendered.
@@ -21,9 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * ({@code IPGlobal.useSecondaryEntityVertexConsumer}) and flushes only that one, so block entities on ships
  * seen through a portal were written into the main buffers and drawn later by the main view: missing from
  * the portal view, and drawn with the main view's state over the player's own dimension (the block-entity
- * "ghosts" of a ship in the other dimension). Before each draw the field is pointed at
- * {@code Minecraft.renderBuffers()}, which IP swaps for the duration of a portal pass and which is the main
- * set otherwise.
+ * "ghosts" of a ship in the other dimension). Before each draw the field is pointed at the buffers of the
+ * level render in progress ({@code Minecraft.levelRenderer}'s): IP's secondary set in a portal pass, the main set
+ * otherwise, and Iris's shadow set in Iris's shadow pass. Not {@code Minecraft.renderBuffers()}: Iris swaps only the
+ * level renderer's buffers for its shadow pass, so a renderer another mod builds there on the shadow set (Iris Veil
+ * Compat draws ship block entities into the shadow map with the shadow camera's matrix in their poses) was moved to
+ * the main set, and the main view drew those block entities where the shadow camera put them.
  */
 @Mixin(
     targets = "dev.ryanhcode.sable.mixinhelpers.sublevel_render.vanilla.VanillaSubLevelBlockEntityRenderer",
@@ -41,7 +45,10 @@ public class MixinSableBlockEntityRenderer_CurrentBuffers {
         require = 0
     )
     private void ip_useCurrentRenderBuffers(CallbackInfo ci) {
-        RenderBuffers current = Minecraft.getInstance().renderBuffers();
+        if (!(Minecraft.getInstance().levelRenderer instanceof IEWorldRenderer levelRenderer)) {
+            return;
+        }
+        RenderBuffers current = levelRenderer.ip_getRenderBuffers();
         if (current != null && current != this.renderBuffers) {
             this.renderBuffers = current;
         }
