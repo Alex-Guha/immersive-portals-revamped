@@ -29,6 +29,7 @@ See "Building from source" in the [README](README.md). For work that doesn't tou
 | `natives/` | The physics library (Rust): Sable's, with IPSable's changes and ours, and a vendored copy of the Rapier engine |
 | `scripts/` | Build helpers and checks: physics libraries, nested dependencies, licence list, file headers, mixin targets, the static checks (`check.sh`), the weekly dependency check |
 | `changelog/` | Changes per release, one file per minor version |
+| `guides/` | Guides for contributors and addon developers, including designs the maintainer would take pull requests for but doesn't plan to build ([index](guides/README.md)) |
 | `.github/workflows/` | CI: the build and checks on every push and pull request, the maintainer's headless test suite, the weekly dependency check |
 
 Some code comments cite `docs/...`: those are the maintainer's notes, which are not public. Every comment should explain itself without them.
