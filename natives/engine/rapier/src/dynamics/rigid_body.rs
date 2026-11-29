@@ -734,6 +734,23 @@ impl RigidBody {
         }
     }
 
+    /// IPL atlas: the gravity this body falls with in place of the world's (`None`: the world's).
+    pub fn gravity_override(&self) -> Option<Vector> {
+        self.forces.gravity_override
+    }
+
+    /// IPL atlas: sets the gravity this body falls with in place of the world's (`None`: the world's).
+    pub fn set_gravity_override(&mut self, gravity: Option<Vector>, wake_up: bool) {
+        if self.forces.gravity_override != gravity {
+            if wake_up && self.activation.sleeping {
+                self.changes.insert(RigidBodyChanges::SLEEP);
+                self.activation.sleeping = false;
+            }
+
+            self.forces.gravity_override = gravity;
+        }
+    }
+
     /// The dominance group of this rigid-body.
     pub fn dominance_group(&self) -> i8 {
         self.dominance.0

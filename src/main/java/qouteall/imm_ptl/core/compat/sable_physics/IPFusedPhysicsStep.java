@@ -9,6 +9,7 @@ import dev.ryanhcode.sable.api.physics.object.ArbitraryPhysicsObject;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelObserver;
+import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.physics.impl.rapier.RapierPhysicsPipeline;
 import dev.ryanhcode.sable.platform.SableEventPublishPlatform;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -19,9 +20,11 @@ import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.mixin_sable.IPSubLevelContainerAccessor;
 import qouteall.imm_ptl.core.compat.mixin_sable.IPSubLevelPhysicsSystemAccessor;
+import qouteall.imm_ptl.core.compat.sable_physics.IPSablePhysicsLoopHooks.Point;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -67,6 +70,26 @@ public final class IPFusedPhysicsStep {
     public static boolean stepWorld = true;
 
     private static final List<Entry> COLLECTED = new ArrayList<>();
+
+    /**
+     * A ship added to a level during an earlier level's part of the fused substeps (Cosmonautics builds a ship in deep
+     * space from the Overworld's physics event). In Sable's own order that level's physics tick came after, and its
+     * head took the ship's {@code lastPose}; here that head ran before the ship existed.
+     */
+    private static final class Late {
+        final ServerSubLevel ship;
+        final SubLevelPhysicsSystem target;
+        boolean taken;
+
+        Late(final ServerSubLevel ship, final SubLevelPhysicsSystem target) {
+            this.ship = ship;
+            this.target = target;
+        }
+    }
+
+    private static final List<Late> LATE = new ArrayList<>();
+    /** The entries of the fused substeps running now, else null. */
+    private static @Nullable List<Entry> stepping;
     private static boolean driving;
     // Weak: singleplayer starts a new server per world in the same JVM, with tick counts restarting at 0.
     private static WeakReference<MinecraftServer> lastServer = new WeakReference<>(null);
@@ -171,7 +194,66 @@ public final class IPFusedPhysicsStep {
         return List.copyOf(((IPSubLevelContainerAccessor) container).ip_getObservers());
     }
 
+    /**
+     * Tail of {@code SubLevelPhysicsSystem.onSubLevelAdded}: notes a ship added to {@code target}'s level while an
+     * earlier level's phase of the fused substeps runs ({@link Late}).
+     */
+    public static void onSubLevelAdded(final SubLevelPhysicsSystem target, final SubLevel subLevel) {
+        final List<Entry> entries = stepping;
+        if (entries == null || !(subLevel instanceof final ServerSubLevel ship)) {
+            return;
+        }
+        final int creator = indexOf(entries, SubLevelPhysicsSystem.currentlySteppingSystem);
+        final int own = indexOf(entries, target);
+        if (creator >= 0 && own > creator) {
+            LATE.add(new Late(ship, target));
+        }
+    }
+
+    private static int indexOf(final List<Entry> entries, @Nullable final SubLevelPhysicsSystem system) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).system() == system) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Takes the {@code lastPose} of the late ships of {@code system}'s level (all of them when null), as the head of
+     * that level's physics tick would have in Sable's order: before its next phase here, or at the end of the step.
+     * At the end their {@code lastPose} also gets their rotation point, which their first mass update may have set
+     * since: the client starts a new ship from {@code lastPose} and pose, and extrapolates from the pair.
+     */
+    private static void takeLatePoses(@Nullable final SubLevelPhysicsSystem system) {
+        for (final Late late : LATE) {
+            if (late.ship.isRemoved() || (system != null && late.target != system)) {
+                continue;
+            }
+            if (!late.taken) {
+                late.taken = true;
+                late.ship.updateLastPose();
+                LOGGER.info("[IPPhysics] ship {} added to {} during another dimension's physics: its last pose taken as in Sable's order",
+                        late.ship.getUniqueId(), late.ship.getLevel().dimension().location());
+            }
+            if (system == null && late.ship.lastPose() instanceof final Pose3d last) {
+                last.rotationPoint().set(late.ship.logicalPose().rotationPoint());
+            }
+        }
+    }
+
     private static void stepAll(final List<Entry> entries) {
+        stepping = entries;
+        try {
+            stepAllInner(entries);
+        } finally {
+            stepping = null;
+            takeLatePoses(null);
+            LATE.clear();
+        }
+    }
+
+    private static void stepAllInner(final List<Entry> entries) {
         final int substeps = entries.get(0).system().getConfig().substepsPerTick;
         if (!loggedSubsteps) {
             for (final Entry entry : entries) {
@@ -194,15 +276,21 @@ public final class IPFusedPhysicsStep {
         }
         final int armedIndex = armed;
 
+        final boolean hooks = IPSablePhysicsLoopHooks.any();
         for (final Entry entry : entries) {
-            guarded(entry, () -> entry.system().getPipeline().prePhysicsTicks());
+            guarded(entry, () -> {
+                if (hooks) {
+                    IPSablePhysicsLoopHooks.before(Point.HEAD, entry.system(), entry.container(), null, timeStep, null);
+                }
+                entry.system().getPipeline().prePhysicsTicks();
+            });
         }
 
         for (int substep = 0; substep < substeps; substep++) {
             for (final Entry entry : entries) {
                 // As in Sable: currentSubstep is set before the phases (getPartialPhysicsTick reads it).
                 ((IPSubLevelPhysicsSystemAccessor) entry.system()).ip_setCurrentSubstep(substep);
-                guarded(entry, () -> preSubstep(entry, timeStep));
+                guarded(entry, () -> preSubstep(entry, timeStep, hooks));
             }
 
             SubLevelPhysicsSystem.IN_PHYSICS_STEP = true;
@@ -213,7 +301,13 @@ public final class IPFusedPhysicsStep {
                     guarded(entry, () -> {
                         stepWorld = last;
                         try {
+                            if (hooks) {
+                                IPSablePhysicsLoopHooks.before(Point.STEP, entry.system(), entry.container(), null, timeStep, null);
+                            }
                             entry.system().getPipeline().physicsTick(timeStep);
+                            if (hooks) {
+                                IPSablePhysicsLoopHooks.after(Point.STEP, entry.system(), entry.container(), null, timeStep, null);
+                            }
                         } finally {
                             stepWorld = true;
                         }
@@ -224,69 +318,95 @@ public final class IPFusedPhysicsStep {
             }
 
             for (final Entry entry : entries) {
-                guarded(entry, () -> postSubstep(entry, timeStep));
+                guarded(entry, () -> postSubstep(entry, timeStep, hooks));
             }
         }
 
         for (final Entry entry : entries) {
             guarded(entry, () -> entry.system().getPipeline().postPhysicsTicks());
             ((IPSubLevelPhysicsSystemAccessor) entry.system()).ip_setCurrentSubstep(substeps);
+            if (hooks) {
+                guarded(entry, () -> IPSablePhysicsLoopHooks.after(Point.TAIL, entry.system(), entry.container(), null, timeStep, null));
+            }
         }
     }
 
     /**
-     * The first half of one iteration of Sable's {@code tickPipelinePhysics} loop, up to the pipeline step.
+     * The first half of one iteration of Sable's {@code tickPipelinePhysics} loop, up to the pipeline step, with other
+     * mods' hooks into that loop at the same calls ({@link IPSablePhysicsLoopHooks}).
      */
-    private static void preSubstep(final Entry entry, final double timeStep) {
+    private static void preSubstep(final Entry entry, final double timeStep, final boolean hooks) {
         final SubLevelPhysicsSystem system = entry.system();
         final ServerSubLevelContainer container = entry.container();
 
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved()) continue;
+            if (hooks) IPSablePhysicsLoopHooks.before(Point.BEGIN, system, container, subLevel, timeStep, null);
             subLevel.prePhysicsTickBegin();
+            if (hooks) IPSablePhysicsLoopHooks.after(Point.BEGIN, system, container, subLevel, timeStep, null);
         }
 
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved()) continue;
+            if (hooks) IPSablePhysicsLoopHooks.before(Point.MASS, system, container, subLevel, timeStep, null);
             subLevel.updateMergedMassData((float) system.getPartialPhysicsTick());
+            if (hooks) IPSablePhysicsLoopHooks.after(Point.MASS, system, container, subLevel, timeStep, null);
         }
 
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved()) continue;
+            if (hooks) IPSablePhysicsLoopHooks.before(Point.PRE, system, container, subLevel, timeStep, null);
             subLevel.prePhysicsTick(system, system.getPhysicsHandle(subLevel), timeStep);
+            if (hooks) IPSablePhysicsLoopHooks.after(Point.PRE, system, container, subLevel, timeStep, null);
         }
 
+        if (hooks) IPSablePhysicsLoopHooks.before(Point.PRE_EVENT, system, container, null, timeStep, null);
         SableEventPublishPlatform.INSTANCE.prePhysicsTick(system, timeStep);
+        if (hooks) IPSablePhysicsLoopHooks.after(Point.PRE_EVENT, system, container, null, timeStep, null);
 
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved()) continue;
+            if (hooks) IPSablePhysicsLoopHooks.before(Point.FORCES, system, container, subLevel, timeStep, null);
             subLevel.applyQueuedForces(system, system.getPhysicsHandle(subLevel), timeStep);
+            if (hooks) IPSablePhysicsLoopHooks.after(Point.FORCES, system, container, subLevel, timeStep, null);
         }
     }
 
     /**
      * The second half of one iteration of Sable's {@code tickPipelinePhysics} loop, after the pipeline step.
      */
-    private static void postSubstep(final Entry entry, final double timeStep) {
+    private static void postSubstep(final Entry entry, final double timeStep, final boolean hooks) {
         final SubLevelPhysicsSystem system = entry.system();
+        final ServerSubLevelContainer container = entry.container();
         final IPSubLevelPhysicsSystemAccessor access = (IPSubLevelPhysicsSystemAccessor) system;
 
-        entry.container().processSubLevelRemovals();
-        access.ip_updateAllPoses(entry.container());
+        if (hooks) IPSablePhysicsLoopHooks.before(Point.REMOVALS, system, container, null, timeStep, null);
+        container.processSubLevelRemovals();
+        if (hooks) IPSablePhysicsLoopHooks.after(Point.REMOVALS, system, container, null, timeStep, null);
+        if (hooks) IPSablePhysicsLoopHooks.before(Point.POSES, system, container, null, timeStep, null);
+        access.ip_updateAllPoses(container);
+        if (hooks) IPSablePhysicsLoopHooks.after(Point.POSES, system, container, null, timeStep, null);
 
         final Collection<ArbitraryPhysicsObject> wakeUps = access.ip_getQueuedWakeUps();
         for (final ArbitraryPhysicsObject object : wakeUps) {
+            if (hooks) IPSablePhysicsLoopHooks.before(Point.WAKE, system, container, null, timeStep, object);
             object.wakeUp();
+            if (hooks) IPSablePhysicsLoopHooks.after(Point.WAKE, system, container, null, timeStep, object);
         }
         wakeUps.clear();
 
+        if (hooks) IPSablePhysicsLoopHooks.before(Point.POST_EVENT, system, container, null, timeStep, null);
         SableEventPublishPlatform.INSTANCE.postPhysicsTick(system, timeStep);
+        if (hooks) IPSablePhysicsLoopHooks.after(Point.POST_EVENT, system, container, null, timeStep, null);
     }
 
     /**
      * Sable's crash report for its physics tick, naming the level whose phase failed.
      */
     private static void guarded(final Entry entry, final Runnable phase) {
+        if (!LATE.isEmpty()) {
+            takeLatePoses(entry.system());
+        }
         SubLevelPhysicsSystem.currentlySteppingSystem = entry.system();
         try {
             phase.run();

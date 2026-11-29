@@ -169,6 +169,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_cre
             let handle = create_rope_body(
                 &mut sim_data,
                 universal_drag,
+                scene.world.gravity_override_for(scene.chart),
                 coordinate,
                 point_radius as Real,
                 scene.chart,
@@ -261,6 +262,7 @@ fn add_rope_joint(
 fn create_rope_body(
     sim_data: &mut SimulationSceneData,
     universal_drag: Real,
+    gravity_override: Option<Vec3>,
     coordinate: Vec3,
     point_radius: Real,
     chart: crate::scene::ChartId,
@@ -273,6 +275,7 @@ fn create_rope_body(
 
     rigid_body.set_linear_damping(universal_drag);
     rigid_body.set_angular_damping(universal_drag);
+    rigid_body.set_gravity_override(gravity_override, false);
 
     let handle = sim_data.rigid_body_set.insert(rigid_body);
     let collider = ColliderBuilder::new(SharedShape::cuboid(
@@ -472,6 +475,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_add
         let handle = create_rope_body(
             &mut sim_data,
             universal_drag,
+            scene.world.gravity_override_for(strand_chart),
             Vec3::new(x as Real, y as Real, z as Real),
             point_radius,
             strand_chart,

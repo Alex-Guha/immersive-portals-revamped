@@ -933,6 +933,9 @@ pub struct RigidBodyForces {
     /// Are gyroscopic forces enabled for this rigid-body?
     #[cfg(feature = "dim3")]
     pub gyroscopic_forces_enabled: bool,
+    /// IPL atlas: the gravity this body falls with, in place of the gravity the world steps
+    /// with (one world holds every dimension, and dimensions can differ in gravity).
+    pub gravity_override: Option<Vector>,
 }
 
 impl Default for RigidBodyForces {
@@ -944,6 +947,7 @@ impl Default for RigidBodyForces {
             gravity_scale: 1.0,
             user_force: Vector::ZERO,
             user_torque: 0.0,
+            gravity_override: None,
         };
 
         #[cfg(feature = "dim3")]
@@ -954,6 +958,7 @@ impl Default for RigidBodyForces {
             user_force: Vector::ZERO,
             user_torque: AngVector::ZERO,
             gyroscopic_forces_enabled: false,
+            gravity_override: None,
         };
     }
 }
@@ -979,6 +984,7 @@ impl RigidBodyForces {
     /// Adds to `self` the gravitational force that would result in a gravitational acceleration
     /// equal to `gravity`.
     pub fn compute_effective_force_and_torque(&mut self, gravity: Vector, mass: Vector) {
+        let gravity = self.gravity_override.unwrap_or(gravity);
         self.force = self.user_force + gravity * mass * self.gravity_scale;
         self.torque = self.user_torque;
     }

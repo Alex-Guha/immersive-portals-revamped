@@ -173,10 +173,21 @@ pub struct WorldCore {
     pub manifold_info_map: Arc<SableManifoldInfoMap>,
     pub chart_buffers: Arc<ChartBuffers>,
     pub ground_handle: RigidBodyHandle,
-    /// Gravity the world actually steps with (first chart wins — assert-uniform,
-    /// spec v3 §5 gravity decision (a)).
+    /// Gravity the world steps with: the first chart's. Bodies of a chart whose gravity
+    /// differs fall with their own (`gravity_override_for`).
     pub world_gravity: Vec3,
+    /// Each chart's gravity, as Sable gave it for that dimension.
+    pub chart_gravity: DashMap<ChartId, Vec3>,
     pub next_chart: AtomicUsize,
+}
+
+impl WorldCore {
+    /// The gravity a body of `chart` must fall with in place of the world's, or `None` when the
+    /// chart's gravity is the world's (bit for bit: those bodies then step exactly as before).
+    pub fn gravity_override_for(&self, chart: ChartId) -> Option<Vec3> {
+        let gravity = *self.chart_gravity.get(&chart)?;
+        (gravity != self.world_gravity).then_some(gravity)
+    }
 }
 
 /// A physics scene handle as seen by Java. Since the atlas merge (spec v3 §2.1)

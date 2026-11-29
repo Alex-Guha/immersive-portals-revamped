@@ -48,6 +48,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_cre
     rigid_body.set_rotation(quat, false);
 
     with_handle(handle, |scene| {
+        rigid_body.set_gravity_override(scene.world.gravity_override_for(scene.chart), false);
         let mut sim_data = scene.sim_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         let sim_data = &mut *sim_data;
         let mut sable_data = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -425,13 +425,6 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
     // the world dies with its last view (server restart in one JVM gets a fresh world).
     let mut registry = ipl_world_registry().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let world = if let Some(world) = registry.upgrade() {
-        if (world.world_gravity - gravity).length() > 1e-6 {
-            info!(
-                "IPL atlas: chart gravity {:?} differs from world gravity {:?} — the world \
-                 steps with the FIRST chart's gravity (assert-uniform, spec v3 §5)",
-                gravity, world.world_gravity
-            );
-        }
         world
     } else {
         let sable_data = Arc::new(RwLock::new(SableSceneData {
@@ -488,6 +481,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
             chart_buffers,
             ground_handle,
             world_gravity: gravity,
+            chart_gravity: dashmap::DashMap::new(),
             next_chart: std::sync::atomic::AtomicUsize::new(0),
         });
         *registry = Arc::downgrade(&world);
@@ -533,6 +527,13 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
         chart,
     };
 
+    scene.world.chart_gravity.insert(chart, gravity);
+    if gravity != scene.world.world_gravity {
+        info!(
+            "IPL atlas: chart {chart} has gravity {:?}, the world {:?}: its bodies fall with their own",
+            gravity, scene.world.world_gravity
+        );
+    }
     info!("Rapier scene initialized (atlas chart {chart})");
     Arc::into_raw(Arc::new(scene)) as jlong
 }
@@ -650,7 +651,8 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ste
 
             scene.manifold_info_map.clear();
 
-            // Atlas: the world steps with the world gravity (assert-uniform, v3 §5).
+            // Atlas: the world steps with the first chart's gravity; bodies of a chart with
+            // another gravity carry it as their override (set when they are created).
             let gravity = scene.world.world_gravity;
             // Moving portals: images and clip regions at portals mounted on bodies follow their carriers.
             let mut sable = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -814,6 +816,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_cre
     with_handle(handle, |scene| {
         rigid_body.set_linear_damping(scene.universal_drag);
         rigid_body.set_angular_damping(scene.universal_drag);
+        rigid_body.set_gravity_override(scene.world.gravity_override_for(scene.chart), false);
         rigid_body.enable_gyroscopic_forces(true);
 
         let mut sim_data = scene.sim_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
