@@ -10,7 +10,8 @@
 #                    cargo), only when Cargo.lock differs from the base (default: the merge base with main)
 #   mixins           every class, method and field our mixins name exists in the jars we build against, and every
 #                    mixin into an optional mod is skipped without it (scripts/mixincheck.py; known exceptions in
-#                    scripts/mixincheck-expected.txt)
+#                    scripts/mixincheck-expected.txt), and the members our code reaches by reflection
+#                    (scripts/reflected-members.txt)
 #   hooks            other mods' hooks into us, against our jar: the pinned releases of scripts/hooks-into-us.txt
 #                    (downloaded and decompiled once into ${XDG_CACHE_HOME:-~/.cache}/ipa-check)
 #   version          mod_version fits the branch: x.y.z on main (the last release, with its changelog entry), x.y.z,
@@ -88,7 +89,8 @@ mixin_configs() {
 check_mixins() {
     need_build || return 1
     python3 scripts/mixincheck.py --plugin src/main/java/qouteall/imm_ptl/core/compat/IPOptionalModMixinPlugin.java \
-        --expected scripts/mixincheck-expected.txt "$ROOT" "$(cat "$CLASSPATH_FILE"):$ROOT/$JAR" $(mixin_configs)
+        --expected scripts/mixincheck-expected.txt --members scripts/reflected-members.txt \
+        "$ROOT" "$(cat "$CLASSPATH_FILE"):$ROOT/$JAR" $(mixin_configs)
 }
 
 fetch_vineflower() {

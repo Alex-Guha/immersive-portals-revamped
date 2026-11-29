@@ -7,6 +7,13 @@
 # dependency check (.github/workflows/dependencies.yml) reports newer releases: bump the line, and update the reflected
 # members below from the new jar.
 
+# One line per mod watched without a check, "watch <Modrinth slug> <version id> <version>": mods that hook Sable's
+# physics (its Rapier classes, its physics loop), which runs on our library and our fused step. check.sh has nothing
+# to check there; the weekly dependency check only reports their releases, which want the headless physics tests run
+# with them loaded before the line is bumped.
+watch create-cosmonatics HuCMavv8 26.08.307
+watch create-aeronautics-gadgets-and-gizmos SeokxTA4 2.0.3
+
 # Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
 # its Session's fields and IPStraddleRender
 mod create-simurail FxqnnYs6 0.1.4+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin

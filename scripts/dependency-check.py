@@ -7,8 +7,10 @@
                                                           scripts/check.sh --only mixins,hooks; write the report
 
 The pins are the Modrinth coordinates in build.gradle (maven.modrinth:<project>:<version id or number>) and the "mod"
-lines of scripts/hooks-into-us.txt (mods that hook into us). run changes build.gradle and hooks-into-us.txt for each
-try and puts them back after it, so the tree is as it was; it needs what a build needs (JDK 21, deps/ extracted).
+lines of scripts/hooks-into-us.txt (mods that hook into us). Its "watch" lines (mods that hook Sable's physics, which
+runs on ours) are only reported: nothing of ours can be checked against them without a game running. run changes
+build.gradle and hooks-into-us.txt for each try and puts them back after it, so the tree is as it was; it needs what a
+build needs (JDK 21, deps/ extracted).
 Nothing is bumped for real: the report says which updates break a hook, and a maintainer bumps the pins.
 .github/workflows/dependencies.yml runs it weekly and keeps one issue with the report open while there is anything new.
 """
@@ -32,6 +34,8 @@ NOTES = {
     "create-pocket-sized": "Create: Pocket Sized bundles Pym, the library most of our hooks reach: they are checked with "
                            "it. A newer Pocket may need a newer Create Aeronautics than the one we test with.",
 }
+WATCH_NOTE = ("Not built: this mod hooks Sable's physics, which runs on our library and our fused step. Run the headless "
+              "physics tests with it loaded, read what its new hooks into Sable do, then bump its watch line.")
 
 
 def api(path, **query):
@@ -49,9 +53,9 @@ def pins():
     for project, version in re.findall(r'"maven\.modrinth:([\w.-]+):([^"]+)"', BUILD.read_text()):
         found.append((project, version, "build.gradle"))
     for line in HOOKS.read_text().splitlines():
-        if line.startswith("mod "):
-            _, project, version_id, *_ = line.split()
-            found.append((project, version_id, "hooks-into-us.txt"))
+        if line.startswith(("mod ", "watch ")):
+            kind, project, version_id, *_ = line.split()
+            found.append((project, version_id, "hooks-into-us.txt" + (" (watch)" if kind == "watch" else "")))
     return found
 
 
@@ -120,9 +124,13 @@ def report(updates, results):
              "| Mod | Pinned | Newest | Published | Builds | Hooks hold |", "|---|---|---|---|---|---|"]
     for update, (built, checked, _log) in zip(updates, results):
         lines.append(f"| {update['project']} ({update['where']}) | {update['pinned_number']} | {update['number']} "
-                     f"({update['type']}, `{update['id']}`) | {update['date']} | {'yes' if built else '**no**'} | "
+                     f"({update['type']}, `{update['id']}`) | {update['date']} | "
+                     f"{'-' if built is None else 'yes' if built else '**no**'} | "
                      f"{'yes' if checked else '**no**' if built else '-'} |")
     for update, (built, checked, log) in zip(updates, results):
+        if built is None:
+            lines += ["", f"{update['project']} {update['number']}: {WATCH_NOTE}"]
+            continue
         note = NOTES.get(update["project"])
         lines += ["", f"<details><summary>{update['project']} {update['number']}: "
                   f"{'fine' if checked else 'breaks the build' if not built else 'breaks a hook'}</summary>", ""]
@@ -145,6 +153,10 @@ def main():
         results = []
         for update in updates:
             print(f"== {update['project']} {update['number']}", flush=True)
+            if update["where"].endswith("(watch)"):
+                results.append((None, None, []))
+                print("watched: not built")
+                continue
             results.append(try_update(update))
             print("built" if results[-1][0] else "build failed", "/", "checks pass" if results[-1][1] else "checks fail")
         out = pathlib.Path(sys.argv[2])

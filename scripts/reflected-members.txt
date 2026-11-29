@@ -1,0 +1,28 @@
+# Members of other mods that our code reaches by reflection, which scripts/check.sh (mixins) checks against the jars we
+# build against: a renamed one makes our compat step aside with a warning in the log, or nothing at all. One
+# "a.b.Class#member" per line; only mods pinned in build.gradle (a mod not on the classpath fails every line).
+
+# EntityCulling: IPEntityCullingCompat
+dev.tr7zw.entityculling.access.Cullable#setCulled
+dev.tr7zw.entityculling.access.Cullable#setTimeout
+dev.tr7zw.entityculling.EntityCullingModBase#instance
+dev.tr7zw.entityculling.EntityCullingModBase#config
+dev.tr7zw.entityculling.versionless.Config#skipBlockEntityCulling
+
+# Euphoria Patches: IPEuphoriaPacks
+com.euphoriapatches.euphoria_patcher.integration.iris.EuphoriaShaderPackCache#swapToDimension
+com.euphoriapatches.euphoria_patcher.util.mod.ModLoaderSpecifics#getCurrentDimensionStatic
+
+# Databank: IPDatabankCompat
+com.cmdpro.databank.shaders.PostShaderManager#viewStackMatrix
+
+# Create Dynamic Lights: IPStraddleDynLights
+top.leonx.dynlight.config.CreateDynLightAllConfigs#client
+top.leonx.dynlight.config.CreateDynLightClient#enableSodiumDynamicLight
+top.leonx.dynlight.config.CreateDynLightClient#enableSableDynamicLight
+top.leonx.dynlight.config.CreateDynLightClient#luminanceMultiplier
+top.leonx.dynlight.config.CreateDynLightClient#sableLightEmissionLowerLimit
+top.leonx.dynlight.config.CreateDynLightClient#maxSableLightSources
+top.leonx.dynlight.config.CreateDynLightClient#sableScanInterval
+top.leonx.dynlight.sodium.sable.SableDynLightSource#subLevel
+top.leonx.dynlight.sodium.sable.SableDynLightSource#plotPos

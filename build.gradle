@@ -219,6 +219,20 @@ dependencies {
     compileOnly "maven.modrinth:create-pocket-sized:p7CpwP4q"  // Create: Pocket Sized 0.32.0; bundles Pym 0.7.1 as jar-in-jar (our hooks reach it by reflection)
     compileOnly "curse.maven:let-it-walk-1780503:9540966"       // Let it Walk! 0.1.5 (CurseForge only): walkers' piloting across portals
 
+    // Mods our mixins and reflection reach by name only (string targets, require = 0: a renamed target is skipped
+    // without a word), pinned so that scripts/check.sh checks those names and the weekly dependency check reports
+    // their releases. Not pinned: Physics Mod (a 94 MB jar for one skip of its draw in portal passes), Mod Menu (one
+    // list entry, no release since 2025), Shield Generators (CurseForge only).
+    compileOnly "maven.modrinth:euphoria-patches:fqKNZqvM"      // Euphoria Patches 1.11.2-r5.10
+    compileOnly "maven.modrinth:databank:C3xfiT2L"              // Databank 1.3.2.1
+    compileOnly "maven.modrinth:entityculling:8uamSG2K"         // EntityCulling 1.12.2
+    compileOnly "maven.modrinth:punchymoves:8dHgPPh6"           // Punchy! Moves 1.0.9b
+    compileOnly "maven.modrinth:mc2-interactive-foliage:oKmXJIL5" // Interactive Foliage 2.2.1
+    compileOnly "maven.modrinth:sway:uGTq42kW"                  // Sway 2.4.5
+    compileOnly "maven.modrinth:aero_cam_sync:UbgVQ0qd"         // Aeronautics Camera Sync 1.4.0
+    compileOnly "maven.modrinth:create-sable-dynamic-lights:sKw2ERw2" // Create Dynamic Lights 2.3.1-sodium-sable
+    compileOnly "maven.modrinth:lodestonelib:CohX6yP1"          // Lodestone 1.8.2
+
     // Unit tests (./gradlew test, part of build): plain JUnit on classes that need no running game
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
