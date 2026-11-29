@@ -40,7 +40,8 @@ import org.slf4j.Logger;
 /**
  * Let It Walk's walkers and ship moves into another plot.
  * <p>
- * A walker is a body ship with the walker core block entity and one ship per leg segment. The core saves, per leg,
+ * A walker is a body ship with the walker core and one ship per leg segment (since Let It Walk 1.0.0 the core block's
+ * block entity with Create installed carries the core instead of being it: {@link #walkerCores}). The core saves, per leg,
  * where each joint sits on its parent and child ship and where each segment sits relative to the core, in those
  * ships' plot coordinates, and where each foot stands, in world coordinates (in the walker's surface frame while it
  * climbs or is scaled). Sable never moves a ship to another plot, so Let It Walk never updates them; our crossings
@@ -72,6 +73,9 @@ public final class IPWalkerCompat {
     private static volatile boolean warned;
     @Nullable
     private static Class<?> coreClass;
+    /** {@code WalkerCoreBlockEntity.of(BlockEntity)}, the core a block entity holds; null before Let It Walk 1.0.0. */
+    @Nullable
+    private static Method coreOf;
     @Nullable
     private static Method saveLegs;
     @Nullable
@@ -139,10 +143,8 @@ public final class IPWalkerCompat {
         try {
             for (Map.Entry<UUID, BlockPos> moved : shifts.entrySet()) {
                 if (container.getSubLevel(moved.getKey()) instanceof ServerSubLevel ship) {
-                    for (BlockEntity blockEntity : blockEntities(ship)) {
-                        if (coreClass.isInstance(blockEntity)) {
-                            shiftCore(level, ship, blockEntity, notes.get(moved.getKey()), shiftOf, sameId);
-                        }
+                    for (BlockEntity core : walkerCores(ship)) {
+                        shiftCore(level, ship, core, notes.get(moved.getKey()), shiftOf, sameId);
                     }
                 }
                 Note note = notes.get(moved.getKey());
@@ -275,11 +277,9 @@ public final class IPWalkerCompat {
         try {
             Method receive = coreClass.getMethod("receiveInput", int.class, long.class);
             for (ServerSubLevel ship : container.getAllSubLevels()) {
-                for (BlockEntity blockEntity : blockEntities(ship)) {
-                    if (coreClass.isInstance(blockEntity)) {
-                        receive.invoke(blockEntity, keys, level.getGameTime());
-                        driven++;
-                    }
+                for (BlockEntity core : walkerCores(ship)) {
+                    receive.invoke(core, keys, level.getGameTime());
+                    driven++;
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -305,10 +305,8 @@ public final class IPWalkerCompat {
         }
         try {
             for (ServerSubLevel ship : container.getAllSubLevels()) {
-                for (BlockEntity blockEntity : blockEntities(ship)) {
-                    if (coreClass.isInstance(blockEntity)) {
-                        lines.add(describeCore(container, ship, blockEntity));
-                    }
+                for (BlockEntity core : walkerCores(ship)) {
+                    lines.add(describeCore(container, ship, core));
                 }
             }
         } catch (Throwable e) {
@@ -352,12 +350,22 @@ public final class IPWalkerCompat {
             missing > 0 ? " (" + missing + " name a ship not in this level)" : "", grounded);
     }
 
-    private static List<BlockEntity> blockEntities(ServerSubLevel ship) {
-        List<BlockEntity> blockEntities = new ArrayList<>();
+    /**
+     * The walker cores on {@code ship}. Since Let It Walk 1.0.0 a core block with Create installed holds a kinetic
+     * block entity that carries its core (a {@code WalkerCoreBlockEntity} in no chunk, which hands its saves and block
+     * updates to its host), so each block entity is asked for the core it holds; before 1.0.0 the block entity is the core.
+     */
+    private static List<BlockEntity> walkerCores(ServerSubLevel ship) throws ReflectiveOperationException {
+        List<BlockEntity> cores = new ArrayList<>();
         for (var holder : ship.getPlot().getLoadedChunks()) {
-            blockEntities.addAll(holder.getChunk().getBlockEntities().values());
+            for (BlockEntity blockEntity : holder.getChunk().getBlockEntities().values()) {
+                Object core = coreOf != null ? coreOf.invoke(null, blockEntity) : coreClass.isInstance(blockEntity) ? blockEntity : null;
+                if (core instanceof BlockEntity found) {
+                    cores.add(found);
+                }
+            }
         }
-        return blockEntities;
+        return cores;
     }
 
     private static Vector3d getVec(CompoundTag tag, String key) {
@@ -377,6 +385,11 @@ public final class IPWalkerCompat {
         resolved = true;
         try {
             coreClass = Class.forName(CORE_CLASS);
+            try {
+                coreOf = coreClass.getMethod("of", BlockEntity.class);
+            } catch (NoSuchMethodException e) {
+                coreOf = null; // before 1.0.0: the core block's block entity is the core
+            }
             saveLegs = coreClass.getMethod("saveLegs");
             loadLegs = coreClass.getMethod("loadLegs", ListTag.class);
             surfaceUp = coreClass.getField("surfaceUp");

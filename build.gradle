@@ -217,7 +217,7 @@ dependencies {
     compileOnly "maven.modrinth:create-teleporters:TuG81a9A"    // Create: Teleporters 3.0.2
     compileOnly "maven.modrinth:create-pipes-n-physics:kH90vhqN" // Create: Pipes'n physics 3.2.1
     compileOnly "maven.modrinth:create-pocket-sized:p7CpwP4q"  // Create: Pocket Sized 0.32.0; bundles Pym 0.7.1 as jar-in-jar (our hooks reach it by reflection)
-    compileOnly "curse.maven:let-it-walk-1780503:9540966"       // Let it Walk! 0.1.5 (CurseForge only): walkers' piloting across portals
+    compileOnly "curse.maven:let-it-walk-1780503:9867986"       // Let it Walk! 1.0.0 (CurseForge only): walkers' piloting across portals
 
     // Mods our mixins and reflection reach by name only (string targets, require = 0: a renamed target is skipped
     // without a word), pinned so that scripts/check.sh checks those names and the weekly dependency check reports
