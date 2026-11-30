@@ -132,6 +132,14 @@ public final class IPStraddleRender {
     }
 
     /**
+     * @return whether {@code ship} is being drawn away from where it is (a far half, or a near ship inside a portal view)
+     */
+    public static boolean isProjecting(final SubLevel ship) {
+        final Projection current = projection;
+        return current != null && current.ship() == ship;
+    }
+
+    /**
      * @return the pose to draw {@code ship} with right now, when it differs from its own (a projection draw)
      */
     @Nullable

@@ -62,6 +62,7 @@
     "IPPilotInputAccessor",
     "MixinPilotInput_Portals",
     "MixinPymScaleHandshake_AllLevels",
+    "MixinPymRenderFrame_Projections",
     "MixinPymScaleState_HeldCopy",
     "MixinPymScaleState_HandoffSnap",
     "MixinAcsCameraController_PortalPass",
