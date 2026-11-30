@@ -169,6 +169,7 @@ final class IPStraddleController {
     }
 
     static void tick(final MinecraftServer server, final long tick) {
+        IPStraddleCompanions.beginTick(tick);
         final Set<IPStraddleSessions.Key> seen = new HashSet<>();
         final Set<UUID> live = new HashSet<>();
         final List<Handoff> handoffs = new ArrayList<>();
@@ -387,10 +388,16 @@ final class IPStraddleController {
      * when a ship passed
      * the plane outside the opening (a balloon over the frame of the portal its hull goes through) and is pulled back:
      * its edge sweeps through the opening's margin the other way, which reads as entering the opposite face.
+     * <p>
+     * A partner straddling this face inside the opening without a session does not count either: it is passing through
+     * this doorway ahead of {@code ship}, refused a session of its own (a walker's leading legs, their feet's cells in
+     * the floor at the opening's bottom edge, read as pressed into the frame). Counting it kept the walker's body from
+     * ever entering: it walked through the doorway in its own world.
      *
      * @param normal the face's source-to-destination normal
      */
-    private static boolean partnerPastFace(final ServerLevel level, final ServerSubLevel ship, final Portal portal, final Vec3 normal) {
+    private static boolean partnerPastFace(final ServerLevel level, final ServerSubLevel ship, final Portal portal, final Vec3 normal,
+                                           final long tick) {
         final Set<UUID> group = crossingGroup(level, ship);
         if (group.size() < 2) {
             return false;
@@ -411,11 +418,18 @@ final class IPStraddleController {
             if (depth > 0.0 && depth <= PARTNER_REACH
                     && Math.abs(offset.dot(portal.getAxisW())) <= portal.getWidth() * 0.5 + PARTNER_REACH
                     && Math.abs(offset.dot(portal.getAxisH())) <= portal.getHeight() * 0.5 + PARTNER_REACH
-                    && !crossingThrough(member, portal)) {
+                    && !crossingThrough(member, portal) && !inDoorway(partner, portal, normal, tick)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether {@code ship} straddles {@code portal}'s plane inside its opening now (blocks on both sides of it). */
+    private static boolean inDoorway(final ServerSubLevel ship, final Portal portal, final Vec3 normal, final long tick) {
+        final List<BlockPos> blocks = IPShipCrossingDetector.blocks(ship, tick);
+        return IPShipCrossingDetector.evaluate(ship, blocks, portal, normal, DETECTION_MARGIN).phase() == Phase.STRADDLING
+                && IPShipCrossingDetector.straddlesInsideAperture(ship, blocks, portal, normal, DETECTION_MARGIN);
     }
 
     /**
@@ -437,6 +451,50 @@ final class IPStraddleController {
             }
         });
         return found[0];
+    }
+
+    /**
+     * Whether a ship tied to {@code ship} straddles {@code portal} (has a session on its passage), {@code ship}'s centre
+     * is past the plane or within {@value #PARTNER_REACH} of it, beside the opening within that reach, and the portal
+     * is not mounted on a ship: {@code ship} then crosses with it, and is drawn as straddling meanwhile
+     * ({@link IPStraddleCompanions}).
+     *
+     * @param normal the face's source-to-destination normal
+     */
+    private static boolean tiedToShipThrough(final ServerLevel level, final ServerSubLevel ship, final Portal portal, final Vec3 normal) {
+        if (IPShipPortalAnchors.mountFor(portal) != null) {
+            return false;
+        }
+        final Vector3dc position = ship.logicalPose().position();
+        final Vec3 offset = new Vec3(position.x(), position.y(), position.z()).subtract(portal.getOriginPos());
+        if (offset.dot(normal) < -PARTNER_REACH
+                || Math.abs(offset.dot(portal.getAxisW())) > portal.getWidth() * 0.5 + PARTNER_REACH
+                || Math.abs(offset.dot(portal.getAxisH())) > portal.getHeight() * 0.5 + PARTNER_REACH) {
+            return false;
+        }
+        final Set<UUID> group = crossingGroup(level, ship);
+        for (final UUID member : group) {
+            if (!member.equals(ship.getUniqueId()) && crossingThrough(member, portal)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Draws {@code ship}, which has no session on {@code portal}, as straddling it ({@link IPStraddleCompanions}) when it
+     * is past the plane and tied to a ship crossing it ({@link #tiedToShipThrough}): beside the opening, or inside it but
+     * refused a session (a walker's legs whose feet read as pressed into the frame at the opening's bottom edge).
+     *
+     * @return whether it is drawn so
+     */
+    private static boolean drawnAlong(final ServerLevel level, final ServerSubLevel ship, final Portal portal, final Vec3 normal,
+                                      final State state, final long tick) {
+        if ((state.phase() != Phase.STRADDLING && state.phase() != Phase.CROSSED) || !tiedToShipThrough(level, ship, portal, normal)) {
+            return false;
+        }
+        IPStraddleCompanions.mark(ship, portal, level, normal, tick);
+        return true;
     }
 
     /** Whether ship {@code shipId} has a session on {@code portal} or another entity of the same passage. */
@@ -648,7 +706,12 @@ final class IPStraddleController {
                     IPShipCrossingDetector.forget(ship.getUniqueId());
                 } else {
                     declined(ship, portal, state, "it is pressed into the portal's frame");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                 }
+                continue;
+            }
+            if (!haveSession && !straddling && !state.sweptThroughAperture() && drawnAlong(level, ship, portal, normal, state, tick)) {
+                // past the plane beside the opening (legs of a walker wider than the portal)
                 continue;
             }
             if (!haveSession && state.phase() == Phase.STRADDLING && !straddling) {
@@ -658,14 +721,17 @@ final class IPStraddleController {
                 final Portal twin = oppositeFace(portal, nearby);
                 if (!ownsFace(twin, state, haveSession || restored, predicted)) {
                     declined(ship, portal, state, "the opposite face owns the doorway (entry direction " + state.sweptDirection() + ")");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
                 }
-                if (!haveSession && partnerPastFace(level, ship, portal, normal)) {
+                if (!haveSession && partnerPastFace(level, ship, portal, normal, tick)) {
                     declined(ship, portal, state, "a ship tied to it is already past this face without crossing it");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
                 }
                 if (!haveSession && partnerCrossesOtherFace(level, ship, portal)) {
                     declined(ship, portal, state, "a ship tied to it crosses the opposite face of this doorway");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
                 }
                 final String scaledRefusal = haveSession ? null : whyNotThroughScaled(level, ship, portal);
@@ -705,10 +771,12 @@ final class IPStraddleController {
                 }
                 if (!ownsFace(twin, state, haveSession, false)) {
                     declined(ship, portal, state, "wholly past the plane, but the opposite face owns the doorway");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
                 }
-                if (!haveSession && (partnerPastFace(level, ship, portal, normal) || partnerCrossesOtherFace(level, ship, portal))) {
+                if (!haveSession && (partnerPastFace(level, ship, portal, normal, tick) || partnerCrossesOtherFace(level, ship, portal))) {
                     declined(ship, portal, state, "wholly past the plane, but the ships tied to it are on another passage");
+                    drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
                 }
                 if (openOnly) {
@@ -734,6 +802,7 @@ final class IPStraddleController {
             if (!haveSession && state.phase() == Phase.CROSSED && !throughOwnedFace && state.currentDirection() != Direction.NONE) {
                 declined(ship, portal, state, "wholly past the plane without having entered through the opening (started before the plane: "
                         + state.startedBeforePlane() + ")");
+                drawnAlong(level, ship, portal, normal, state, tick);
             }
 
             if (haveSession && state.phase() == Phase.CROSSED && state.currentDirection() == Direction.TOWARD_SOURCE) {

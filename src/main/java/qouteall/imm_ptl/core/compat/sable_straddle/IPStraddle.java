@@ -126,6 +126,7 @@ public final class IPStraddle {
             IPStraddleController.releaseFrames(server);
             IPPortalRims.clearAll();
             IPShipCrossingDetector.reset();
+            IPStraddleCompanions.reset();
             // no straddle tick runs while off: retract the sessions from clients now
             IPStraddleSync.tick(server);
         }
@@ -151,6 +152,7 @@ public final class IPStraddle {
         IPPortalRims.reset();
         IPStraddleDebugTrace.reset();
         IPStraddleSync.reset();
+        IPStraddleCompanions.reset();
         IPStraddleSeats.clearState();
         IPStraddleShields.reset();
     }

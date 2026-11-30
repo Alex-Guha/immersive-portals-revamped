@@ -55,6 +55,17 @@ final class IPStraddleSync {
     static void tick(final MinecraftServer server) {
         final Map<IPStraddleSessions.Key, IPStraddleSessions.Session> current = new HashMap<>();
         IPStraddleSessions.forEach(session -> current.put(session.key, session));
+        // ships drawn as straddling without a session; a key with a session is told as the session
+        final Map<IPStraddleSessions.Key, IPStraddleCompanions.Companion> companions = new HashMap<>();
+        for (final IPStraddleCompanions.Companion companion : IPStraddleCompanions.current()) {
+            if (!current.containsKey(companion.key())) {
+                companions.put(companion.key(), companion);
+            }
+        }
+        final Set<UUID> handedOffShips = new HashSet<>();
+        for (final IPStraddleSessions.Key key : HANDED_OFF) {
+            handedOffShips.add(key.ship());
+        }
         final Set<UUID> online = new HashSet<>();
 
         for (final ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -67,18 +78,39 @@ final class IPStraddleSync {
                     known.put(session.key, now);
                 }
             }
+            for (final IPStraddleCompanions.Companion companion : companions.values()) {
+                final Told now = new Told(companion.serial(), 0);
+                if (!now.equals(known.get(companion.key()))) {
+                    sendBegin(player, companion);
+                    known.put(companion.key(), now);
+                }
+            }
             known.entrySet().removeIf(entry -> {
-                if (current.containsKey(entry.getKey())) {
+                if (current.containsKey(entry.getKey()) || companions.containsKey(entry.getKey())) {
                     return false;
                 }
+                // a companion crossed with its group through another entity of the same doorway face: still handed off
+                final boolean handedOff = HANDED_OFF.contains(entry.getKey())
+                        || (entry.getValue().serial() < 0 && handedOffShips.contains(entry.getKey().ship()));
                 McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "end",
-                        entry.getKey().ship(), entry.getKey().portal(), HANDED_OFF.contains(entry.getKey()));
+                        entry.getKey().ship(), entry.getKey().portal(), handedOff);
                 return true;
             });
         }
 
         KNOWN.keySet().retainAll(online);
         HANDED_OFF.clear();
+    }
+
+    /** A ship drawn as straddling without a session ({@link IPStraddleCompanions}): told as a session at a fixed portal. */
+    private static void sendBegin(final ServerPlayer player, final IPStraddleCompanions.Companion companion) {
+        final Portal portal = companion.portal();
+        final Quaterniondc q = companion.map().rotation();
+        McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "begin",
+                companion.key().ship(), companion.source().dimension(), companion.key().portal(), companion.dest().dimension(),
+                companion.origin(), companion.normal(), portal.getAxisW(), portal.getAxisH(),
+                portal.getWidth() * 0.5, portal.getHeight() * 0.5,
+                companion.map().dest(), new DQuaternion(q.x(), q.y(), q.z(), q.w()), companion.map().scale());
     }
 
     private static void sendBegin(final ServerPlayer player, final IPStraddleSessions.Session session) {
