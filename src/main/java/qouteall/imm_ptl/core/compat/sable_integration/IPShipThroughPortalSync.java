@@ -125,7 +125,7 @@ public final class IPShipThroughPortalSync {
                 if (!subLevels.isEmpty()) {
                     for (ServerSubLevel sub : List.copyOf(subLevels)) {
                         // Pym sends a worn Pocket hat to no client (Pocket draws it on the wearer)
-                        if (!sub.isRemoved() && !IPShipRagdollGuard.isRagdollSubLevel(sub) && !IPPymCompat.isWorn(sub)) {
+                        if (!sub.isRemoved() && !IPPymCompat.isWorn(sub)) {
                             collectViewers(level, sub, visibleByPlayer, players, shipLevels);
                         }
                     }
@@ -422,7 +422,7 @@ public final class IPShipThroughPortalSync {
      * @return whether the ship was taken over (Sable must not send its removal)
      */
     public static boolean adoptFromSable(ServerPlayer player, ServerLevel shipLevel, ServerSubLevel sub) {
-        if (!isAccessorAvailable() || sub.isRemoved() || IPShipRagdollGuard.isRagdollSubLevel(sub) || IPPymCompat.isWorn(sub)
+        if (!isAccessorAvailable() || sub.isRemoved() || IPPymCompat.isWorn(sub)
                 || inSableRange(player, shipLevel, sub)) {
             return false;
         }

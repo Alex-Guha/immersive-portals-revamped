@@ -13,7 +13,11 @@ import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
+import dev.ryanhcode.sable.physics.chunk.VoxelNeighborhoodState;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
@@ -330,7 +334,7 @@ final class IPShipCrossingDetector {
      */
     static double frameContact(final Level level, final ServerSubLevel ship, final List<BlockPos> blocks, final Portal portal,
                                final Vec3 normal) {
-        return frameContact(level, blocks, portal, normal, new Frame(trail(ship).end), null);
+        return frameContact(level, ship.getLevel(), blocks, portal, normal, new Frame(trail(ship).end), null);
     }
 
     /**
@@ -342,7 +346,7 @@ final class IPShipCrossingDetector {
     static double frameOverlaps(final Level level, final ServerSubLevel ship, final List<BlockPos> blocks, final Portal portal,
                                 final Vec3 normal, final double minOverlap, final Map<BlockPos, Double> out) {
         final Map<BlockPos, Double> all = new HashMap<>();
-        final double deepest = frameContact(level, blocks, portal, normal, new Frame(trail(ship).end), all);
+        final double deepest = frameContact(level, ship.getLevel(), blocks, portal, normal, new Frame(trail(ship).end), all);
         all.forEach((pos, overlap) -> {
             if (overlap > minOverlap) {
                 out.merge(pos, overlap, Math::max);
@@ -358,23 +362,26 @@ final class IPShipCrossingDetector {
     static double frameContactAhead(final Level level, final ServerSubLevel ship, final List<BlockPos> blocks, final Portal portal,
                                     final Vec3 normal, final double lookahead) {
         final Trail trail = trail(ship, portal);
-        return frameContact(level, blocks, portal, normal, new Frame(ahead(trail, lookahead)), null);
+        return frameContact(level, ship.getLevel(), blocks, portal, normal, new Frame(ahead(trail, lookahead)), null);
     }
 
     /**
-     * @param out when not null, receives every frame block within reach with its largest overlap; the portal's rim is
-     *            then left out (it has no blocks to let a stuck ship through)
+     * Each ship block counts as the box its collision shape fills in its cell ({@link #shipBlockBox}), as Sable's collider
+     * does: a block much smaller than its cell (a ragdoll's limb, a slab) resting on a frame block was read as deep inside
+     * it, so a ragdoll lying on the floor at a portal's bottom edge was "stuck" and let through the floor.
+     *
+     * @param shipLevel the level the ship's blocks are in (its plot)
+     * @param out       when not null, receives every frame block within reach with its largest overlap; the portal's rim
+     *                  is then left out (it has no blocks to let a stuck ship through)
      */
-    private static double frameContact(final Level level, final List<BlockPos> blocks, final Portal portal, final Vec3 normal,
-                                       final Frame frame, @org.jetbrains.annotations.Nullable final Map<BlockPos, Double> out) {
+    private static double frameContact(final Level level, final Level shipLevel, final List<BlockPos> blocks, final Portal portal,
+                                       final Vec3 normal, final Frame cells,
+                                       @org.jetbrains.annotations.Nullable final Map<BlockPos, Double> out) {
         final Vec3 origin = portal.getOriginPos();
         final Vec3 axisW = portal.getAxisW();
         final Vec3 axisH = portal.getAxisH();
         final double halfW = portal.getWidth() * 0.5;
         final double halfH = portal.getHeight() * 0.5;
-        final double shipN = frame.obbSupport(normal.x, normal.y, normal.z);
-        final double shipW = frame.obbSupport(axisW.x, axisW.y, axisW.z);
-        final double shipH = frame.obbSupport(axisH.x, axisH.y, axisH.z);
         // a world block is a unit cube: its support along a unit axis
         final double worldN = (Math.abs(normal.x) + Math.abs(normal.y) + Math.abs(normal.z)) * 0.5;
         final double worldW = (Math.abs(axisW.x) + Math.abs(axisW.y) + Math.abs(axisW.z)) * 0.5;
@@ -383,7 +390,18 @@ final class IPShipCrossingDetector {
         final List<IPPortalRims.Bar> rim = out == null ? IPPortalRims.bars(portal) : List.of();
         double deepest = Double.NEGATIVE_INFINITY;
         for (final BlockPos block : blocks) {
-            final double cx = frame.centerX(block), cy = frame.centerY(block), cz = frame.centerZ(block);
+            final double[] shape = shipBlockBox(shipLevel, block);
+            if (shape == null) {
+                continue; // nothing to collide with
+            }
+            final Frame frame = cells.scaled(shape[3] - shape[0], shape[4] - shape[1], shape[5] - shape[2]);
+            final double lx = block.getX() + (shape[0] + shape[3]) * 0.5;
+            final double ly = block.getY() + (shape[1] + shape[4]) * 0.5;
+            final double lz = block.getZ() + (shape[2] + shape[5]) * 0.5;
+            final double cx = cells.pointX(lx, ly, lz), cy = cells.pointY(lx, ly, lz), cz = cells.pointZ(lx, ly, lz);
+            final double shipN = frame.obbSupport(normal.x, normal.y, normal.z);
+            final double shipW = frame.obbSupport(axisW.x, axisW.y, axisW.z);
+            final double shipH = frame.obbSupport(axisH.x, axisH.y, axisH.z);
             final double depth = (cx - origin.x) * normal.x + (cy - origin.y) * normal.y + (cz - origin.z) * normal.z;
             if (depth + shipN < -FRAME_REACH || depth - shipN > FRAME_REACH) {
                 continue;
@@ -428,6 +446,28 @@ final class IPShipCrossingDetector {
             }
         }
         return deepest;
+    }
+
+    /**
+     * The box (min x, y, z, max x, y, z, within the cell) a ship block's collision shape fills, picked as Sable's collider
+     * bakery picks it ({@code RapierVoxelColliderBakery}): a full cell for a liquid, the block's own physics shape when it
+     * has one, else its collision shape, cut to the cell; null when it has none.
+     */
+    private static double[] shipBlockBox(final Level shipLevel, final BlockPos pos) {
+        final BlockState state = shipLevel.getBlockState(pos);
+        if (VoxelNeighborhoodState.isLiquid(state)) {
+            return new double[] {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+        }
+        final VoxelShape shape = state.getBlock() instanceof final BlockSubLevelCollisionShape custom
+                ? custom.getSubLevelCollisionShape(shipLevel, state)
+                : state.getCollisionShape(shipLevel, pos);
+        if (shape.isEmpty()) {
+            return null;
+        }
+        final AABB bounds = shape.bounds();
+        final double[] box = {Math.max(bounds.minX, 0.0), Math.max(bounds.minY, 0.0), Math.max(bounds.minZ, 0.0),
+                Math.min(bounds.maxX, 1.0), Math.min(bounds.maxY, 1.0), Math.min(bounds.maxZ, 1.0)};
+        return box[0] < box[3] && box[1] < box[4] && box[2] < box[5] ? box : null;
     }
 
     private static boolean isSolid(final Level level, final BlockPos pos) {
@@ -730,6 +770,34 @@ final class IPShipCrossingDetector {
             this.halfX = (Math.abs(this.xx) + Math.abs(this.yx) + Math.abs(this.zx)) * 0.5;
             this.halfY = (Math.abs(this.xy) + Math.abs(this.yy) + Math.abs(this.zy)) * 0.5;
             this.halfZ = (Math.abs(this.xz) + Math.abs(this.yz) + Math.abs(this.zz)) * 0.5;
+        }
+
+        private Frame(final Frame from, final double sx, final double sy, final double sz) {
+            this.ox = from.ox; this.oy = from.oy; this.oz = from.oz;
+            this.xx = from.xx * sx; this.xy = from.xy * sx; this.xz = from.xz * sx;
+            this.yx = from.yx * sy; this.yy = from.yy * sy; this.yz = from.yz * sy;
+            this.zx = from.zx * sz; this.zy = from.zy * sz; this.zz = from.zz * sz;
+            this.halfX = (Math.abs(this.xx) + Math.abs(this.yx) + Math.abs(this.zx)) * 0.5;
+            this.halfY = (Math.abs(this.xy) + Math.abs(this.yy) + Math.abs(this.zy)) * 0.5;
+            this.halfZ = (Math.abs(this.xz) + Math.abs(this.yz) + Math.abs(this.zz)) * 0.5;
+        }
+
+        /** This frame with its unit box scaled to {@code sx} x {@code sy} x {@code sz} (a block smaller than its cell). */
+        Frame scaled(final double sx, final double sy, final double sz) {
+            return sx == 1.0 && sy == 1.0 && sz == 1.0 ? this : new Frame(this, sx, sy, sz);
+        }
+
+        /** The world position of the point {@code (x, y, z)} of the ship. */
+        double pointX(final double x, final double y, final double z) {
+            return this.ox + this.xx * x + this.yx * y + this.zx * z;
+        }
+
+        double pointY(final double x, final double y, final double z) {
+            return this.oy + this.xy * x + this.yy * y + this.zy * z;
+        }
+
+        double pointZ(final double x, final double y, final double z) {
+            return this.oz + this.xz * x + this.yz * y + this.zz * z;
         }
 
         double centerX(final BlockPos block) {

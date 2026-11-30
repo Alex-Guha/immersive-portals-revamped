@@ -4,6 +4,9 @@
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import qouteall.imm_ptl.core.compat.IPMixinReport;
@@ -54,6 +57,13 @@ public final class IPStraddleCommand {
                                 .then(Commands.literal("dock").executes(IPStraddleCommand::dockConnectors))
                                 .then(Commands.literal("joints").executes(IPStraddleCommand::listJoints))
                                 .then(Commands.literal("walkers").executes(IPStraddleCommand::listWalkers))
+                                .then(Commands.literal("ragdolls").executes(IPStraddleCommand::listRagdolls))
+                                .then(Commands.literal("ragdoll")
+                                        .then(Commands.argument("pos", Vec3Argument.vec3())
+                                                .executes(context -> spawnRagdoll(context, Vec3.ZERO))
+                                                .then(Commands.argument("velocity", Vec3Argument.vec3(false))
+                                                        .executes(context -> spawnRagdoll(context,
+                                                                Vec3Argument.getVec3(context, "velocity"))))))
                                 .then(Commands.literal("walkerdrive")
                                         .then(Commands.argument("keys", IntegerArgumentType.integer(0))
                                                 .executes(IPStraddleCommand::driveWalkers)))
@@ -140,6 +150,20 @@ public final class IPStraddleCommand {
         for (final String line : IPWalkerCompat.describe(context.getSource().getLevel())) {
             context.getSource().sendSuccess(() -> Component.literal(line), true);
         }
+        return 1;
+    }
+
+    private static int listRagdolls(final CommandContext<CommandSourceStack> context) {
+        for (final String line : IPShipRagdollGuard.describe(context.getSource().getServer())) {
+            context.getSource().sendSuccess(() -> Component.literal(line), true);
+        }
+        return 1;
+    }
+
+    /** Test hook: a Sable Player Ragdoll with no player, thrown at a velocity in m/s. */
+    private static int spawnRagdoll(final CommandContext<CommandSourceStack> context, final Vec3 velocity) {
+        final String result = IPShipRagdollGuard.spawnDemo(context.getSource().getLevel(), Vec3Argument.getVec3(context, "pos"), velocity);
+        context.getSource().sendSuccess(() -> Component.literal("Ragdoll: " + result), true);
         return 1;
     }
 

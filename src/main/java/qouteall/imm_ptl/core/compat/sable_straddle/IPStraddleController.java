@@ -284,6 +284,8 @@ final class IPStraddleController {
             }
             final Map<UUID, BlockPos> shifts = new HashMap<>();
             ServerLevel dest = null;
+            // a ragdolled player rides a seat in the torso's plot: off it while the parts move, back on it after
+            final List<IPShipRagdollGuard.Seated> ragdollRiders = IPShipRagdollGuard.unseatForHandoff(handoff.level(), group);
             for (final UUID member : group) {
                 final Handoff memberHandoff = members.get(member);
                 done.add(member);
@@ -302,6 +304,7 @@ final class IPStraddleController {
             if (dest != null) {
                 IPShipJoints.shiftLoadedJoints(dest, shifts);
             }
+            IPShipRagdollGuard.afterHandoff(handoff.level(), dest, shifts.keySet(), ragdollRiders, handoff.portal());
             if (group.size() > 1 && dest != null) {
                 IPShipRopeCompat.shiftLoadedAnchors(dest, shifts);
                 LOGGER.info("[IPStraddle] {} ships tied together crossed as one group", shifts.size());
@@ -604,8 +607,7 @@ final class IPStraddleController {
                                      final Set<IPStraddleSessions.Key> seen, final List<Handoff> handoffs,
                                      final int arrivalHop) {
         final boolean openOnly = arrivalHop > MAX_CHAINED_HANDOFFS;
-        if (ship.getPlot().getBoundingBox() == BoundingBox3i.EMPTY || IPShipRagdollGuard.isRagdollSubLevel(ship)
-                || IPPymCompat.isHeldBuild(ship)) {
+        if (ship.getPlot().getBoundingBox() == BoundingBox3i.EMPTY || IPPymCompat.isHeldBuild(ship)) {
             // a worn Pocket hat's body is pinned under the world, a detached build has none: neither can straddle
             return;
         }

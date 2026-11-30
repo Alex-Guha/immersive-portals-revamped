@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipCreateCompat;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipRiderCarry;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
@@ -191,8 +192,10 @@ public final class IPStraddleSeats {
         }
         for (final ServerPlayer player : List.copyOf(session.source.players())) {
             final Entity vehicle = player.getVehicle();
+            // a ragdolled player stays on the ragdoll's seat (the ragdoll ends when its rider leaves it) and crosses with
+            // the ragdoll at its hand-off (IPShipRagdollGuard)
             if (vehicle == null || BY_PLAYER.containsKey(player.getUUID()) || !IPSableCompatHelper.isRidingOnShip(player)
-                || Sable.HELPER.getContaining(vehicle) != session.ship) {
+                || Sable.HELPER.getContaining(vehicle) != session.ship || IPShipRagdollGuard.isRagdollSeat(vehicle)) {
                 continue;
             }
             final Vec3 offset = player.getEyePosition().subtract(session.origin);

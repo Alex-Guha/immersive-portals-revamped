@@ -10,15 +10,25 @@ package qouteall.imm_ptl.core.compat.sable_integration;
 
 import com.mojang.logging.LogUtils;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.portal.Portal;
 
 /**
  * Optional hook for the {@code sable_player_ragdoll} mod: players flagged via {@link #suppressFor} have their
  * ragdoll start event vetoed for {@value #SUPPRESS_TICKS} ticks while being carried through a portal, and
- * {@link #isRagdollSubLevel} lets traversal/sync skip ragdoll sub-levels. All ragdoll classes are isolated in
+ * {@link #isRagdollSubLevel} keeps ragdolls out of the one-step crossing (it moves ships one by one; a ragdoll is six
+ * jointed ones). Ragdolls straddle and are handed off as a jointed group: {@link #unseatForHandoff} and
+ * {@link #afterHandoff} take the ragdolled player across with them. All ragdoll classes are isolated in
  * {@link IPShipRagdollGuardImpl}; everything is a no-op when the mod is absent.
  */
 public final class IPShipRagdollGuard {
@@ -73,6 +83,73 @@ public final class IPShipRagdollGuard {
                 return false;
             }
         }
+    }
+
+    /** A ragdolled player taken off the ragdoll's seat for a hand-off, and the torso to seat them on again. */
+    public record Seated(UUID player, UUID torso) {
+    }
+
+    /** Whether {@code vehicle} is the seat a ragdolled player rides. */
+    public static boolean isRagdollSeat(Entity vehicle) {
+        if (vehicle == null || !isModPresent()) {
+            return false;
+        }
+        try {
+            return IPShipRagdollGuardImpl.isRagdollSeat(vehicle);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * Before the ships of {@code group} are handed off from {@code level}: the players riding a ragdoll among them get
+     * off its seat the way the ragdoll mod lets them off at a logout (any other dismount it refuses, and later takes as
+     * the player ending the ragdoll), so the move does not try to unseat them.
+     */
+    public static List<Seated> unseatForHandoff(ServerLevel level, Set<UUID> group) {
+        if (!isModPresent()) {
+            return List.of();
+        }
+        try {
+            return IPShipRagdollGuardImpl.unseatForHandoff(level, group);
+        } catch (Throwable e) {
+            LOGGER.warn("[IPShipRagdoll] could not unseat ragdoll riders for a hand-off: {}", e.toString());
+            return List.of();
+        }
+    }
+
+    /**
+     * After the ships {@code moved} were handed off from {@code source} into {@code dest} through {@code portal}: the
+     * ragdolls among them are joined up again at once (the ragdoll mod would only find its parts again after up to a
+     * second, letting them drift apart), their impact sampling forgets the velocity from before the portal, and the
+     * players of {@code seated} go through and sit on their ragdoll again (in {@code source} when it stayed there).
+     */
+    public static void afterHandoff(ServerLevel source, @Nullable ServerLevel dest, Set<UUID> moved, List<Seated> seated,
+                                    Portal portal) {
+        if (!isModPresent() || (moved.isEmpty() && seated.isEmpty())) {
+            return;
+        }
+        try {
+            IPShipRagdollGuardImpl.afterHandoff(source, dest, moved, seated, portal);
+        } catch (Throwable e) {
+            LOGGER.warn("[IPShipRagdoll] could not finish a ragdoll's hand-off: {}", e.toString());
+        }
+    }
+
+    /** Test hook: spawns a ragdoll with no player; what happened, as a line. */
+    public static String spawnDemo(ServerLevel level, Vec3 pos, Vec3 velocity) {
+        if (!isModPresent()) {
+            return "Sable Player Ragdoll is not loaded";
+        }
+        return IPShipRagdollGuardImpl.spawnDemo(level, pos, velocity);
+    }
+
+    /** Test hook: every ragdoll, its parts' levels and its live joints, a line each. */
+    public static List<String> describe(MinecraftServer server) {
+        if (!isModPresent()) {
+            return List.of("Sable Player Ragdoll is not loaded");
+        }
+        return IPShipRagdollGuardImpl.describe(server);
     }
 
     public static void suppressFor(UUID playerId, long nowTick) {
