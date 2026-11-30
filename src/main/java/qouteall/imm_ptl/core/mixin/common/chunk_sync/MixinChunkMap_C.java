@@ -9,6 +9,7 @@
  */
 package qouteall.imm_ptl.core.mixin.common.chunk_sync;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -84,6 +85,21 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
     @Overwrite
     private void onChunkReadyToSend(LevelChunk chunk) {
         ImmPtlChunkTracking.onChunkProvidedDeferred(chunk);
+    }
+
+    /**
+     * Immersive Aeronautics: answers from IP's own chunk tracking. With {@link #onUpdateChunkTracking} cancelled, a
+     * player's vanilla tracking view stays empty, so this answered false for every chunk. Vanilla's own callers are
+     * replaced by IP's, but other mods ask it whether anyone sees a block before sending its state (Mekanism skips its
+     * block entity updates otherwise: cables never connect on screen, side config and active machines never show).
+     * Sable's plot chunks keep Sable's answer.
+     */
+    @ModifyReturnValue(method = "isChunkTracked", at = @At("RETURN"))
+    private boolean ip_isChunkTracked(boolean original, ServerPlayer player, int x, int z) {
+        if (original || IPSableCompatHelper.isPlotSpaceChunk(new ChunkPos(x, z))) {
+            return original;
+        }
+        return ImmPtlChunkTracking.isPlayerWatchingChunk(player, level.dimension(), x, z);
     }
 
     /**
