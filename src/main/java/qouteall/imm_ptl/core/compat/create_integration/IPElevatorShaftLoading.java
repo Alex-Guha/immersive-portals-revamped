@@ -30,6 +30,7 @@ import qouteall.imm_ptl.core.chunk_loading.ChunkLoader;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 
 /**
  * Keeps an elevator's whole shaft through portals loaded for the players near any part of it. IP loads what a player
@@ -99,6 +100,11 @@ public final class IPElevatorShaftLoading {
             if (at != null && at.getEntity(step.portalId()) instanceof Portal portal) {
                 final ServerLevel dest = level.getServer().getLevel(portal.getDestDim());
                 far = dest == null ? null : place(dest, portal.getDestPos());
+            } else if (at != null && isGlobal(at, step.portalId())) {
+                // a global portal (a dimension stack's floor) spans the world, its destination at the world's origin:
+                // the pulley's column through the shaft instead, fixed in the world on both sides
+                final ServerLevel dest = level.getServer().getLevel(step.farDim());
+                far = dest == null ? null : place(dest, step.toFar(Vec3.atCenterOf(pulley)));
             }
             if (far == null && k + 1 < shaft.places.size() && shaft.places.get(k + 1).dimension() == step.farDim()) {
                 far = shaft.places.get(k + 1); // its portal not loaded now: where it was
@@ -113,6 +119,15 @@ public final class IPElevatorShaftLoading {
             LOGGER.info("[IPElevator] pulley {}: its shaft is held for the players near it at {}", key, describe(places));
             shaft.places = List.copyOf(places);
         }
+    }
+
+    private static boolean isGlobal(final ServerLevel level, final UUID portalId) {
+        for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
+            if (portal.getUUID().equals(portalId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The pulley stopped, or its shaft goes through no portal any more. */
