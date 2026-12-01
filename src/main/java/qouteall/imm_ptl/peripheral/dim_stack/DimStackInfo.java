@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.peripheral.dim_stack;
 
 import com.mojang.datafixers.util.Pair;
@@ -154,28 +161,58 @@ public class DimStackInfo {
             createConnectionBetween(entries.get(entries.size() - 1), entries.get(0), gravityTransform);
         }
         
-        Map<ResourceKey<Level>, BlockState> bedrockReplacementMap = new HashMap<>();
         for (DimStackEntry entry : entries) {
             String bedrockReplacementStr = entry.bedrockReplacementStr;
             
             BlockState bedrockReplacement = parseBlockString(bedrockReplacementStr);
             
             ResourceKey<Level> dimId = entry.getDimension();
-            if (bedrockReplacement != null) {
-                bedrockReplacementMap.put(dimId, bedrockReplacement);
-            }
             ServerLevel world = server.getLevel(dimId);
             Validate.notNull(world, "Missing dimension %s", dimId.location());
             GlobalPortalStorage gps = GlobalPortalStorage.get(world);
             gps.bedrockReplacement = bedrockReplacement;
             gps.onDataChanged();
         }
-        DimStackManagement.bedrockReplacementMap = bedrockReplacementMap;
+        // Immersive Aeronautics: replaced only on the sides the stack connects
+        DimStackManagement.bedrockReplacementMap = getBedrockReplacements();
         
         McHelper.sendMessageToFirstLoggedPlayer(
             server,
             Component.translatable("imm_ptl.dim_stack_initialized")
         );
+    }
+    
+    /**
+     * Immersive Aeronautics: each dimension's bedrock replacement, on the sides a connection uses in either
+     * direction: a one-way connection still needs a way through where it leaves and where it arrives.
+     * A side with no connection keeps its bedrock.
+     */
+    public Map<ResourceKey<Level>, DimStackManagement.BedrockReplacement> getBedrockReplacements() {
+        Set<PortalInfo> sides = new HashSet<>();
+        int n = entries.size();
+        int connections = loop ? n : n - 1;
+        for (int i = 0; i < connections; i++) {
+            DimStackEntry a = entries.get(i);
+            DimStackEntry b = entries.get((i + 1) % n);
+            if (a.connectsNext || b.connectsPrevious) {
+                // as createConnectionBetween: a's floor (ceiling when flipped) meets b's ceiling (floor when flipped)
+                sides.add(new PortalInfo(a.getDimension(), a.flipped ?
+                    VerticalConnectingPortal.ConnectorType.ceil : VerticalConnectingPortal.ConnectorType.floor));
+                sides.add(new PortalInfo(b.getDimension(), b.flipped ?
+                    VerticalConnectingPortal.ConnectorType.floor : VerticalConnectingPortal.ConnectorType.ceil));
+            }
+        }
+        
+        Map<ResourceKey<Level>, DimStackManagement.BedrockReplacement> map = new HashMap<>();
+        for (DimStackEntry entry : entries) {
+            ResourceKey<Level> dim = entry.getDimension();
+            DimStackManagement.BedrockReplacement.merge(map, dim, new DimStackManagement.BedrockReplacement(
+                parseBlockString(entry.bedrockReplacementStr),
+                sides.contains(new PortalInfo(dim, VerticalConnectingPortal.ConnectorType.floor)),
+                sides.contains(new PortalInfo(dim, VerticalConnectingPortal.ConnectorType.ceil))
+            ));
+        }
+        return map;
     }
     
     public boolean isEffectivelyConnectingPrevious(int index) {

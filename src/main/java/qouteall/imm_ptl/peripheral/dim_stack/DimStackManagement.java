@@ -39,16 +39,42 @@ import qouteall.q_misc_util.api.McRemoteProcedureCallClient;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class DimStackManagement {
     private static final Logger LOGGER = LogUtils.getLogger();
     
     public static DimStackInfo dimStackToApply = null;
-    public static Map<ResourceKey<Level>, BlockState> bedrockReplacementMap = new HashMap<>();
+    // Immersive Aeronautics: bedrock is replaced only on the sides of a dimension that a stack connects
+    public static Map<ResourceKey<Level>, BedrockReplacement> bedrockReplacementMap = new HashMap<>();
+    
+    /**
+     * Immersive Aeronautics: what a dimension's bedrock becomes, and on which side. Bedrock in the lower half of
+     * the dimension's logical height belongs to its floor, the rest to its ceiling.
+     */
+    public record BedrockReplacement(@Nullable BlockState block, boolean floor, boolean ceil) {
+        public boolean replacesAny() {
+            return block != null && (floor || ceil);
+        }
+        
+        public static int middleY(ServerLevelAccessor level) {
+            return (McHelper.getMinY(level) + McHelper.getMaxContentYExclusive(level)) / 2;
+        }
+        
+        static Map<ResourceKey<Level>, BedrockReplacement> merge(
+            Map<ResourceKey<Level>, BedrockReplacement> map, ResourceKey<Level> dim, BedrockReplacement r
+        ) {
+            map.merge(dim, r, (a, b) -> new BedrockReplacement(
+                b.block != null ? b.block : a.block, a.floor || b.floor, a.ceil || b.ceil
+            ));
+            return map;
+        }
+    }
     
     public static void init() {
         // Immersive Aeronautics: the pre-update event for a new world's stack is posted in onServerCreatedWorlds
@@ -58,8 +84,10 @@ public class DimStackManagement {
         NeoForge.EVENT_BUS.addListener(MobSpawnEvent.SpawnPlacementCheck.class, event -> {
             BlockPos pos = event.getPos();
             ServerLevelAccessor level = event.getLevel();
-            if (pos.getY() == McHelper.getMaxContentYExclusive(level)
-                && level.getBlockState(pos.below()) == bedrockReplacementMap.get(level.getLevel().dimension())) {
+            BedrockReplacement replacement = bedrockReplacementMap.get(level.getLevel().dimension());
+            if (replacement != null && replacement.ceil() && replacement.block() != null
+                && pos.getY() == McHelper.getMaxContentYExclusive(level)
+                && level.getBlockState(pos.below()) == replacement.block()) {
                 event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
             }
         });
@@ -79,15 +107,8 @@ public class DimStackManagement {
 
         updateDimStackFromPresetInDedicatedServer(server);
         
-        Map<ResourceKey<Level>, BlockState> bedrockReplacementMap = new HashMap<>();
-        
-        if (dimStackToApply != null) {
-            for (DimStackEntry entry : dimStackToApply.entries) {
-                bedrockReplacementMap.put(entry.getDimension(), DimStackInfo.parseBlockString(entry.bedrockReplacementStr));
-            }
-        }
-        
-        DimStackManagement.bedrockReplacementMap = bedrockReplacementMap;
+        DimStackManagement.bedrockReplacementMap = dimStackToApply != null ?
+            dimStackToApply.getBedrockReplacements() : new HashMap<>();
     }
     
     public static void onServerCreatedWorlds(MinecraftServer server) {
@@ -129,18 +150,54 @@ public class DimStackManagement {
     
     private static void updateBedrockReplacementFromStorage(MinecraftServer server) {
         // do not mutate the old map to avoid data race
-        Map<ResourceKey<Level>, BlockState> newMap = new HashMap<>();
+        // Immersive Aeronautics: the sides come from the floor and ceiling portals, both ways, as the stack is
+        // not saved; a side with no portal keeps its bedrock
+        Set<DimStackInfo.PortalInfo> sides = getConnectedSides(server);
+        Map<ResourceKey<Level>, BedrockReplacement> newMap = new HashMap<>();
         for (ServerLevel world : server.getAllLevels()) {
-            BlockState replacement = GlobalPortalStorage.get(world).bedrockReplacement;
-            newMap.put(world.dimension(), replacement);
-            LOGGER.info(
-                "Bedrock Replacement {} {}",
-                world.dimension().location(),
-                replacement != null ?
-                    BuiltInRegistries.BLOCK.getKey(replacement.getBlock()) : "null"
+            BlockState block = GlobalPortalStorage.get(world).bedrockReplacement;
+            BedrockReplacement replacement = new BedrockReplacement(
+                block,
+                sides.contains(new DimStackInfo.PortalInfo(world.dimension(), VerticalConnectingPortal.ConnectorType.floor)),
+                sides.contains(new DimStackInfo.PortalInfo(world.dimension(), VerticalConnectingPortal.ConnectorType.ceil))
             );
+            newMap.put(world.dimension(), replacement);
+            if (block != null) {
+                LOGGER.info(
+                    "Bedrock Replacement {} {} floor={} ceiling={}",
+                    world.dimension().location(),
+                    BuiltInRegistries.BLOCK.getKey(block.getBlock()),
+                    replacement.floor(), replacement.ceil()
+                );
+            }
         }
         bedrockReplacementMap = newMap;
+    }
+    
+    // Immersive Aeronautics: every floor and ceiling a vertical connecting portal leaves from or arrives at
+    private static Set<DimStackInfo.PortalInfo> getConnectedSides(MinecraftServer server) {
+        Set<DimStackInfo.PortalInfo> sides = new HashSet<>();
+        for (ServerLevel world : server.getAllLevels()) {
+            for (var portal : GlobalPortalStorage.get(world).data) {
+                if (!(portal instanceof VerticalConnectingPortal)) {
+                    continue;
+                }
+                sides.add(new DimStackInfo.PortalInfo(
+                    world.dimension(),
+                    portal.getNormal().y > 0 ?
+                        VerticalConnectingPortal.ConnectorType.floor : VerticalConnectingPortal.ConnectorType.ceil
+                ));
+                ServerLevel dest = server.getLevel(portal.getDestDim());
+                if (dest != null) {
+                    sides.add(new DimStackInfo.PortalInfo(
+                        dest.dimension(),
+                        portal.getDestPos().y < BedrockReplacement.middleY(dest) ?
+                            VerticalConnectingPortal.ConnectorType.floor : VerticalConnectingPortal.ConnectorType.ceil
+                    ));
+                }
+            }
+        }
+        return sides;
     }
 
     public static void replaceBedrock(ServerLevel world, ChunkAccess chunk) {
@@ -153,19 +210,23 @@ public class DimStackManagement {
             return;
         }
         
-        BlockState replacement = bedrockReplacementMap.get(world.dimension());
+        BedrockReplacement replacement = bedrockReplacementMap.get(world.dimension());
         
-        if (replacement != null) {
+        // Immersive Aeronautics: only the connected sides; a floor or ceiling with no portal keeps its bedrock
+        if (replacement != null && replacement.replacesAny()) {
+            int middleY = BedrockReplacement.middleY(world);
+            int fromY = replacement.floor() ? chunk.getMinBuildHeight() : middleY;
+            int toY = replacement.ceil() ? chunk.getMaxBuildHeight() : middleY;
             BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
-                    for (int y = chunk.getMinBuildHeight(); y < chunk.getMaxBuildHeight(); y++) {
+                    for (int y = fromY; y < toY; y++) {
                         mutable.set(x, y, z);
                         BlockState blockState = chunk.getBlockState(mutable);
                         if (blockState.getBlock() == Blocks.BEDROCK) {
                             chunk.setBlockState(
                                 mutable,
-                                replacement,
+                                replacement.block(),
                                 false
                             );
                         }
