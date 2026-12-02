@@ -5,6 +5,7 @@ package qouteall.imm_ptl.core.compat.ship_portals;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.ryanhcode.sable.Sable;
@@ -16,6 +17,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
@@ -110,6 +112,11 @@ public final class IPShipPortalCommand {
                                 .then(Commands.literal("pocket")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .executes(IPShipPortalCommand::pocket)))
+                                .then(Commands.literal("place")
+                                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                                .then(Commands.argument("face", StringArgumentType.word())
+                                                        .then(Commands.argument("item", ResourceLocationArgument.id())
+                                                                .executes(IPShipPortalCommand::place)))))
                                 .then(Commands.literal("unpocket")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .executes(IPShipPortalCommand::unpocket)))
@@ -335,6 +342,31 @@ public final class IPShipPortalCommand {
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.literal("Ship " + id + " packed into " + held), true);
+        return 1;
+    }
+
+    /**
+     * {@code debug place <pos> <face> <item>}: a fake player standing four blocks out from {@code face} (clear of a block placed in line) of the block at
+     * {@code pos} right-clicks that face with one {@code item}, as a player's use of it there (the block's own use
+     * first, then the item's), so Create's placement helpers and block placement run as in game.
+     */
+    private static int place(final CommandContext<CommandSourceStack> context) {
+        final ServerLevel level = context.getSource().getLevel();
+        final BlockPos pos = BlockPosArgument.getBlockPos(context, "pos");
+        final Direction face = Direction.byName(StringArgumentType.getString(context, "face"));
+        final Item item = BuiltInRegistries.ITEM.get(ResourceLocationArgument.getId(context, "item"));
+        if (face == null || item == Items.AIR) {
+            context.getSource().sendFailure(Component.literal("Unknown face or item"));
+            return 0;
+        }
+        final FakePlayer player = FakePlayerFactory.getMinecraft(level);
+        player.setPos(Vec3.atCenterOf(pos.relative(face, 4)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        final Vec3 hit = Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+        final net.minecraft.world.InteractionResult result = player.gameMode.useItemOn(player, level, player.getMainHandItem(),
+                InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, pos, false));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        context.getSource().sendSuccess(() -> Component.literal("Used " + item + " on " + pos.toShortString() + " " + face + ": " + result), true);
         return 1;
     }
 

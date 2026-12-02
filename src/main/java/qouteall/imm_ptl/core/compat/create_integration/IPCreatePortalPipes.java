@@ -119,6 +119,20 @@ public final class IPCreatePortalPipes {
         return link(serverLevel, pos, side) != null;
     }
 
+    /**
+     * Whether {@code pos}, just outside the build height, is where a pipe at the world's floor or roof opens onto a
+     * portal (a dimension stack's floor or ceiling). Create skips such faces as unloaded.
+     */
+    public static boolean isPortalBeyondWorldEdge(final Level level, final BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel) || !level.isOutsideBuildHeight(pos)) {
+            return false;
+        }
+        final Direction out = pos.getY() < level.getMinBuildHeight() ? Direction.DOWN : Direction.UP;
+        final BlockPos inside = pos.relative(out.getOpposite());
+        return !level.isOutsideBuildHeight(inside) && serverLevel.isLoaded(inside)
+            && FluidPropagator.getPipe(level, inside) != null && link(serverLevel, inside, out) != null;
+    }
+
     /** The portal a pipe face opens onto and the far end, or null. */
     public static @Nullable Link link(final ServerLevel level, final BlockPos pos, final Direction side) {
         final IPPortalFrame frame = SABLE ? IPPortalShipFrames.frameAt(level, pos) : null;

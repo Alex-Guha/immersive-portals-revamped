@@ -232,9 +232,9 @@ public final class IPLonePortalBlocks {
             level.dimension().location(), pending.why().text, pending.removed() == null ? "" : ": " + pending.removed());
     }
 
-    /** Live portals that may hold portal blocks in {@code box} (world space). */
+    /** Live portals that may hold portal blocks in {@code box} (world space); never a global portal (a stack's floor). */
     private static List<Portal> holders(final ServerLevel level, final AABB box) {
-        return IPPortalLookup.touching(level, box, p -> !p.isRemoved());
+        return IPPortalLookup.touching(level, box, p -> !p.isRemoved() && !p.getIsGlobal());
     }
 
     /**

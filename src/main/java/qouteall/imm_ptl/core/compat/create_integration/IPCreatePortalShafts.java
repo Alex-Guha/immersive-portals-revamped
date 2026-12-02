@@ -170,6 +170,8 @@ public final class IPCreatePortalShafts {
     private static final Set<Pair> ALL = new LinkedHashSet<>();
     /** Block entities that loaded with saved portal state and are in no pair yet: scans missed. */
     private static final Map<KineticBlockEntity, Integer> ORPHANS = new WeakHashMap<>();
+    /** Kinetic blocks against a global portal's plane (a dimension stack's floor or ceiling), found at their first tick. */
+    private static final Set<KineticBlockEntity> AT_GLOBAL = Collections.newSetFromMap(new WeakHashMap<>());
     /** Ends given a share of the far side's capacity or stress last tick. */
     private static Set<KineticBlockEntity> shared = Set.of();
     private static boolean scanSoon;
@@ -187,6 +189,7 @@ public final class IPCreatePortalShafts {
         PAIRS.clear();
         ALL.clear();
         ORPHANS.clear();
+        AT_GLOBAL.clear();
         shared = Set.of();
         scanSoon = false;
         tick = 0;
@@ -196,6 +199,12 @@ public final class IPCreatePortalShafts {
     public static void onInitialize(final KineticBlockEntity be) {
         if (!(be.getLevel() instanceof ServerLevel level)) {
             return;
+        }
+        for (final Portal global : GlobalPortalStorage.getGlobalPortals(level)) {
+            if (againstPlane(global, be.getBlockPos())) {
+                AT_GLOBAL.add(be);
+                scanSoon = true;
+            }
         }
         if (((IPPortalShaftEnd) be).ip$hasPortalState()) {
             ORPHANS.putIfAbsent(be, 0);
@@ -277,6 +286,15 @@ public final class IPCreatePortalShafts {
         }
         final Vec3 normal = portal.getNormal();
         final Direction front = Direction.getNearest(normal.x, normal.y, normal.z);
+        if (portal.getIsGlobal()) {
+            // a global portal (a dimension stack's floor or ceiling) spans the world: only the blocks found against it
+            for (final KineticBlockEntity be : new ArrayList<>(AT_GLOBAL)) {
+                if (!be.isRemoved() && be.getLevel() == level && againstPlane(portal, be.getBlockPos())) {
+                    scanCell(level, portal, be.getBlockPos(), null, front.getOpposite(), seen);
+                }
+            }
+            return;
+        }
         // the blocks whose face towards the portal lies within a block (of the side's own size) in front of its plane
         final AABB region = portal.getBoundingBox().expandTowards(normal.scale(1.5 * nearScale));
         final UUID ownShip = IPShipPortals.ownSideCarrier(portal);
@@ -313,23 +331,47 @@ public final class IPCreatePortalShafts {
             candidates = BlockPos.betweenClosed(min, max);
         }
         for (final BlockPos cell : candidates) {
-            if (!level.isLoaded(cell) || !(level.getBlockEntity(cell) instanceof KineticBlockEntity be)
-                || (frame != null && !frame.holds(level, cell))) {
+            scanCell(level, portal, cell, frame, onlySide, seen);
+        }
+    }
+
+    /** The kinetic block at {@code cell}, with a shaft on {@code onlySide} (any side when null), if it opens onto {@code portal}. */
+    private static void scanCell(
+        final ServerLevel level, final Portal portal, final BlockPos cell, final @Nullable IPPortalFrame frame,
+        final @Nullable Direction onlySide, final Set<Pair> seen
+    ) {
+        if (!level.isLoaded(cell) || !(level.getBlockEntity(cell) instanceof KineticBlockEntity be)
+            || (frame != null && !frame.holds(level, cell))) {
+            return;
+        }
+        for (final Direction side : onlySide == null ? Direction.values() : new Direction[]{onlySide}) {
+            final boolean belt = isBeltEnd(be.getBlockState(), side);
+            if (!belt && (!hasShaft(level, cell, be.getBlockState(), side) || isJoinedInLevel(level, cell, side))) {
                 continue;
             }
-            for (final Direction side : onlySide == null ? Direction.values() : new Direction[]{onlySide}) {
-                final boolean belt = isBeltEnd(be.getBlockState(), side);
-                if (!belt && (!hasShaft(level, cell, be.getBlockState(), side) || isJoinedInLevel(level, cell, side))) {
-                    continue;
-                }
-                final FarEnd far = link(portal, level, cell, side, frame);
-                if (far != null) {
-                    found(level, be, new End(level.dimension(), cell.immutable(), side), far, portal, frame != null, seen);
-                } else if (ORPHANS.containsKey(be) && !isFarSideLoaded(portal)) {
-                    ORPHANS.put(be, 0); // its portal stands: it keeps its last state until the other side is back
-                }
+            final FarEnd far = link(portal, level, cell, side, frame);
+            if (far != null) {
+                found(level, be, new End(level.dimension(), cell.immutable(), side), far, portal, frame != null, seen);
+            } else if (ORPHANS.containsKey(be) && !isFarSideLoaded(portal)) {
+                ORPHANS.put(be, 0); // its portal stands: it keeps its last state until the other side is back
             }
         }
+    }
+
+    /** Whether the face {@code side} of {@code pos} lies on a global portal's plane (a dimension stack's floor or ceiling). */
+    private static boolean facesStackPlane(final Level level, final BlockPos pos, final Direction side) {
+        for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
+            if (againstPlane(portal, pos) && Vec3.atLowerCornerOf(side.getNormal()).dot(portal.getNormal()) < -0.9) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the block at {@code pos} lies against {@code portal}'s plane, in front of it. */
+    private static boolean againstPlane(final Portal portal, final BlockPos pos) {
+        final double distance = portal.getDistanceToPlane(Vec3.atCenterOf(pos));
+        return distance > 0 && distance < 1;
     }
 
     private static boolean isFarSideLoaded(final Portal portal) {
@@ -404,7 +446,8 @@ public final class IPCreatePortalShafts {
     public static Direction.@Nullable Axis preferredAxis(final Direction.@Nullable Axis original, final Level level, final BlockPos pos) {
         Direction.Axis across = null;
         for (final Direction side : Direction.values()) {
-            if (!IPPortalFaces.facesPortalBlock(level.getBlockState(pos.relative(side)), side) || !shaftAcross(level, pos, side)) {
+            if (!(IPPortalFaces.facesPortalBlock(level.getBlockState(pos.relative(side)), side) || facesStackPlane(level, pos, side))
+                || !shaftAcross(level, pos, side)) {
                 continue;
             }
             if (across != null && across != side.getAxis()) {
