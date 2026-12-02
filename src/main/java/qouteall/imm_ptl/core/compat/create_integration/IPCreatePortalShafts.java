@@ -358,6 +358,16 @@ public final class IPCreatePortalShafts {
         }
     }
 
+    /** Whether the face {@code side} of {@code pos} lies on a global portal's plane (a dimension stack's floor or ceiling). */
+    private static boolean facesStackPlane(final Level level, final BlockPos pos, final Direction side) {
+        for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
+            if (againstPlane(portal, pos) && Vec3.atLowerCornerOf(side.getNormal()).dot(portal.getNormal()) < -0.9) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether the block at {@code pos} lies against {@code portal}'s plane, in front of it. */
     private static boolean againstPlane(final Portal portal, final BlockPos pos) {
         final double distance = portal.getDistanceToPlane(Vec3.atCenterOf(pos));
@@ -436,7 +446,8 @@ public final class IPCreatePortalShafts {
     public static Direction.@Nullable Axis preferredAxis(final Direction.@Nullable Axis original, final Level level, final BlockPos pos) {
         Direction.Axis across = null;
         for (final Direction side : Direction.values()) {
-            if (!IPPortalFaces.facesPortalBlock(level.getBlockState(pos.relative(side)), side) || !shaftAcross(level, pos, side)) {
+            if (!(IPPortalFaces.facesPortalBlock(level.getBlockState(pos.relative(side)), side) || facesStackPlane(level, pos, side))
+                || !shaftAcross(level, pos, side)) {
                 continue;
             }
             if (across != null && across != side.getAxis()) {

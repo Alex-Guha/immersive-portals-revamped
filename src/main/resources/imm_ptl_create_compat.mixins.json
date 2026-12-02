@@ -9,6 +9,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "MixinRotatedPillarKineticBlock_PortalShafts",
+    "MixinPlacementOffset_StackPlanes",
     "MixinRequestFloorList_AnyDimension",
     "MixinSimAssembly_ElevatorThroughPortal",
     "MixinPhysicsAssembler_ElevatorThroughPortal",

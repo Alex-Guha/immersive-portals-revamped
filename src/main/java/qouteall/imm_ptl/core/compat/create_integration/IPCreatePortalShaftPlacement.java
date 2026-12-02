@@ -23,7 +23,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
+import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
+import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 /**
  * Create's shaft placement helper for a half shaft coming out of a portal ({@link IPPortalPieceTargets}): with a
@@ -66,6 +69,34 @@ public final class IPCreatePortalShaftPlacement implements IPlacementHelper {
         }
         final ItemInteractionResult result = offset.placeInWorld(level, (BlockItem) stack.getItem(), player, hand, hit);
         return result == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION ? null : result;
+    }
+
+    /** Where a placement helper's spot lies when a dimension stack's plane is in the way; {@code level} null: nowhere. */
+    public record Across(@Nullable Level level, BlockPos pos) {
+    }
+
+    /**
+     * Create's placement helpers ({@code PlacementOffset.placeInWorld}) continue a line of blocks in the clicked block's
+     * own world. Past a dimension stack's floor or ceiling that is the space hidden behind it, or outside the world:
+     * the first block past the plane is placed where it is seen, on the other side; any further one nowhere. Null when
+     * no plane is in the way.
+     */
+    public static @Nullable Across acrossStackPlane(final Level level, final BlockPos pos) {
+        final Vec3 centre = Vec3.atCenterOf(pos);
+        for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
+            if (!(portal instanceof VerticalConnectingPortal) || !portal.isTeleportable()) {
+                continue;
+            }
+            final double distance = portal.getDistanceToPlane(centre);
+            if (distance >= 0) {
+                continue;
+            }
+            if (distance < -1) {
+                return new Across(null, pos);
+            }
+            return new Across(portal.getDestWorld(), BlockPos.containing(portal.transformPoint(centre)));
+        }
+        return null;
     }
 
     @Override
