@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.portal.global_portals;
 
 import com.mojang.logging.LogUtils;
@@ -24,6 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.NotNull;
@@ -72,7 +80,9 @@ public class GlobalPortalStorage extends SavedData {
             });
         });
 
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> {
+        // Immersive Aeronautics: at the server's stop, not every tick: every global portal read as removed on the
+        // server, so anything that asked isRemoved() skipped them (a dimension stack's floor and ceiling)
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> {
             MinecraftServer s = event.getServer();
             for (ServerLevel world : s.getAllLevels()) {
                 get(world).onServerClose();

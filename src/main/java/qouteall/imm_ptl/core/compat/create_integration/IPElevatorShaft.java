@@ -205,8 +205,7 @@ public record IPElevatorShaft(UUID portalId, ResourceKey<Level> farDim, double p
         Portal best = null;
         IPShipPortals.FramedSides bestSides = null;
         for (final Portal portal : candidates) {
-            // a global portal (a dimension stack's floor) reads as removed on the server: IP marks them so every tick
-            if ((portal.isRemoved() && !portal.getIsGlobal()) || !portal.isTeleportable()) {
+            if (portal.isRemoved() || !portal.isTeleportable()) {
                 continue;
             }
             if (IPShipPortals.hasScaledCarrier(portal)) {

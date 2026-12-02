@@ -272,7 +272,8 @@ public final class IPCreatePortalShafts {
 
     private static void scanPortal(final ServerLevel level, final Portal portal, final Set<Pair> seen) {
         final double nearScale = IPShipPortals.sideScale(portal, true);
-        if (portal.isRemoved() || !portal.isTeleportable() || !IPPortalFaces.blockForBlock(portal, nearScale)) {
+        // a global portal (a dimension stack's floor) spans the world: its cells cannot be scanned
+        if (portal.isRemoved() || portal.getIsGlobal() || !portal.isTeleportable() || !IPPortalFaces.blockForBlock(portal, nearScale)) {
             return;
         }
         final Vec3 normal = portal.getNormal();

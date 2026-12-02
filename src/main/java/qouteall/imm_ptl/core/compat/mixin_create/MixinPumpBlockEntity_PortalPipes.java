@@ -14,6 +14,7 @@ import net.createmod.catnip.data.Pair;
 import net.createmod.catnip.math.BlockFace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -41,6 +42,18 @@ public abstract class MixinPumpBlockEntity_PortalPipes {
             && IPCreatePortalPipes.isPortalFace(world, blockFace.getPos(), blockFace.getFace())) {
             cir.setReturnValue(true);
         }
+    }
+
+    /**
+     * Create's search skips a face whose neighbour is not loaded, and nothing outside the build height is: a pipe end at
+     * the world's floor or roof opening onto a portal there (a dimension stack's floor or ceiling) is a portal end.
+     */
+    @WrapOperation(
+        method = "distributePressureTo",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;isLoaded(Lnet/minecraft/core/BlockPos;)Z")
+    )
+    private boolean ip$portalBeyondWorldEdge(Level world, BlockPos pos, Operation<Boolean> original) {
+        return original.call(world, pos) || IPCreatePortalPipes.isPortalBeyondWorldEdge(world, pos);
     }
 
     @WrapOperation(

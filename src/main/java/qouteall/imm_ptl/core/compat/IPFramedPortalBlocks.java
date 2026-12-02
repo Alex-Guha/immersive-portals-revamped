@@ -173,7 +173,7 @@ public final class IPFramedPortalBlocks {
     private static boolean coveredByAnother(final ServerLevel level, final Portal removed, final BlockPos cell) {
         final Vec3 centre = Vec3.atCenterOf(cell);
         return !IPPortalLookup.touching(level, new AABB(cell), p -> {
-            if (p == removed || p.isRemoved() || Math.abs(p.getDistanceToPlane(centre)) >= 0.5) {
+            if (p == removed || p.isRemoved() || p.getIsGlobal() || Math.abs(p.getDistanceToPlane(centre)) >= 0.5) {
                 return false;
             }
             final Vec3 offset = centre.subtract(p.getOriginPos());
