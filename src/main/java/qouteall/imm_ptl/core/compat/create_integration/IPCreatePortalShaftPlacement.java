@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +41,8 @@ import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
  */
 public final class IPCreatePortalShaftPlacement implements IPlacementHelper {
     private static int id = -1;
+    /** How far past a stack's plane a line of blocks is followed to its end (Create's default placement assist range). */
+    private static final int ACROSS_RANGE = 12;
 
     private IPCreatePortalShaftPlacement() {
     }
@@ -78,10 +81,11 @@ public final class IPCreatePortalShaftPlacement implements IPlacementHelper {
     /**
      * Create's placement helpers ({@code PlacementOffset.placeInWorld}) continue a line of blocks in the clicked block's
      * own world. Past a dimension stack's floor or ceiling that is the space hidden behind it, or outside the world:
-     * the first block past the plane is placed where it is seen, on the other side; any further one nowhere. Null when
+     * the line goes on where it is seen, on the other side, at the first free spot past the blocks of {@code placing}
+     * already continuing it there (within {@link #ACROSS_RANGE}); a spot deeper behind the plane is nowhere. Null when
      * no plane is in the way.
      */
-    public static @Nullable Across acrossStackPlane(final Level level, final BlockPos pos) {
+    public static @Nullable Across acrossStackPlane(final Level level, final BlockPos pos, final Block placing) {
         final Vec3 centre = Vec3.atCenterOf(pos);
         for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
             if (!(portal instanceof VerticalConnectingPortal) || !portal.isTeleportable()) {
@@ -94,7 +98,20 @@ public final class IPCreatePortalShaftPlacement implements IPlacementHelper {
             if (distance < -1) {
                 return new Across(null, pos);
             }
-            return new Across(portal.getDestWorld(), BlockPos.containing(portal.transformPoint(centre)));
+            final Level far = portal.getDestWorld();
+            final Vec3 into = portal.transformLocalVecNonScale(portal.getNormal().scale(-1));
+            final Direction along = Direction.getNearest(into.x, into.y, into.z);
+            BlockPos spot = BlockPos.containing(portal.transformPoint(centre));
+            for (int i = 0; i < ACROSS_RANGE && far != null && !far.isOutsideBuildHeight(spot); i++, spot = spot.relative(along)) {
+                final BlockState there = far.getBlockState(spot);
+                if (there.canBeReplaced()) {
+                    return new Across(far, spot);
+                }
+                if (there.getBlock() != placing) {
+                    break;
+                }
+            }
+            return new Across(null, pos);
         }
         return null;
     }

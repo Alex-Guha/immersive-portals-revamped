@@ -38,7 +38,7 @@ public abstract class MixinPlacementOffset_StackPlanes {
         Level world, BlockItem blockItem, Player player, InteractionHand hand, BlockHitResult ray,
         CallbackInfoReturnable<ItemInteractionResult> cir
     ) {
-        IPCreatePortalShaftPlacement.Across across = IPCreatePortalShaftPlacement.acrossStackPlane(world, getBlockPos());
+        IPCreatePortalShaftPlacement.Across across = IPCreatePortalShaftPlacement.acrossStackPlane(world, getBlockPos(), blockItem.getBlock());
         if (across == null) {
             return;
         }
