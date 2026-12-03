@@ -18,7 +18,10 @@ apply plugin: 'net.neoforged.gradle.mixin'
 // <mod_version>.<k>-main, k the commits of main since the tag, so no two jars share a name. A branch's jar names the
 // main it is built on: <mod_version>.<k>-<branch>.<N> for its N-th test jar (its own mod_version, used as it is),
 // <mod_version>.<k>-<branch>.dev for any other build, k counted at the branch's merge base with main.
-// -PcommitsSinceRelease=<k> sets k: a build made before its commit.
+// A build made before its commit (a release or merge being prepared) takes k from build/ipa/commits-since-release,
+// "<k> <tree>", written by the script preparing it: only while main's source is that tree, so every build of it gets
+// the same name, an IDE's own builds included, and a pin left by an abandoned prepare does nothing.
+// -PcommitsSinceRelease=<k> sets k for one build.
 def gitOutput(String... args) {
     def result = providers.exec {
         commandLine(['git'] + args.toList())
@@ -27,13 +30,43 @@ def gitOutput(String... args) {
     def text = result.standardOutput.asText.get().trim()
     return result.result.get().exitValue == 0 ? text : null
 }
-def buildVersion() {
+// The source the jar is built from, as a git tree id: the tracked files as they are, uncommitted changes included, so
+// it is also the tree of the commit a test jar or merge makes after its build. Logged at startup (IPModMain).
+def sourceTree() {
+    def index = gitOutput('rev-parse', '--git-path', 'index')
+    if (index == null || !file(index).isFile()) return null
+    def tmp = layout.buildDirectory.dir('tmp').get().asFile
+    tmp.mkdirs()
+    def copy = File.createTempFile('source-tree', '.index', tmp)   // its own: another build may be computing it too
+    try {
+        copy.bytes = file(index).bytes
+        def git = { String... args ->
+            providers.exec {
+                commandLine(['git'] + args.toList())
+                environment('GIT_INDEX_FILE', copy.absolutePath)
+                ignoreExitValue = true
+            }
+        }
+        if (git('add', '-u').result.get().exitValue != 0) return null
+        def tree = git('write-tree')
+        return tree.result.get().exitValue == 0 ? tree.standardOutput.asText.get().trim() : null
+    } finally {
+        copy.delete()
+    }
+}
+def buildVersion(String tree) {
     if (!(mod_version ==~ /\d+\.\d+\.\d+/)) return mod_version
     def branch = gitOutput('symbolic-ref', '--short', '-q', 'HEAD')
     def onMain = branch == null || branch == 'main'
+    def pinned = null
+    def pin = layout.buildDirectory.file('ipa/commits-since-release').get().asFile
+    if (onMain && tree != null && pin.isFile()) {
+        def fields = pin.text.trim().split(/\s+/)
+        if (fields.length == 2 && fields[1] == tree) pinned = fields[0]
+    }
     // a branch's builds count main's commits only, up to where the branch left it (origin/main in a CI clone)
     def base = onMain ? 'HEAD' : (gitOutput('merge-base', 'HEAD', 'main') ?: gitOutput('merge-base', 'HEAD', 'origin/main'))
-    def count = project.findProperty('commitsSinceRelease') ?: (base ? gitOutput('rev-list', '--count', "v${mod_version}..${base}") : null)
+    def count = project.findProperty('commitsSinceRelease') ?: pinned ?: (base ? gitOutput('rev-list', '--count', "v${mod_version}..${base}") : null)
     def suffix = onMain ? 'main' : "${branch.replace('/', '-')}.dev"
     if (count == null) {
         logger.warn("no tag v${mod_version} or main in this clone (shallow?): the jar is named ${mod_version}.0-${onMain ? 'dev' : suffix}")
@@ -42,27 +75,9 @@ def buildVersion() {
     if (onMain && count.toInteger() == 0) return mod_version
     return "${mod_version}.${count}-${suffix}"
 }
-version = buildVersion()
-// The source the jar is built from, as a git tree id: the tracked files as they are, uncommitted changes included, so
-// it is also the tree of the commit a test jar or merge makes after its build. Logged at startup (IPModMain).
-def sourceTree() {
-    def index = gitOutput('rev-parse', '--git-path', 'index')
-    if (index == null || !file(index).isFile()) return 'unknown'
-    def copy = layout.buildDirectory.file('tmp/source-tree.index').get().asFile
-    copy.parentFile.mkdirs()
-    copy.bytes = file(index).bytes
-    def git = { String... args ->
-        providers.exec {
-            commandLine(['git'] + args.toList())
-            environment('GIT_INDEX_FILE', copy.absolutePath)
-            ignoreExitValue = true
-        }
-    }
-    if (git('add', '-u').result.get().exitValue != 0) return 'unknown'
-    def tree = git('write-tree')
-    return tree.result.get().exitValue == 0 ? tree.standardOutput.asText.get().trim().take(12) : 'unknown'
-}
-def builtFromTree = sourceTree()
+def fullSourceTree = sourceTree()
+def builtFromTree = fullSourceTree?.take(12) ?: 'unknown'
+version = buildVersion(fullSourceTree)
 group = mod_group_id
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
