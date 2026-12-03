@@ -232,6 +232,8 @@ dependencies {
     compileOnly "maven.modrinth:aero_cam_sync:UbgVQ0qd"         // Aeronautics Camera Sync 1.4.0
     compileOnly "maven.modrinth:create-sable-dynamic-lights:sKw2ERw2" // Create Dynamic Lights 2.3.1-sodium-sable
     compileOnly "maven.modrinth:lodestonelib:CohX6yP1"          // Lodestone 1.8.2
+    compileOnly "maven.modrinth:vista_tv:JMuR16n7"              // Vista 6.0.1: camera feeds from other dimensions and far away
+    compileOnly "maven.modrinth:moonlight:GqMmkb57"             // Moonlight 3.9.2 (Vista's library)
 
     // Unit tests (./gradlew test, part of build): plain JUnit on classes that need no running game
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"

@@ -338,6 +338,10 @@ public final class IPViewGuard {
 
     /** Whether the view in progress (the innermost pushed) is dropped. */
     public static boolean dropsCurrent() {
+        // a Vista camera feed that cannot draw portal views drops them all (IPVistaFeeds)
+        if (qouteall.imm_ptl.core.compat.IPVistaFeeds.dropsPortalViews()) {
+            return true;
+        }
         return !DROPS.isEmpty() && DROPS.get(DROPS.size() - 1);
     }
 

@@ -7,6 +7,10 @@
   },
   "plugin": "qouteall.imm_ptl.core.compat.IPOptionalModMixinPlugin",
   "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "IEVistaServerCameraChunkManager",
+    "MixinVistaServerCameraChunkManager"
+  ],
   "client": [
     "MixinIrisBufferedSource_PortalClip",
     "MixinLodestonePostProcess_PortalPassSkip",
@@ -29,7 +33,9 @@
     "MixinInteractiveFoliageSplit_PlayerWorldOnly",
     "MixinInteractiveFoliageIris_PlayerWorldOnly",
     "MixinSwayEngine_OncePerFrame",
-    "MixinModMenu_OneEntry"
+    "MixinModMenu_OneEntry",
+    "MixinVistaLevelRenderer_FeedWorld",
+    "MixinVistaViewFinderController_PortalViews"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -536,6 +536,12 @@ public class MyRenderHelper {
     
     public static void restoreViewPort() {
         Minecraft client = Minecraft.getInstance();
+        // Immersive Aeronautics: a Vista camera feed draws into its own canvas, smaller than the window
+        if (qouteall.imm_ptl.core.compat.IPVistaFeeds.isDrawingFeed()) {
+            RenderTarget canvas = client.getMainRenderTarget();
+            GlStateManager._viewport(0, 0, canvas.width, canvas.height);
+            return;
+        }
         GlStateManager._viewport(
             0,
             0,
