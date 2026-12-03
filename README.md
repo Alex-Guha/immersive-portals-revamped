@@ -38,8 +38,6 @@ Works with:
 - Let it Walk! (beta): walkers cross portals, walk through them and can be piloted through them.
 - Separate Sable Render Distance (SSRD), Create Sable Dynamic Lights, Create: Teleporters, [Create: Pocket Sized](https://www.curseforge.com/minecraft/mc-mods/pocket) (scaled portals resize ships passing through), [Shield Generators](https://www.curseforge.com/minecraft/mc-mods/create-aeronautics-shield-generator-force-field), and many others not listed. If you run into an issue, make a github issue or post it in the discord.
 
-Partly compatible: Vista (no crash, but its far cameras shouldn't work through portals).
-
 Not compatible: Create Transferables and other mods with their own pipes and shafts through portals, Stackable planar dimensions, Dimensional Threading (doesn't actually parallelize anyways).
 
 ## How it works
