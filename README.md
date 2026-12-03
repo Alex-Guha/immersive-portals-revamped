@@ -26,7 +26,7 @@ The premier version of [Immersive Portals](https://github.com/iPortalTeam/Immers
 ### Good to know
 
 - **Portals on ships.** A portal on a ship links to a fixed portal in the other dimension, and breaks if it is carried through another portal. Moving one end of a portal is an easy way to travel far, so the setting *Portals on ships* chooses Off, Limited or Unlimited. Limited, the default, breaks the portal once its two ends are farther apart than *Ship Portal Range* (in chunks).
-- **Air pressure.** Air pressure can differ between a portal's two ends, so a ship may sink or rise after passing through unless the portals are placed with care.
+- **Air pressure.** Air pressure can differ between a portal's two ends, so a ship may sink or rise after passing through unless the portals are placed with care. See [this wiki page](https://github.com/Alex-Guha/immersive-portals-revamped/wiki/Dimension-Stacks-and-Sable) for info on how to adjust air pressure, especially for dimension stacks.
 - **Shaders.** Using shaders with multiple portals or nested portals will significantly hurt performance (duh). Use the performance configs in mod menu to help deal with this.
 
 ### Compatibility
