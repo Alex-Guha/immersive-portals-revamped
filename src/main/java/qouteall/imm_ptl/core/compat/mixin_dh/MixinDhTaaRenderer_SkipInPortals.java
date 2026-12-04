@@ -4,7 +4,6 @@
 package qouteall.imm_ptl.core.compat.mixin_dh;
 
 import com.seibel.distanthorizons.common.render.openGl.postProcessing.antialiasing.GlDhTaaRenderer_neoforge;
-import com.seibel.distanthorizons.core.render.RenderParams;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,6 +18,8 @@ import qouteall.imm_ptl.core.render.context_management.PortalRendering;
  * jittered badly whenever a portal was on screen. The anti-aliasing is skipped in portal passes
  * (the raw LOD colour is what gets copied to Minecraft, so nothing else changes) and the outer
  * world's history stays intact.
+ * The handler takes no parameters: {@code render} takes {@code RenderParams} up to DH 3.3 and
+ * {@code DhApiRenderParam} from 3.4, and a handler without them binds to either.
  */
 @Mixin(value = GlDhTaaRenderer_neoforge.class, remap = false)
 public class MixinDhTaaRenderer_SkipInPortals {
@@ -28,7 +29,7 @@ public class MixinDhTaaRenderer_SkipInPortals {
         cancellable = true,
         require = 0
     )
-    private void ip_skipTemporalAntiAliasingInPortalViews(RenderParams renderParams, CallbackInfo ci) {
+    private void ip_skipTemporalAntiAliasingInPortalViews(CallbackInfo ci) {
         if (IPDhPortalView.ENABLED && PortalRendering.isRendering()) {
             ci.cancel();
         }

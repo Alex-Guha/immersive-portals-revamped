@@ -225,7 +225,7 @@ dependencies {
     // Optional compat targets of the Immersive Aeronautics integration (compile-only)
     compileOnly "maven.modrinth:sable:fg9dTRz9"                 // Sable 2.0.6 (NeoForge); bundles Veil 4.3.2 + sable-companion 1.6.0 as jar-in-jar
     compileOnly "maven.modrinth:create-aeronautics:demX2roU"    // Create Aeronautics 1.3.3 (bundled)
-    compileOnly "maven.modrinth:distanthorizons:9w34y8ai"       // Distant Horizons 3.3.3
+    compileOnly "maven.modrinth:distanthorizons:NDESCE0g"       // Distant Horizons 3.4.0
     compileOnly "maven.modrinth:sable-ragdolls:7VQ9pGev"        // Sable Player Ragdoll 0.8.1
     compileOnly "maven.modrinth:sodium-dynamic-lights:XI0WLXdn" // SodiumDynamicLights 1.0.10 (NeoForge 1.21.1)
     compileOnly "maven.modrinth:colorwheel:lV874ox8"            // Colorwheel 1.3.2+mc1.21.1 (NeoForge): Flywheel under Iris packs
