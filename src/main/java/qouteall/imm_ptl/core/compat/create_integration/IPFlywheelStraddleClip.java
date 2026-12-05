@@ -99,15 +99,29 @@ public final class IPFlywheelStraddleClip {
     /**
      * @param ship    the ship whose parts form the far half
      * @param session its straddle session (the plane is placed against the drawing engine's render origin per pass)
+     * <p>
+     * Everything of Sable's in this class is in here: the JVM verifies a class as a whole, so Sable's types in any method
+     * of the outer class would make it fail to load without Sable, and with it every Flywheel frame.
      */
     record ShipFarHalf(dev.ryanhcode.sable.sublevel.ClientSubLevel ship,
                        qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions.Session session) implements FarHalf {
         @Override
         public float @Nullable [] plane(final net.minecraft.client.multiplayer.ClientLevel level, final VisualEmbedding environment,
                                         final VisualEmbedding root, final Vec3i renderOrigin) {
-            return isOfShip(level, environment, ship)
+            return isOfShip(level, environment)
                 ? qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleRender.flywheelFarHalfPlane(session, renderOrigin)
                 : null;
+        }
+
+        private boolean isOfShip(final net.minecraft.client.multiplayer.ClientLevel level, final VisualEmbedding environment) {
+            final dev.ryanhcode.sable.api.sublevel.SubLevelContainer container =
+                    dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+            if (container == null) {
+                return false;
+            }
+            final dev.ryanhcode.sable.sublevel.plot.LevelPlot plot =
+                    container.getPlot(new net.minecraft.world.level.ChunkPos(new net.minecraft.core.BlockPos(plotProbe(root(environment)))));
+            return plot != null && plot.getSubLevel() == ship;
         }
     }
     private static boolean logged;
@@ -288,18 +302,6 @@ public final class IPFlywheelStraddleClip {
             GL11.glDisable(GL30.GL_CLIP_DISTANCE1);
         }
         PASS_PLANES.clear();
-    }
-
-    static boolean isOfShip(final net.minecraft.client.multiplayer.ClientLevel level, final VisualEmbedding environment,
-                                    final dev.ryanhcode.sable.sublevel.ClientSubLevel ship) {
-        final dev.ryanhcode.sable.api.sublevel.SubLevelContainer container =
-                dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
-        if (container == null) {
-            return false;
-        }
-        final dev.ryanhcode.sable.sublevel.plot.LevelPlot plot =
-                container.getPlot(new net.minecraft.world.level.ChunkPos(new net.minecraft.core.BlockPos(plotProbe(root(environment)))));
-        return plot != null && plot.getSubLevel() == ship;
     }
 
     /** DIAGNOSTIC (elevators 2.9.31.15): whether a contraption entity has an embedding registered here. */

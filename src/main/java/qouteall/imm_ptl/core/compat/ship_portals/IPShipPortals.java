@@ -44,6 +44,13 @@ public final class IPShipPortals {
     private IPShipPortals() {
     }
 
+    /** {@link IPShipPortalAnchors#rectifyWhenLinked}, for IP's cluster links on the server; nothing without Sable. */
+    public static void rectifyWhenLinked(final Portal portal) {
+        if (SABLE) {
+            IPShipPortalAnchors.rectifyWhenLinked(portal);
+        }
+    }
+
     /**
      * Whether IP may generate a portal from a frame at {@code startPos}. {@code generation} is the IP portal generation
      * (null for the vanilla portal a crouching player lights). From a ship's plot only IP's own nether portal generation
