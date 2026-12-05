@@ -27,10 +27,10 @@ See "Building from source" in the [README](README.md). For work that doesn't tou
 | `src/main/java/qouteall/imm_ptl/core/compat/` | Compatibility with other mods. The Sable work is in `sable_integration`, `mixin_sable`, `sable_physics` and `sable_straddle`; Create's in `create_integration` and `mixin_create`; portals on ships in `ship_portals` |
 | `src/main/java/ipaeronautics/rapier/` | Java bindings for the physics library's functions beyond Sable's |
 | `natives/` | The physics library (Rust): Sable's, with IPSable's changes and ours, and a vendored copy of the Rapier engine |
-| `scripts/` | Build helpers and checks: physics libraries, nested dependencies, licence list, file headers, mixin targets, the static checks (`check.sh`), the weekly dependency check |
+| `scripts/` | Build helpers and checks: physics libraries, nested dependencies, licence list, file headers, mixin targets, the static checks (`check.sh`), the twice-weekly dependency check |
 | `changelog/` | Changes per release, one file per minor version |
 | `guides/` | Guides for contributors and addon developers, including designs the maintainer would take pull requests for but doesn't plan to build ([index](guides/README.md)) |
-| `.github/workflows/` | CI: the build and checks on every push and pull request, the maintainer's headless test suite, the weekly dependency check |
+| `.github/workflows/` | CI: the build and checks on every push and pull request, the maintainer's headless test suite, the twice-weekly dependency check |
 
 Some code comments cite `docs/...`: those are the maintainer's notes, which are not public. Every comment should explain itself without them.
 

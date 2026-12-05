@@ -1,11 +1,12 @@
-# Weekly: newer releases of the mods we build against or that hook into us (scripts/dependency-check.py), each tried
+# Twice a week: newer releases of the mods we build against or that hook into us (scripts/dependency-check.py), each tried
 # alone: our jar built against it and the mixin and hook checks run. One issue, "Dependency updates", holds the report
 # while there is anything new, and is closed when everything is current. Nothing is bumped by this workflow.
 name: Dependencies
 
 on:
   schedule:
-    - cron: '17 6 * * 1'   # Mondays
+    - cron: '17 6 * * 1'    # Mondays 06:17 UTC
+    - cron: '17 18 * * 4'   # Thursdays 18:17 UTC, half a week later
   workflow_dispatch:
 
 permissions:

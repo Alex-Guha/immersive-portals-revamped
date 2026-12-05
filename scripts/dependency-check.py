@@ -12,7 +12,7 @@ runs on ours) are only reported: nothing of ours can be checked against them wit
 build.gradle and hooks-into-us.txt for each try and puts them back after it, so the tree is as it was; it needs what a
 build needs (JDK 21, deps/ extracted).
 Nothing is bumped for real: the report says which updates break a hook, and a maintainer bumps the pins.
-.github/workflows/dependencies.yml runs it weekly and keeps one issue with the report open while there is anything new.
+.github/workflows/dependencies.yml runs it twice a week and keeps one issue with the report open while there is anything new.
 """
 import json
 import pathlib
@@ -121,7 +121,7 @@ def try_update(update):
 
 
 def report(updates, results):
-    lines = ["The weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth of mods we build against or "
+    lines = ["The twice-weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth of mods we build against or "
              "that hook into us. Our jar was built against each one alone and its hooks were checked "
              "(`scripts/check.sh --only mixins,hooks`). Nothing was changed in the repository.", "",
              "| Mod | Pinned | Newest | Published | Builds | Hooks hold |", "|---|---|---|---|---|---|"]

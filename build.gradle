@@ -235,7 +235,7 @@ dependencies {
     compileOnly "curse.maven:let-it-walk-1780503:9867986"       // Let it Walk! 1.0.0 (CurseForge only): walkers' piloting across portals
 
     // Mods our mixins and reflection reach by name only (string targets, require = 0: a renamed target is skipped
-    // without a word), pinned so that scripts/check.sh checks those names and the weekly dependency check reports
+    // without a word), pinned so that scripts/check.sh checks those names and the twice-weekly dependency check reports
     // their releases. Not pinned: Physics Mod (a 94 MB jar for one skip of its draw in portal passes), Mod Menu (one
     // list entry, no release since 2025), Shield Generators (CurseForge only).
     compileOnly "maven.modrinth:euphoria-patches:fqKNZqvM"      // Euphoria Patches 1.11.2-r5.10

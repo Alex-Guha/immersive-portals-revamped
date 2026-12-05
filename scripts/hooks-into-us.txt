@@ -3,13 +3,13 @@
 # changing a member named here, keep its old form or tell the other mod's author.
 #
 # One line per mod, "mod <Modrinth slug> <version id> <version> <mixin config> <mixin package folder>": check.sh
-# downloads that release, decompiles its mixins with Vineflower and checks the ones into our packages. The weekly
+# downloads that release, decompiles its mixins with Vineflower and checks the ones into our packages. The twice-weekly
 # dependency check (.github/workflows/dependencies.yml) reports newer releases: bump the line, and update the reflected
 # members below from the new jar.
 
 # One line per mod watched without a check, "watch <Modrinth slug> <version id> <version>": mods that hook Sable's
 # physics (its Rapier classes, its physics loop), which runs on our library and our fused step. check.sh has nothing
-# to check there; the weekly dependency check only reports their releases, which want the headless physics tests run
+# to check there; the twice-weekly dependency check only reports their releases, which want the headless physics tests run
 # with them loaded before the line is bumped.
 watch create-cosmonatics HuCMavv8 26.08.307
 watch create-aeronautics-gadgets-and-gizmos KQrGJjCk 2.1.0
