@@ -21,6 +21,7 @@
     "MixinCreateDynLights_PortalBlocks",
     "MixinEuphoriaDimensionRefresh_NoRebuild",
     "MixinAtmosphericsFoliageBinder_NoDimensionRebuild",
+    "MixinAtmosphericsShoreSim_PlayerViewOnly",
     "MixinIrisPipelineManager_EuphoriaPack",
     "IEIris_CurrentPack",
     "MixinIrisPipelineManager_PortalViews",
