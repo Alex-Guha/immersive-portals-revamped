@@ -50,6 +50,12 @@ jobs:
       - name: Build and run the unit tests
         run: ./gradlew build --console=plain -PallowMissingNatives -PwithoutVoxy
 
+      - name: Cache the addon jars and decompiled mixins the hooks check reads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ipa-check
+          key: ipa-check-${{ hashFiles('scripts/hooks-into-us.txt', 'scripts/check.sh') }}
+
       - name: Checks
         run: scripts/check.sh
 

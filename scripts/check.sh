@@ -97,7 +97,7 @@ fetch_vineflower() {
     local jar=$CACHE/vineflower-$VINEFLOWER_VERSION.jar
     if [ ! -f "$jar" ]; then
         mkdir -p "$CACHE"
-        curl -fsSL -o "$jar.part" "https://repo1.maven.org/maven2/org/vineflower/vineflower/$VINEFLOWER_VERSION/vineflower-$VINEFLOWER_VERSION.jar" || return 1
+        curl -fsSL --retry 4 -o "$jar.part" "https://repo1.maven.org/maven2/org/vineflower/vineflower/$VINEFLOWER_VERSION/vineflower-$VINEFLOWER_VERSION.jar" || return 1
         echo "$VINEFLOWER_SHA256  $jar.part" | sha256sum -c --quiet || { rm -f "$jar.part"; return 1; }
         mv "$jar.part" "$jar"
     fi
@@ -110,9 +110,9 @@ fetch_mod() { # Modrinth version id, mixin config, mixin package folder -> a fol
     if [ ! -d "$dir/src" ]; then
         vineflower=$(fetch_vineflower) || return 1
         rm -rf "$dir" && mkdir -p "$dir/classes"
-        meta=$(curl -fsSL -A "mixin-hook-check" "https://api.modrinth.com/v2/version/$1") || return 1
+        meta=$(curl -fsSL --retry 4 -A "mixin-hook-check" "https://api.modrinth.com/v2/version/$1") || return 1
         read -r url sha512 < <(python3 -c 'import json, sys; f = [f for f in json.load(sys.stdin)["files"] if f["primary"]] or [None]; print(f[0]["url"], f[0]["hashes"]["sha512"])' <<< "$meta")
-        curl -fsSL -o "$dir/mod.jar" "$url" || return 1
+        curl -fsSL --retry 4 -o "$dir/mod.jar" "$url" || return 1
         echo "$sha512  $dir/mod.jar" | sha512sum -c --quiet || { rm -rf "$dir"; return 1; }
         (cd "$dir/classes" && "${BIN}jar" xf ../mod.jar "$2" "$3") || { rm -rf "$dir"; return 1; }
         "${BIN}java" -jar "$vineflower" -log=WARN "$dir/classes/${3%%/*}" "$dir/src/${3%%/*}" > /dev/null || { rm -rf "$dir"; return 1; }
