@@ -33,6 +33,9 @@ NOTES = {
     "create": "Create bundles Flywheel and Ponder: their hooks are checked with it.",
     "create-pocket-sized": "Create: Pocket Sized bundles Pym, the library most of our hooks reach: they are checked with "
                            "it. A newer Pocket may need a newer Create Aeronautics than the one we test with.",
+    "aeronautics-winds-and-weather": "Create: Atmospherics: if SeasonalFoliageBinder.bindIfNeeded no longer calls "
+                                     "LevelRenderer.allChanged after rebinding on a dimension change, delete "
+                                     "MixinAtmosphericsFoliageBinder_NoDimensionRebuild (it works around that).",
 }
 WATCH_NOTE = ("Not built: this mod hooks Sable's physics, which runs on our library and our fused step. Run the headless "
               "physics tests with it loaded, read what its new hooks into Sable do, then bump its watch line.")
