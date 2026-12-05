@@ -225,6 +225,17 @@ versionRange="(3.3.4,3.3.5-dev),(3.3.5-dev,3.4.0),(3.4.0,)"
 ordering="NONE"
 side="CLIENT"
 
+# Our Vista mixins name classes and members that older Vista lacks (PerspectiveTexture, SableCompat, the camera chunk
+# manager's search): with Vista below 6 the game dropped every resource pack at the title screen and crashed on joining
+# a world. NeoForge refuses to launch with an older Vista and shows the reason.
+[[dependencies.ip_aeronautics]]
+modId="vista"
+type="optional"
+reason="Immersive Portals Revamped needs Vista 6.0.0 or newer. Update Vista."
+versionRange="[1.21.1-6.0.0,)"
+ordering="NONE"
+side="BOTH"
+
 [[dependencies.ip_aeronautics]]
 modId="sodium"
 type="discouraged"
