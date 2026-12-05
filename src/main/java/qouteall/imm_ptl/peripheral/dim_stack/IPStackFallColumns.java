@@ -123,6 +123,9 @@ public final class IPStackFallColumns {
     private static void tick() {
         final Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
+            // out of the world: its floors are not the next world's (which may lack those dimensions)
+            stackFloors = Set.of();
+            UPPER_OF.clear();
             COLUMNS.clear();
             PACK_MESHES.values().forEach(PackMesh::close);
             PACK_MESHES.clear();
@@ -191,11 +194,12 @@ public final class IPStackFallColumns {
         final int centerX = mc.player.getBlockX() >> 4;
         final int centerZ = mc.player.getBlockZ() >> 4;
         for (final ResourceKey<Level> dimension : changed) {
+            // null for a dimension the server does not have, for which getWorldRenderer throws
             final ClientLevel world = ClientWorldLoader.getOptionalWorld(dimension);
-            final LevelRenderer renderer = ClientWorldLoader.getWorldRenderer(dimension);
-            if (world == null || renderer == null) {
+            if (world == null) {
                 continue;
             }
+            final LevelRenderer renderer = ClientWorldLoader.getWorldRenderer(dimension);
             final int sectionY = world.getMinSection();
             for (int x = centerX - radius; x <= centerX + radius; x++) {
                 for (int z = centerZ - radius; z <= centerZ + radius; z++) {
