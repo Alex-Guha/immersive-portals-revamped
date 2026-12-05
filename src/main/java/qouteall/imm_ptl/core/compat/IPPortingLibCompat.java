@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.compat;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -44,6 +51,16 @@ public class IPPortingLibCompat {
     
     //@OnlyIn(Dist.CLIENT)
     public static void setIsStencilEnabled(RenderTarget renderTarget, boolean cond) {
+        // Immersive Aeronautics: a change recreates the target's textures; mods that wrap the main one are told
+        boolean recreatesMain = renderTarget == Minecraft.getInstance().getMainRenderTarget()
+            && getIsStencilEnabled(renderTarget) != cond;
+        setIsStencilEnabledAndReload(renderTarget, cond);
+        if (recreatesMain) {
+            IPVeilCompat.onMainTargetRecreated(renderTarget);
+        }
+    }
+
+    private static void setIsStencilEnabledAndReload(RenderTarget renderTarget, boolean cond) {
         if (isPortingLibPresent) {
             
             boolean oldValue = getIsStencilEnabled(renderTarget);
