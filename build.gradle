@@ -239,6 +239,7 @@ dependencies {
     // their releases. Not pinned: Physics Mod (a 94 MB jar for one skip of its draw in portal passes), Mod Menu (one
     // list entry, no release since 2025), Shield Generators (CurseForge only).
     compileOnly "maven.modrinth:euphoria-patches:fqKNZqvM"      // Euphoria Patches 1.11.2-r5.10
+    compileOnly "maven.modrinth:aeronautics-winds-and-weather:Nj0cQOVx" // Create: Atmospherics 2.1.0
     compileOnly "maven.modrinth:databank:C3xfiT2L"              // Databank 1.3.2.1
     compileOnly "maven.modrinth:entityculling:8uamSG2K"         // EntityCulling 1.12.2
     compileOnly "maven.modrinth:punchymoves:8dHgPPh6"           // Punchy! Moves 1.0.9b

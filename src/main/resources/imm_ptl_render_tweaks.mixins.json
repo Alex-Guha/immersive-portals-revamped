@@ -20,6 +20,7 @@
     "MixinSodiumDynamicLights_StraddleLights",
     "MixinCreateDynLights_PortalBlocks",
     "MixinEuphoriaDimensionRefresh_NoRebuild",
+    "MixinAtmosphericsFoliageBinder_NoDimensionRebuild",
     "MixinIrisPipelineManager_EuphoriaPack",
     "IEIris_CurrentPack",
     "MixinIrisPipelineManager_PortalViews",
