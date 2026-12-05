@@ -12,6 +12,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import de.nick1st.imm_ptl.events.ClientCleanupEvent;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FogRenderer;
@@ -26,6 +28,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -51,6 +54,7 @@ import qouteall.imm_ptl.core.mixin.client.render.IERenderSystem;
 import qouteall.imm_ptl.core.mixin.client.render.IESectionRenderDispatcher;
 import qouteall.imm_ptl.core.render.context_management.DimensionRenderHelper;
 import qouteall.imm_ptl.core.render.context_management.FogRendererContext;
+import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
@@ -100,6 +104,17 @@ public class MyGameRenderer {
     private static void returnRenderBuffersObject(RenderBuffers renderBuffers) {
         usingRenderBuffersObjectNum--;
         secondaryRenderBuffers.push(renderBuffers);
+    }
+    
+    /**
+     * Immersive Aeronautics: what the player looks at, as a miss in the view of the portal being rendered: the
+     * outer view's hit point (or camera) and look direction taken through the portal.
+     */
+    private static HitResult missInView(@Nullable HitResult outer, Camera outerCamera) {
+        Portal portal = PortalRendering.getRenderingPortal();
+        Vec3 at = portal.transformPoint(outer != null ? outer.getLocation() : outerCamera.getPosition());
+        Vec3 look = portal.transformLocalVecNonScale(new Vec3(outerCamera.getLookVector()));
+        return BlockHitResult.miss(at, Direction.getNearest(look.x, look.y, look.z), BlockPos.containing(at));
     }
     
     public static void renderWorldNew(
@@ -196,7 +211,9 @@ public class MyGameRenderer {
             client.hitResult = BlockManipulationClient.remoteHitResult;
         }
         if (!PortalRendering.shouldRenderHitResult()) {
-            client.hitResult = null;
+            // Immersive Aeronautics: a miss rather than null: vanilla never leaves hitResult null after its first
+            // pick, and mods read it in render-stage events without a null check
+            client.hitResult = missInView(oldCrosshairTarget, oldCamera);
         }
         ieGameRenderer.ip_setCamera(newCamera);
         
