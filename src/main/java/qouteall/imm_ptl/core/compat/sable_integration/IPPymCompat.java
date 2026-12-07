@@ -23,6 +23,13 @@ import java.lang.reflect.Method;
 public final class IPPymCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String MOD_ID = "pym";
+    /**
+     * The sizes a portal may resize a ship to. Pym takes any positive scale, but Sable's physics does not: contacts fail
+     * far below this and the body turns NaN, crashing the game, further down (docs/lessons/scaled-ships.md).
+     */
+    public static final double MIN_PORTAL_SCALE = 1.0 / 64.0;
+    public static final double MAX_PORTAL_SCALE = 64.0;
+    private static final double SCALE_TOLERANCE = 1.0e-9;
 
     private static volatile boolean resolved;
     @Nullable
@@ -201,6 +208,9 @@ public final class IPPymCompat {
      */
     @Nullable
     public static String whyNotResizable(final ServerSubLevel ship, final double toScale) {
+        if (!withinPortalScales(toScale)) {
+            return "portals resize ships only between 1/64x and 64x";
+        }
         final Resize check = checkResize(ship, toScale);
         if (check == null) {
             return "Pym's resize API is not there";
@@ -209,6 +219,11 @@ public final class IPPymCompat {
             return check.acceptedAt(toScale) ? null : "Pym allows " + String.format("%.3f", check.scale()) + " at most";
         }
         return "BLOCKED".equals(check.status()) ? null : check.status() + ": " + check.description();
+    }
+
+    /** Whether a portal may resize a ship to {@code scale}: between {@link #MIN_PORTAL_SCALE} and {@link #MAX_PORTAL_SCALE}. */
+    public static boolean withinPortalScales(final double scale) {
+        return scale >= MIN_PORTAL_SCALE * (1.0 - SCALE_TOLERANCE) && scale <= MAX_PORTAL_SCALE * (1.0 + SCALE_TOLERANCE);
     }
 
     /** Resizes {@code ship} to {@code scale} at once about {@code anchor} (Pym's {@code immediate}). Null as above. */
@@ -232,8 +247,8 @@ public final class IPPymCompat {
             // the range a player is held to: Pym's supported scales, or what it can reach when the server allows more
             final Class<?> resizingClass = resizing.getClass();
             final boolean unsupportedAllowed = (boolean) resizingClass.getMethod("unsupportedAllowed").invoke(resizing);
-            final Object bounds = resizingClass.getMethod(unsupportedAllowed ? "reachable" : "supported").invoke(resizing);
-            request = requestClass.getMethod("bounds", bounds.getClass()).invoke(request, bounds);
+            final Object pymBounds = resizingClass.getMethod(unsupportedAllowed ? "reachable" : "supported").invoke(resizing);
+            request = requestClass.getMethod("bounds", pymBounds.getClass()).invoke(request, portalBounds(pymBounds));
             if (anchor != null) {
                 request = requestClass.getMethod("anchor", Vector3dc.class).invoke(request, anchor);
             }
@@ -254,6 +269,14 @@ public final class IPPymCompat {
             }
             return null;
         }
+    }
+
+    /** Pym's bounds narrowed to the portal scales ({@code ScaleBounds} is a record of min and max). */
+    private static Object portalBounds(final Object pymBounds) throws ReflectiveOperationException {
+        final Class<?> boundsClass = pymBounds.getClass();
+        final double min = Math.max((double) boundsClass.getMethod("min").invoke(pymBounds), MIN_PORTAL_SCALE);
+        final double max = Math.min((double) boundsClass.getMethod("max").invoke(pymBounds), MAX_PORTAL_SCALE);
+        return min <= max ? boundsClass.getConstructor(double.class, double.class).newInstance(min, max) : pymBounds;
     }
 
     private static boolean warnedForget;

@@ -77,6 +77,8 @@ final class IPStraddleController {
     private static final int MAX_CHAINED_HANDOFFS = 3;
     /** Speed [m/s] a ship whose hand-off was refused is given back towards the plane. */
     private static final double REFUSED_PUSH_BACK_SPEED = 1.0;
+    /** How far [blocks] before the plane a ship refused at a scaled portal is held ({@link #holdBeforePlane}). */
+    private static final double HOLD_MARGIN = 0.01;
     /**
      * Growth of the portal's opening on each side when deciding whether a ship goes through it: none. A block centre in
      * the frame (a ship pressed against the obsidian, e.g. by the physics staff) must not count as entering; a ship
@@ -738,9 +740,9 @@ final class IPStraddleController {
                 }
                 final String scaledRefusal = haveSession ? null : whyNotThroughScaled(level, ship, portal);
                 if (scaledRefusal != null) {
-                    // it would come out another size: pushed back before anything of it is drawn resized past the plane
+                    // it would come out another size: held before the plane before anything of it is drawn resized past it
                     refusedScaled(ship, portal, scaledRefusal);
-                    IPSableBridge.pushBackOutOfPortal(ship, portal.getNormal(), REFUSED_PUSH_BACK_SPEED);
+                    holdBeforePlane(ship, portal, normal, state.maxDistance());
                     continue;
                 }
                 final boolean twinHasSession = twin != null && hasSession(ship, twin);
@@ -780,6 +782,14 @@ final class IPStraddleController {
                     declined(ship, portal, state, "wholly past the plane, but the ships tied to it are on another passage");
                     drawnAlong(level, ship, portal, normal, state, tick);
                     continue;
+                }
+                final String scaledRefusal = haveSession ? null : whyNotThroughScaled(level, ship, portal);
+                if (scaledRefusal != null) {
+                    // through in one step: back before the plane, without the session refuse() keeps (that session let
+                    // it straddle at its own size and leave through the far side of the doorway in its own world)
+                    refusedScaled(ship, portal, scaledRefusal);
+                    holdBeforePlane(ship, portal, normal, state.maxDistance());
+                    return;
                 }
                 if (openOnly) {
                     if (IPStraddleSessions.openOrRefresh(ship, portal, level, normal, tick)) {
@@ -923,6 +933,25 @@ final class IPStraddleController {
                     ship.getUniqueId(), portal.getUUID(), String.format("%.3f", portal.getScale()), reason);
             REFUSALS.put(ship.getUniqueId(), new Refusal(portal.getUUID(), reason, 0L));
         }
+    }
+
+    /**
+     * Keeps a ship refused at a scaled portal on its own side of the plane, as against a pane of glass: whatever of it
+     * is past the plane ({@code depth} along {@code normal}, into the portal) is moved straight back to
+     * {@value #HOLD_MARGIN} before it, and it is pushed back out. The push alone gave way to a ship forced on (the
+     * physics staff, engines), which then went on through the opening in its own world, at its own size.
+     */
+    private static void holdBeforePlane(final ServerSubLevel ship, final Portal portal, final Vec3 normal, final double depth) {
+        if (depth > -HOLD_MARGIN) {
+            final RigidBodyHandle body = RigidBodyHandle.of(ship);
+            if (body != null) {
+                final Vector3dc position = ship.logicalPose().position();
+                final double back = depth + HOLD_MARGIN;
+                body.teleport(new Vector3d(position.x() - normal.x * back, position.y() - normal.y * back, position.z() - normal.z * back),
+                        new Quaterniond(ship.logicalPose().orientation()));
+            }
+        }
+        IPSableBridge.pushBackOutOfPortal(ship, portal.getNormal(), REFUSED_PUSH_BACK_SPEED);
     }
 
     /**
