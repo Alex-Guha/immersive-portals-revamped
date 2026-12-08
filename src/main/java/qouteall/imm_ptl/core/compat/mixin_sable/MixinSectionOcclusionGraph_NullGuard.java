@@ -8,88 +8,43 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_sable;
 
-import com.mojang.logging.LogUtils;
-import java.util.ArrayDeque;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
-import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Guards vanilla {@code SectionOcclusionGraph.onSectionCompiled} against a null
- * {@code currentGraph} (the graph is being rebuilt, e.g. after IP switches worlds while
- * Sable sub-level sections finish compiling): defers the section (cap 8192) and cancels,
- * then replays all deferred sections on the next call once the graph exists.
+ * Drops a compiled section's notice when the graph has no state ({@code waitAndReset(null)}: its renderer was
+ * disposed or is between levels). With Sodium, Sable builds every ship's sections through one vanilla
+ * dispatcher for the whole game session, tied to whichever {@code LevelRenderer} was current when the first
+ * ship arrived; IP keeps one renderer per dimension and disposes all but the current one at a vanilla
+ * dimension change, so that dispatcher can outlive its renderer and keep reporting into a graph that is gone.
+ * Nothing is lost: a renderer that gets a level again starts a full graph update, which finds every compiled
+ * section. Called from the section builder threads as well as the render thread, so the state may be
+ * cleared between the check and vanilla's own read: that case is dropped too.
  */
 @Mixin(SectionOcclusionGraph.class)
 public class MixinSectionOcclusionGraph_NullGuard {
-    @Unique
-    private static final Logger ip_LOGGER = LogUtils.getLogger();
-
     @Shadow
     @Final
     private AtomicReference<?> currentGraph;
 
-    @Unique
-    private ArrayDeque<RenderSection> ip_deferredSections;
-    @Unique
-    private boolean ip_replaying;
-
-    @Inject(
-        method = "onSectionCompiled",
-        at = @At("HEAD"),
-        cancellable = true,
-        require = 0
-    )
-    private void ip_deferWhenGraphRebuilding(RenderSection section, CallbackInfo ci) {
+    @WrapMethod(method = "onSectionCompiled")
+    private void ip$dropWithoutGraph(RenderSection section, Operation<Void> original) {
+        if (this.currentGraph.get() == null) {
+            return;
+        }
         try {
-            boolean graphMissing = this.currentGraph == null || this.currentGraph.get() == null;
-            if (graphMissing) {
-                if (this.ip_deferredSections == null) {
-                    this.ip_deferredSections = new ArrayDeque<>();
-                }
-
-                if (this.ip_deferredSections.isEmpty()) {
-                    ip_LOGGER.debug("[IPSableOcclusionGuard] graph rebuilding; deferring section registrations");
-                }
-
-                if (this.ip_deferredSections.size() < 8192) {
-                    this.ip_deferredSections.add(section);
-                }
-
-                ci.cancel();
-                return;
+            original.call(section);
+        }
+        catch (NullPointerException e) {
+            if (this.currentGraph.get() != null) {
+                throw e;
             }
-
-            if (this.ip_replaying) {
-                return;
-            }
-
-            if (this.ip_deferredSections != null && !this.ip_deferredSections.isEmpty()) {
-                this.ip_replaying = true;
-
-                try {
-                    int deferredCount = this.ip_deferredSections.size();
-                    SectionOcclusionGraph self = (SectionOcclusionGraph) (Object) this;
-
-                    RenderSection deferred;
-                    while ((deferred = this.ip_deferredSections.poll()) != null) {
-                        self.onSectionCompiled(deferred);
-                    }
-
-                    ip_LOGGER.debug("[IPSableOcclusionGuard] replayed {} deferred section registrations", deferredCount);
-                } finally {
-                    this.ip_replaying = false;
-                }
-            }
-        } catch (Throwable ignored) {
         }
     }
 }
