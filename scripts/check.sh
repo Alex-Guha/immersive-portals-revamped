@@ -40,7 +40,7 @@ VINEFLOWER_SHA256=e1e2415e7f78b34960402c4beddfc88e033d7842a23ecd132a8ec2eadd54f6
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 # the jar's own version: mod_version at a release or test jar, <mod_version>.<k>-main between releases (build.gradle)
 BUILT=$(cat build/ipa/version.txt 2>/dev/null || echo "$VERSION")
-JAR=build/libs/ip_aeronautics-$BUILT.jar
+JAR=build/libs/$(sed -n 's/^archives_base_name=//p' gradle.properties)-$BUILT.jar
 CLASSPATH_FILE=build/ipa/compile-classpath.txt
 
 failed=()

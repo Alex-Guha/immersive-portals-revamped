@@ -36,7 +36,7 @@ public final class IPVeilCompat {
         }
         catch (Throwable t) {
             failed = true;
-            LOGGER.error("[IPA] Could not tell Veil that the main framebuffer was recreated", t);
+            LOGGER.error("[IPR] Could not tell Veil that the main framebuffer was recreated", t);
         }
     }
 

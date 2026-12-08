@@ -10,7 +10,7 @@ issueTrackerURL="${issue_tracker_url}"
 # A list of mods - how many allowed here is determined by the individual mod loader
 # Our own mod id, with our own version: what mods looking for Immersive Portals Revamped itself should check or
 # depend on. First, so launchers show it for the jar. The only one of our ids in NeoForge's Mods list
-# (MixinModListScreen), with the config screen (IPAeronauticsClientEntry).
+# (MixinModListScreen), with the config screen (IPRevampedClientEntry).
 [[mods]] #mandatory
 modId="ip_aeronautics" #mandatory
 version="${mod_version}" #mandatory

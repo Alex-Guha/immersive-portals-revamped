@@ -33,7 +33,7 @@ public final class IPSoundThreadLevel {
         LocalPlayer player = minecraft.player;
         if (player != null && player.level() instanceof ClientLevel playerLevel) {
             if (current != playerLevel && LOGGED.add(mod)) {
-                LOGGER.info("[IPA] {} read another dimension on the sound thread; giving it the player's level",
+                LOGGER.info("[IPR] {} read another dimension on the sound thread; giving it the player's level",
                     mod);
             }
             return playerLevel;

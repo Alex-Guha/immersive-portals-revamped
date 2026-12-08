@@ -8,7 +8,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.ModListScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import qouteall.imm_ptl.core.platform_specific.IPAeronauticsClientEntry;
+import qouteall.imm_ptl.core.platform_specific.IPRevampedClientEntry;
 
 import java.util.List;
 
@@ -24,6 +24,6 @@ public class MixinModListScreen {
         at = @At(value = "INVOKE", target = "Lnet/neoforged/fml/ModList;getSortedMods()Ljava/util/List;")
     )
     private List<ModContainer> ip_hideAliasIds(List<ModContainer> mods) {
-        return mods.stream().filter(mod -> !IPAeronauticsClientEntry.IP_ALIAS_IDS.contains(mod.getModId())).toList();
+        return mods.stream().filter(mod -> !IPRevampedClientEntry.IP_ALIAS_IDS.contains(mod.getModId())).toList();
     }
 }

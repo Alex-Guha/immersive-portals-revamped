@@ -15,7 +15,7 @@ import java.util.Set;
  * Immersive Portals entry points ({@link IPModEntry} and the others).
  */
 @Mod(value = "ip_aeronautics", dist = Dist.CLIENT)
-public class IPAeronauticsClientEntry {
+public class IPRevampedClientEntry {
     /**
      * The Immersive Portals mod ids our jar also declares. They stay declared, since other mods detect and depend on
      * them, but mod lists show only {@code ip_aeronautics}: NeoForge's ({@code MixinModListScreen}) and Mod Menu's
@@ -24,7 +24,7 @@ public class IPAeronauticsClientEntry {
     public static final Set<String> IP_ALIAS_IDS =
         Set.of("immersive_portals_core", "immersive_portals", "imm_ptl", "q_misc_util");
 
-    public IPAeronauticsClientEntry(ModContainer container) {
+    public IPRevampedClientEntry(ModContainer container) {
         container.registerExtensionPoint(
             IConfigScreenFactory.class, (modContainer, parent) -> new IPConfigScreen(parent)
         );

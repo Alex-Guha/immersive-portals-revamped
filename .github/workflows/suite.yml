@@ -100,7 +100,7 @@ jobs:
         with:
           name: suite-jar
           path: |
-            build/libs/ip_aeronautics-*.jar
+            build/libs/immersive_portals_revamped-*.jar
             !build/libs/*-all.jar
           retention-days: 7
 
