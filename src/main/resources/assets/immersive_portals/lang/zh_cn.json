@@ -172,7 +172,6 @@
   "entity.immersive_portals.end_portal": "末地传送门",
   "entity.immersive_portals.mirror": "镜子",
   "entity.immersive_portals.breakable_mirror": "镜子",
-  "imm_ptl.nvidia_warning": "[沉浸传送门] 你正在使用Nvidia显卡。由于Nvidia显卡驱动的问题，游戏可能会崩溃，建议安装Sodium以规避该问题。相关信息：",
   "text.autoconfig.immersive_portals.category.default": "通用设置",
   "text.autoconfig.immersive_portals.category.client": "客户端设置",
   "text.autoconfig.immersive_portals.title": "沉浸传送门设置",

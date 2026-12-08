@@ -8,15 +8,12 @@
 package qouteall.imm_ptl.core;
 
 import de.nick1st.imm_ptl.events.ClientCleanupEvent;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import qouteall.imm_ptl.core.collision.CollisionHelper;
 import qouteall.imm_ptl.core.commands.ClientDebugCommand;
-import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import qouteall.imm_ptl.core.miscellaneous.DubiousThings;
 import qouteall.imm_ptl.core.miscellaneous.GcMonitor;
 import qouteall.imm_ptl.core.network.ImmPtlNetworkConfig;
@@ -39,27 +36,8 @@ import qouteall.imm_ptl.core.render.renderer.RendererUsingFrameBuffer;
 import qouteall.imm_ptl.core.render.renderer.RendererUsingStencil;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
 import qouteall.q_misc_util.dimension.DimensionIntId;
-import qouteall.q_misc_util.my_util.MyTaskList;
 
 public class IPModMainClient {
-    
-    private static void showNvidiaVideoCardWarning() {
-        IPGlobal.CLIENT_TASK_LIST.addTask(MyTaskList.withDelayCondition(
-            () -> Minecraft.getInstance().level == null,
-            MyTaskList.oneShotTask(() -> {
-                if (IPMcHelper.isNvidiaVideocard()) {
-                    if (!SodiumInterface.invoker.isSodiumPresent()) {
-                        CHelper.printChat(
-                            Component.translatable("imm_ptl.nvidia_warning")
-                                .withStyle(ChatFormatting.RED)
-                                .append(McHelper.getLinkText("https://github.com/CaffeineMC/sodium-fabric/issues/1486"))
-                        );
-                    }
-                }
-            })
-        ));
-    }
-    
     
     public static void init() {
         // Immersive Aeronautics: client copy of the server's ship straddle sessions (Sable classes only with Sable present)
@@ -121,9 +99,6 @@ public class IPModMainClient {
         });
         
 //        showIntelVideoCardWarning();
-        
-        showNvidiaVideoCardWarning();
-        
         
         StableClientTimer.init();
         

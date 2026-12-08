@@ -172,7 +172,6 @@
   "entity.immersive_portals.end_portal": "Портал в Энд",
   "entity.immersive_portals.mirror": "Зеркало",
   "entity.immersive_portals.breakable_mirror": "Зеркало",
-  "imm_ptl.nvidia_warning": "[Immersive Portals] Вы используете видеокарту Nvidia. Игра может вылететь из-за ошибки драйвера Nvidia. Рекомендуется установить Sodium для решения этой проблемы. Детали: ",
   "text.autoconfig.immersive_portals.category.default": "Общие настройки",
   "text.autoconfig.immersive_portals.category.client": "Настройки клиента",
   "text.autoconfig.immersive_portals.title": "Настройки Immersive Portals",

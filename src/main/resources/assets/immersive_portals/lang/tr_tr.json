@@ -172,7 +172,6 @@
   "entity.immersive_portals.end_portal": "End Portalı",
   "entity.immersive_portals.mirror": "Ayna",
   "entity.immersive_portals.breakable_mirror": "Ayna",
-  "imm_ptl.nvidia_warning": "[Immersive Portals] Nvidia video kartı kullanıyorsunuz. Nvidia sürücüsündeki bir hata nedeniyle oyun çökebilir. Bu sorunu gidermek için Sodium yüklemeniz önerilir. Ayrıntılar: ",
   "text.autoconfig.immersive_portals.category.default": "Genel Yapılandırma",
   "text.autoconfig.immersive_portals.category.client": "İstemci Yapılandırması",
   "text.autoconfig.immersive_portals.title": "Immersive Portals Yapılandırması",

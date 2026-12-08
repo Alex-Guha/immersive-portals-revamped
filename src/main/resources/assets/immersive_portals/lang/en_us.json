@@ -177,7 +177,6 @@
   "entity.immersive_portals.end_portal": "End Portal",
   "entity.immersive_portals.mirror": "Mirror",
   "entity.immersive_portals.breakable_mirror": "Mirror",
-  "imm_ptl.nvidia_warning": "[Immersive Portals] You are using Nvidia videocard. The game may crash because of a Nvidia driver bug. It's recommended to install Sodium to workaround this issue. Details: ",
   "text.autoconfig.immersive_portals.category.performance": "Performance",
   "text.autoconfig.immersive_portals.category.visuals": "Visuals and Sound",
   "text.autoconfig.immersive_portals.category.portals": "Portals",
