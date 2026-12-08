@@ -513,9 +513,9 @@ public final class IPStraddleRender {
     }
 
     /**
-     * How a block entity on {@code ship} is drawn against IP's portal plane in a portal pass: by its centre
-     * ({@link #keepsInPortalPass}: {@code WHOLE} or {@code SKIP}); one drawing far beyond its block by its render box, and
-     * {@code CLIP} when that crosses the plane. Batched block entities with IP's shaders are clipped on the GPU anyway;
+     * How a block entity on {@code ship} is drawn against IP's portal plane in a portal pass: by its centre, {@code WHOLE}
+     * or {@code SKIP} well away from the plane and {@code CLIP} within {@link #BLOCK_ENTITY_CLIP_REACH} of it (as against
+     * a ship's cut); one drawing far beyond its block by its render box, and {@code CLIP} when that crosses the plane. Batched block entities with IP's shaders are clipped on the GPU anyway;
      * a large one may draw with shaders IP's plane does not reach (Shield Generators: {@code position_color} and
      * {@code rendertype_lines}), so it is clipped on the CPU ({@link #clippingSource}).
      */
@@ -529,7 +529,12 @@ public final class IPStraddleRender {
         }
         final net.minecraft.world.phys.AABB box = largeRenderBox(blockEntity);
         if (box == null) {
-            return keepsInPortalPass(ship, blockEntity.getBlockPos()) ? BlockEntityCut.WHOLE : BlockEntityCut.SKIP;
+            // near the plane by its centre: clipped, not skipped whole, or the part of a far half's block entity past
+            // the cut (an Offroad wheel's tire, a block beside its mount) is missing from the view until its centre crosses
+            final Vec3 centre = clientShip.renderPose().transformPosition(Vec3.atCenterOf(blockEntity.getBlockPos()));
+            final double distance = clip.normal().dot(centre.subtract(clip.pos()));
+            final double reach = BLOCK_ENTITY_CLIP_REACH * IPShipScale.of(clientShip.renderPose());
+            return distance > reach ? BlockEntityCut.WHOLE : distance < -reach ? BlockEntityCut.SKIP : BlockEntityCut.CLIP;
         }
         final double[] range = distanceRange(clientShip.renderPose(), box, clip.pos(), clip.normal());
         return range[0] >= 0.0 ? BlockEntityCut.WHOLE : range[1] < 0.0 ? BlockEntityCut.SKIP : BlockEntityCut.CLIP;

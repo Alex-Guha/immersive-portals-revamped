@@ -65,6 +65,7 @@
     "MixinUpdatePlayerUsingHandlePacket_Portals",
     "MixinLaserBehaviour_Portals",
     "MixinBoreheadBearingBlockEntity_Portals",
+    "MixinWheelMountBlockEntity_Portals",
     "MixinMultiMiningServerManager_Portals",
     "MixinClientboundMultiMiningSync_Portals",
     "MixinLaserSensorInteractor_Portals",
