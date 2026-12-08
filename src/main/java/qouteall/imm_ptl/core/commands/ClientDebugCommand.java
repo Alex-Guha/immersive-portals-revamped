@@ -557,11 +557,6 @@ public class ClientDebugCommand {
         );
         registerSwitchCommand(
             builder,
-            "cache_gl_buffer",
-            cond -> IPGlobal.cacheGlBuffer = cond
-        );
-        registerSwitchCommand(
-            builder,
             "secondary_vertex_consumer",
             cond -> IPGlobal.useSecondaryEntityVertexConsumer = cond
         );

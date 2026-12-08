@@ -124,6 +124,7 @@
     "client.render.MixinGameRenderer",
     "client.render.MixinGameRenderer_CameraTransform",
     "client.render.MixinGlStateManager",
+    "client.render.MixinVertexBuffer_SectionNames",
     "client.render.MixinLevelRenderer",
     "client.render.MixinLevelRenderer_ForceMainThreadRebuild",
     "client.render.MixinLevelRenderer_FrustumCapture",

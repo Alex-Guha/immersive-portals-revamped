@@ -62,7 +62,6 @@ public class IPGlobal {
     
     public static int portalRenderLimit = 200;
     
-    public static boolean cacheGlBuffer = true;
     
     public static boolean useSecondaryEntityVertexConsumer = true;
     

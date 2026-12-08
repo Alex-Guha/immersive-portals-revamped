@@ -32,6 +32,7 @@ import qouteall.imm_ptl.core.compat.sable_integration.IPSableViewAreaDirty;
 import qouteall.imm_ptl.core.ducks.IERenderSection;
 import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.miscellaneous.GcMonitor;
+import qouteall.imm_ptl.core.render.optimization.IPSectionGlNames;
 import qouteall.q_misc_util.Helper;
 
 import java.util.ArrayDeque;
@@ -87,6 +88,9 @@ public class ImmPtlViewArea extends ViewArea {
             }
         });
 
+        // Immersive Aeronautics: keep the pool of section GL names topped up, a batch a frame
+        NeoForge.EVENT_BUS.addListener(IPGlobal.PreGameRenderEvent.class, e -> IPSectionGlNames.topUp());
+
         NeoForge.EVENT_BUS.addListener(IPGlobal.PostClientTickEvent.class, postClientTickEvent -> {
             if (ClientWorldLoader.getIsInitialized()) {
                 for (ClientLevel world : ClientWorldLoader.getClientWorlds()) {
@@ -109,11 +113,6 @@ public class ImmPtlViewArea extends ViewArea {
     ) {
         super(sectionBuilder, world, r, worldRenderer);
         factory = sectionBuilder;
-
-        int cacheSize = this.sectionGridSizeX * this.sectionGridSizeY * this.sectionGridSizeZ;
-        if (IPGlobal.cacheGlBuffer) {
-            cacheSize = cacheSize / 10;
-        }
 
         minSectionY = McHelper.getMinSectionY(world);
         endSectionY = McHelper.getMaxSectionYExclusive(world);
@@ -259,6 +258,17 @@ public class ImmPtlViewArea extends ViewArea {
     }
 
     private Column createColumn(long sectionPos) {
+        // Immersive Aeronautics: the column's vertex buffers take pooled GL names (IPSectionGlNames)
+        IPSectionGlNames.beginColumns();
+        try {
+            return createColumnSections(sectionPos);
+        }
+        finally {
+            IPSectionGlNames.endColumns();
+        }
+    }
+
+    private Column createColumnSections(long sectionPos) {
         RenderSection[] array = new RenderSection[sectionGridSizeY];
 
         int sectionX = ChunkPos.getX(sectionPos);
