@@ -189,6 +189,18 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
+# Make it Compatible: Sable carries a patch that adds Sable compatibility to stock Immersive Portals. It applies whenever
+# imm_ptl is loaded, which our alias ids report, and its injectors are required: one targets an IP method whose signature
+# we changed, so the client crashes on joining a world. Its other mixins hook IP code we rewrote and duplicate our own ship
+# support, so matching that signature would not make the two work together.
+[[dependencies.ip_aeronautics]]
+modId="micsable"
+type="incompatible"
+reason="Make it Compatible: Sable carries its own Sable patch for Immersive Portals, which does not fit Immersive Portals Revamped and crashes the game on joining a world. Immersive Portals Revamped already supports Sable ships. Remove Make it Compatible: Sable."
+versionRange="*"
+ordering="NONE"
+side="BOTH"
+
 # The versions tested. A mod outside them still loads, but what we hook in it can stop working with nothing to show for
 # it (most compat injectors are require = 0), so players are told at load. The range names the versions warned about.
 # Sodium and Iris report "0.8.13+mc1.21.1": for a range that sorts after 0.8.13, so their ranges start at the next minor.
