@@ -191,6 +191,27 @@ public final class IPStraddle {
     }
 
     /**
+     * A block of {@code level} changed: wakes the straddling ships whose images there touch it. Sable wakes only the
+     * ships of the level the block is in, so a far half resting on the destination's blocks slept on when they were
+     * broken under it, until something in its own level woke it.
+     */
+    public static void wakeImagesAt(final ServerLevel level, final int x, final int y, final int z) {
+        IPStraddleSessions.forEach(session -> {
+            if (session.dest != level || session.ship.isRemoved()) {
+                return;
+            }
+            // as Sable's own wake: the block grown by 0.1 against the ship's bounds, here mapped through the portal
+            if (mapBounds(session.map, session.ship.boundingBox()).intersects(x - 0.1, y - 0.1, z - 0.1, x + 1.1, y + 1.1, z + 1.1)) {
+                final dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem system =
+                        dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem.get(session.source);
+                if (system != null) {
+                    system.getPipeline().wakeUp(session.ship);
+                }
+            }
+        });
+    }
+
+    /**
      * Players near the far half of {@code ship} in a destination dimension: they need the ship on their client to draw
      * and stand on that far half, whatever chunks they view through portals.
      */

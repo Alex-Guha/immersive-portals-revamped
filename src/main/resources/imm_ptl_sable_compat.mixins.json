@@ -20,6 +20,7 @@
     "MixinSableTracking_EntityRespawn",
     "MixinSablePhysicsTickets_BlockTickingFix",
     "MixinSablePhysicsTickets_StraddleImages",
+    "MixinSablePhysicsSystem_WakeImages",
     "MixinServerPlayerGameMode_ShipBlockBreakResync",
     "MixinSableAssembly_PortalBreak",
     "MixinSableHeatMap_SplitFixes",
