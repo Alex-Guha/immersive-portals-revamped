@@ -81,6 +81,23 @@ public final class IPShipThroughPortalSync {
         LAST_MOVE_MS.clear();
     }
 
+    /**
+     * {@code player}'s client is about to drop every level it has (a dimension change by a respawn packet: a vanilla
+     * portal, a respawn elsewhere, a command), and with them the ships synced to it through portals. They are forgotten
+     * without stop packets, so Sable sends the arrival dimension's ships in full ({@link #handOverToSable} would skip
+     * that for a copy the client no longer has: the ship stayed invisible until the next login) and the next rescan
+     * sends the ones still seen through a portal again.
+     */
+    public static void onClientLevelsDropped(ServerPlayer player) {
+        UUID playerId = player.getUUID();
+        Map<UUID, Synced> dropped = SYNCED.remove(playerId);
+        LAST_DIM.remove(playerId);
+        if (dropped != null && !dropped.isEmpty()) {
+            LOGGER.debug("[IPShipThroughPortal] {} changes dimension without a portal: forgot {} ship(s) synced through portals",
+                player.getGameProfile().getName(), dropped.size());
+        }
+    }
+
     public static void tick(MinecraftServer server, long tick) {
         if (!isAccessorAvailable()) {
             return;

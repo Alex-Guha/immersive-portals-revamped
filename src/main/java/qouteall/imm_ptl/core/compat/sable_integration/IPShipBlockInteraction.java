@@ -162,6 +162,16 @@ public final class IPShipBlockInteraction {
     }
 
     /**
+     * Server: {@code player}'s client drops all its levels for a dimension change by a respawn packet
+     * ({@code IPShipThroughPortalSync.onClientLevelsDropped}).
+     */
+    public static void onClientLevelsDropped(final ServerPlayer player) {
+        if (SABLE) {
+            IPShipThroughPortalSync.onClientLevelsDropped(player);
+        }
+    }
+
+    /**
      * Server: the recipients of a change to a ship's plot chunk, plus the players the ship is synced to through a
      * portal or near its far half (Sable sends plot chunk changes only to players tracking the ship in its own world).
      */

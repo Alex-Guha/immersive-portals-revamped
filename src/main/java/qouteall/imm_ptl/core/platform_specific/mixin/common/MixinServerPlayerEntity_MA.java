@@ -62,6 +62,8 @@ public class MixinServerPlayerEntity_MA {
     }
     
     private static void onBeforeDimensionTravel(ServerPlayer player) {
+        // the client drops its levels at the respawn packet, ships synced through portals included
+        qouteall.imm_ptl.core.compat.sable_integration.IPShipBlockInteraction.onClientLevelsDropped(player);
         CustomPortalGenManager customPortalGenManager =
             IPPerServerInfo.of(player.server).customPortalGenManager;
         
