@@ -261,12 +261,17 @@ dependencies {
 
 tasks.named('build').configure { dependsOn('jarJar') }
 
-// Downloads the mods we compile against from Modrinth into Gradle's cache, without the rest of the build, so that
-// scripts/extract-nested-deps.sh finds their jars on a fresh machine (CI): `./gradlew downloadModJars`
+// Downloads the mods we compile against from Modrinth into Gradle's cache, without the rest of the build, and lists
+// their jars in build/ipa/mod-jars.txt for scripts/extract-nested-deps.sh, which unpacks only those: Gradle's cache
+// also holds every version pinned before. `./gradlew downloadModJars`
 tasks.register('downloadModJars') {
+    def out = layout.buildDirectory.file('ipa/mod-jars.txt')
     doLast {
         def mods = configurations.compileClasspath.allDependencies.findAll { it.group == 'maven.modrinth' }*.copy()
         def jars = configurations.detachedConfiguration(*mods).tap { transitive = false }.files
+        def list = out.get().asFile
+        list.parentFile.mkdirs()
+        list.text = jars*.absolutePath.sort().join('\n') + '\n'
         logger.lifecycle("${jars.size()} mod jars in Gradle's cache")
     }
 }
