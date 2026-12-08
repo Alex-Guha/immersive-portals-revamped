@@ -12,11 +12,11 @@
 # to check there; the twice-weekly dependency check only reports their releases, which want the headless physics tests run
 # with them loaded before the line is bumped.
 watch create-cosmonatics HuCMavv8 26.08.307
-watch create-aeronautics-gadgets-and-gizmos KQrGJjCk 2.1.0
+watch create-aeronautics-gadgets-and-gizmos CODdfp5P 2.1.3
 
 # Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
 # its Session's fields and IPStraddleRender
-mod create-simurail zNecxnNK 0.1.5+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
+mod create-simurail GfiO23Qd 0.1.6+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
 
 # Create: Teleporters: required @Pseudo mixins into IPShipPortals and IPShipPortalAnchors, and the members its
 # AeronauticsPortalIntegration reaches by reflection, listed below

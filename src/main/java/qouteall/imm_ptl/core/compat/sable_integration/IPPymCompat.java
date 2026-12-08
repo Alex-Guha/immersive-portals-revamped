@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import java.lang.reflect.Method;
 
 /**
- * Pym (bundled with Create: Pocket Sized) scales ships, physics included, through Sable's own Rapier classes, so it
+ * Pym (a library mod, which Create: Pocket Sized bundled before Pym 0.8) scales ships, physics included, through Sable's own Rapier classes, so it
  * runs on our physics library too, and writes the scale into the ship's pose, which our straddle code applies
  * (docs/lessons/scaled-ships.md). A ship Pym is resizing does not straddle: its shape changes under the session, so
  * it keeps the one-step crossing until it settles. Read through Pym's public API ({@code Pym.scale().isScaled},

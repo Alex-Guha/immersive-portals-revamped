@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Several mods on the compile classpath ship their classes / libraries as jar-in-jar
-# (Sodium 0.8.x, Iris, Sable, Create, Create Aeronautics, Pym or Create: Pocket Sized before Pym 0.8 ...). Gradle only sees the outer
+# (Sodium 0.8.x, Iris, Sable, Create, Create Aeronautics, Pym ...). Gradle only sees the outer
 # wrapper jar, so extract the nested jars (recursively) into deps/ (gitignored), where
 # build.gradle picks them up as compileOnly.
 # Only the pinned versions: the jars `./gradlew downloadModJars` lists in build/ipa/mod-jars.txt, not every version in
@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p deps
 LIST=build/ipa/mod-jars.txt
-PROJECTS=" sodium iris sable create create-aeronautics distanthorizons sable-ragdolls create-pocket-sized pym "
+PROJECTS=" sodium iris sable create create-aeronautics distanthorizons sable-ragdolls pym "
 JAR=${JAVA_HOME:+$JAVA_HOME/bin/}jar
 if [ ! -f "$LIST" ] || [ build.gradle -nt "$LIST" ]; then
   echo "$LIST is missing or older than build.gradle: run ./gradlew downloadModJars first" >&2

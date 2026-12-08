@@ -14,7 +14,7 @@ For anyone who redistributes this mod, includes it in a pack, or contributes cod
 
 Upstream (1) ships no NOTICE file and no per-file copyright headers; neither does (2). The LGPL-3.0 licence of the original Fabric Immersive Portals does not apply: the NeoForge repository ships its own Apache-2.0 licence. No GPL or LGPL code is involved.
 
-This project depends on, but ships no code from, Create, Create Aeronautics, Sodium, Iris, Flywheel, Veil, Distant Horizons, Physics Mod, Pehkui, Create: Pocket Sized, Colorwheel, Voxy and the other mods it has compatibility code for.
+This project depends on, but ships no code from, Create, Create Aeronautics, Sodium, Iris, Flywheel, Veil, Distant Horizons, Physics Mod, Pehkui, Create: Pocket Sized, Pym, Colorwheel, Voxy and the other mods it has compatibility code for.
 
 ## Which part is under which licence
 

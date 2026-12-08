@@ -31,8 +31,13 @@ NOTES = {
     "sable": "Our physics library is matched to exact Sable versions (IPSableBackendVersion): with a new Sable, ships "
              "fall back to stock physics until its Rust changes are merged into natives/.",
     "create": "Create bundles Flywheel and Ponder: their hooks are checked with it.",
-    "create-pocket-sized": "Create: Pocket Sized bundles Pym, the library most of our hooks reach: they are checked with "
-                           "it. A newer Pocket may need a newer Create Aeronautics than the one we test with.",
+    "sodium": "Sodium 0.8.14 refuses Veil below 4.3.3, and Sable 2.0.6 bundles Veil 4.3.2: keep the pin at the newest "
+              "Sodium that loads beside the Sable we support (its mods.toml, [[dependencies.sodium]] veil).",
+    "create-pocket-sized": "Create: Pocket Sized needs Pym (a mod of its own since Pym 0.8), which most of our hooks reach: "
+                           "bump the two together when Pocket's mods.toml asks for a newer Pym. A newer Pocket may need a "
+                           "newer Create Aeronautics than the one we test with.",
+    "pym": "Most of our Pocket Sized hooks reach Pym, many by reflection that check.sh does not see (IPPymCompat): "
+           "compare the classes they name with javap before bumping.",
     "aeronautics-winds-and-weather": "Create: Atmospherics: if SeasonalFoliageBinder.bindIfNeeded no longer calls "
                                      "LevelRenderer.allChanged after rebinding on a dimension change, delete "
                                      "MixinAtmosphericsFoliageBinder_NoDimensionRebuild (it works around that).",
