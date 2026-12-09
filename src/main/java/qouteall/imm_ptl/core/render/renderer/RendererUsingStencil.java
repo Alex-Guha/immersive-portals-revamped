@@ -20,6 +20,7 @@ import qouteall.imm_ptl.core.render.IPPortalDrawDistance;
 import qouteall.imm_ptl.core.render.IPViewGuard;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalRenderInfo;
+import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.ViewAreaRenderer;
@@ -197,7 +198,11 @@ public class RendererUsingStencil extends PortalRenderer {
         
         int thisPortalStencilValue = outerPortalStencilValue + 1;
         
-        if (!portal.isFuseView()) {
+        // Immersive Aeronautics: a dimension stack's floor or ceiling clears it too. A fuse view keeps the outer
+        // world's depth, which held back the far world's blocks along the line where they meet the outer world's
+        // blocks at the plane: a one-pixel seam showing what lies behind them. Only pixels where the plane is in
+        // front of the outer world are cleared, so nothing of the outer world in front of it is lost.
+        if (!portal.isFuseView() || portal instanceof VerticalConnectingPortal) {
             client.getProfiler().push("clear_depth_of_view_area");
             clearDepthOfThePortalViewArea(portal);
             client.getProfiler().pop();
