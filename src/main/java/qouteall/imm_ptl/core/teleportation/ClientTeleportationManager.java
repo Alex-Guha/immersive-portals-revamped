@@ -401,6 +401,8 @@ public class ClientTeleportationManager {
         qouteall.imm_ptl.core.compat.sable_integration.IPPhysicsStaffHooks.onClientPlayerTeleported(portal);
         // Immersive Aeronautics: a frustum captured with F3+U follows the player through (IPFrustumCapture)
         qouteall.imm_ptl.core.render.IPFrustumCapture.onPlayerCrossed(portal);
+        // Immersive Aeronautics: Distant Horizons does not count a crossing as camera speed (IPDhCrossingSpeed)
+        qouteall.imm_ptl.core.compat.dh_integration.IPDhCrossingSpeed.onPlayerCrossed();
         
         player.connection.send(new ServerboundCustomPayloadPacket(
             new ImmPtlNetworking.TeleportPacket(

@@ -23,6 +23,7 @@
     "MixinDhTerrainShader_PortalClipPlane",
     "MixinDhGenericObjectShader_PortalClipPlane",
     "MixinDhImmersivePortalsAccessor_StallWarning",
+    "MixinDhClientApi_CrossingSpeed",
     "MixinDhClientApi_PortalStencil",
     "MixinDhGLState_PortalStencil"
   ],
