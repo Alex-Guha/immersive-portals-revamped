@@ -11,12 +11,10 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
-import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
-import qouteall.imm_ptl.core.render.SecondaryFrameBuffer;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
 import java.util.Arrays;
@@ -46,14 +44,12 @@ public final class IPIrisTranslucentDepth {
     /** Per portal layer, Iris's pre-translucent depth texture of the last pass at that layer (0: none recorded). */
     private static int[] preTranslucent = new int[0];
     /** The main framebuffer's depth from just before Iris drew a translucent held item, and its layer (-1: none). */
-    @Nullable
-    private static SecondaryFrameBuffer beforeHand;
+    private static final IPDepthCopy beforeHand = new IPDepthCopy();
     private static int beforeHandLayer = -1;
     /** The layer whose pass is about to flush its translucent entities (separate entity draws), or -1. */
     private static int awaitingEntityFlush = -1;
     /** The main framebuffer's depth just after that flush, and its layer (-1: none). */
-    @Nullable
-    private static SecondaryFrameBuffer afterEntities;
+    private static final IPDepthCopy afterEntities = new IPDepthCopy();
     private static int afterEntitiesLayer = -1;
     /** A framebuffer with only a pre-translucent depth texture attached, for the occlusion test of a layer-0 portal. */
     private static int testFramebuffer;
@@ -96,10 +92,7 @@ public final class IPIrisTranslucentDepth {
         if (!active() || layer != PortalRendering.getPortalLayer()) {
             return;
         }
-        if (afterEntities == null) {
-            afterEntities = new SecondaryFrameBuffer();
-        }
-        copyMainDepth(afterEntities);
+        afterEntities.copyFrom(Minecraft.getInstance().getMainRenderTarget());
         afterEntitiesLayer = layer;
     }
 
@@ -108,26 +101,8 @@ public final class IPIrisTranslucentDepth {
         if (!active()) {
             return;
         }
-        if (beforeHand == null) {
-            beforeHand = new SecondaryFrameBuffer();
-        }
-        copyMainDepth(beforeHand);
+        beforeHand.copyFrom(Minecraft.getInstance().getMainRenderTarget());
         beforeHandLayer = PortalRendering.getPortalLayer();
-    }
-
-    /** Copies the main framebuffer's depth into {@code into}, sized and formatted like it; the bindings are kept. */
-    private static void copyMainDepth(SecondaryFrameBuffer into) {
-        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        into.prepare(main.width, main.height);
-        IPIrisDepthFormatFix.matchDeferredDepthFormat(main, into.fb);
-        int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int draw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, into.fb.frameBufferId);
-        GL30.glBlitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height,
-            GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
     }
 
     /** @return the pre-translucent depth texture of the pass at {@code layer}, or 0 when Iris gave none */
@@ -156,8 +131,8 @@ public final class IPIrisTranslucentDepth {
             return;
         }
         // without a held translucent item the main depth is compared with itself, and every pixel is corrected
-        int handTexture = beforeHandLayer == layer && beforeHand != null
-            ? beforeHand.fb.getDepthTextureId() : main.getDepthTextureId();
+        int handTexture = beforeHandLayer == layer && beforeHand.texture() != 0
+            ? beforeHand.texture() : main.getDepthTextureId();
 
         deferred.bindWrite(false);
         RenderSystem.viewport(0, 0, deferred.width, deferred.height);
@@ -170,8 +145,8 @@ public final class IPIrisTranslucentDepth {
 
         shader.setSampler("IPMainDepth", main.getDepthTextureId());
         // the depth just after the translucent entities, when the pack flushed them after Iris's copy
-        int opaqueTexture = afterEntitiesLayer == layer && afterEntities != null
-            ? afterEntities.fb.getDepthTextureId() : texture;
+        int opaqueTexture = afterEntitiesLayer == layer && afterEntities.texture() != 0
+            ? afterEntities.texture() : texture;
         shader.setSampler("IPPreTranslucentDepth", opaqueTexture);
         shader.setSampler("IPBeforeHandDepth", handTexture);
         shader.apply();
