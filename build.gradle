@@ -229,6 +229,7 @@ dependencies {
     compileOnly "maven.modrinth:sable-ragdolls:7VQ9pGev"        // Sable Player Ragdoll 0.8.1
     compileOnly "maven.modrinth:sodium-dynamic-lights:XI0WLXdn" // SodiumDynamicLights 1.0.10 (NeoForge 1.21.1)
     compileOnly "maven.modrinth:colorwheel:jDPIQMH7"            // Colorwheel 1.3.3+mc1.21.1 (NeoForge): Flywheel under Iris packs
+    compileOnly "maven.modrinth:iris-flw-compat:6ZQz5Ow2"       // Iris & Oculus Flywheel Compat 2.4.0 (NeoForge 1.21.1): Flywheel under Iris packs (mixincheck reads it)
     compileOnly "maven.modrinth:create-teleporters:TuG81a9A"    // Create: Teleporters 3.0.2
     compileOnly "maven.modrinth:create-pipes-n-physics:rzgAI8or" // Create: Pipes'n physics 3.3.0
     compileOnly "maven.modrinth:create-pocket-sized:mLfFuwIk"  // Create: Pocket Sized 0.40.3; needs Pym, its own mod since Pym 0.8.0

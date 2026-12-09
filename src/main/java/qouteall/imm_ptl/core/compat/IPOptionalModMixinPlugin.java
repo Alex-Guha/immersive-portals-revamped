@@ -50,6 +50,7 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("com.github.razorplay01.sway.", "sway"),
         Map.entry("com.terraformersmc.mod_menu.", "mod_menu"),
         Map.entry("dev.djefrey.colorwheel.", "colorwheel"),
+        Map.entry("top.leonx.irisflw.", "irisflw"),
         Map.entry("com.misterblusky9.pym.", "pym"),
         Map.entry("com.misterblusky9.pocket.", "pocket"),
         Map.entry("punchymoves.", "punchy_moves"),
