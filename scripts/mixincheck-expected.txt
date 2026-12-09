@@ -21,3 +21,8 @@ imm_ptl_voxy_compat.mixins.json  MixinVoxyRenderGenerationService_PortalSideResu
 # Pocket 0.32): each method name is looked for in both classes, and each class has only one of them (require = 0)
 imm_ptl_sable_compat.mixins.json  MixinPocketSubLevelEvents_ShatterPortals  METHOD NOT FOUND  com.misterblusky9.pocket.item.PocketCaseItem#pocket
 imm_ptl_sable_compat.mixins.json  MixinPocketSubLevelEvents_ShatterPortals  METHOD NOT FOUND  com.misterblusky9.pocket.pocket.PocketedSubLevelEvents#captureWelded
+
+# Create: Tracks+ (a fork of Create: Tracks, same mod id and class, not on the classpath with Create: Tracks) casts its
+# ground rays in its own probes; require = 0, the same wrap matches computeMaxExtensionToTerrain in Create: Tracks.
+imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NOT FOUND  dev.qwxon.tracks.content.blocks.sable_track.SableTrackBlockEntity#tracks$probeForwardStep
+imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NOT FOUND  dev.qwxon.tracks.content.blocks.sable_track.SableTrackBlockEntity#tracks$verticalSampleProbe

@@ -16,7 +16,7 @@ import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
 
 /**
  * Ship machinery sensing the world around it past a portal (server): Let It Walk's walkers ({@link IPWalkerTerrain}),
- * Offroad's wheels (create_integration.IPWheelPortals).
+ * the ground rays of wheels and tracks ({@link IPGroundRays}).
  * <p>
  * Such machinery reads its own level at world positions. Past a portal its ship straddles or walks into, the ground
  * its far half collides with is the destination's; its own level there holds whatever is behind the portal (often the

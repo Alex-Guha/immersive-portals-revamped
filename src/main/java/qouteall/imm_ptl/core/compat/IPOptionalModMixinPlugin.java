@@ -38,6 +38,8 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("dev.simulated_team.simulated.", "simulated"),
         Map.entry("dev.eriksonn.aeronautics.", "aeronautics"),
         Map.entry("dev.ryanhcode.offroad.", "offroad"),
+        Map.entry("dev.qwxon.tracks.", "tracks"),
+        Map.entry("dev.qwxon.bitsntracks.", "bits_n_tracks"),
         Map.entry("toni.sodiumdynamiclights.", "sodiumdynamiclights"),
         Map.entry("top.leonx.dynlight.", "createdynlight"),
         Map.entry("net.createteleporters.", "createteleporters"),

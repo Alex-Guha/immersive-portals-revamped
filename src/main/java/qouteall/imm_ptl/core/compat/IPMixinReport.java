@@ -73,7 +73,9 @@ public final class IPMixinReport {
         Map.entry("net.irisshaders.", "Iris"),
         Map.entry("net.caffeinemc.mods.sodium.", "Sodium"),
         Map.entry("top.leonx.dynlight.", "Create Dynamic Lights"),
-        Map.entry("dev.letitwalk.", "Let It Walk")
+        Map.entry("dev.letitwalk.", "Let It Walk"),
+        Map.entry("dev.qwxon.tracks.", "Create: Tracks"),
+        Map.entry("dev.qwxon.bitsntracks.", "Bits 'n' Tracks")
     );
 
     private record Applied(String mod, String mixin, ClassNode target, List<String> handlers) {
