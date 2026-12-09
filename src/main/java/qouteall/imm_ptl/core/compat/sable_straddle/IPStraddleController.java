@@ -1174,6 +1174,9 @@ final class IPStraddleController {
             IPPortalRims.setLetThrough(ship, false);
         }
         STUCK_SINCE.remove(shipId);
+        // players still seated on the ship (eyes not through yet) go through now, onto a proxy that follows the
+        // arrived ship: the hand-off would otherwise carry them unseated
+        IPStraddleSeats.beforeHandOff(shipId, portal.getUUID());
         IPStraddleSync.markHandedOff(new IPStraddleSessions.Key(shipId, portal.getUUID()));
         for (final IPStraddleSessions.Key key : IPStraddleSessions.keys()) {
             if (key.ship().equals(shipId)) {

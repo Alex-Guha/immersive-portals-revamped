@@ -165,6 +165,14 @@ public class ClientTeleportationManager {
         TeleportationUtil.Teleportation lastTeleportation = null;
         ResourceKey<Level> originalDim = client.player.level().dimension();
 
+        // Immersive Aeronautics: a player seated on a ship goes through onto their seat proxy here, when the server says
+        // so (the flag is set only with Sable present)
+        if (qouteall.imm_ptl.core.compat.sable_straddle.IPSeatProxiesClientAccess.pendingCross) {
+            qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleSeatsClient.performCross(realPartialTicks);
+        }
+        if (qouteall.imm_ptl.core.compat.sable_straddle.IPSeatProxiesClientAccess.pendingLook) {
+            qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleSeatsClient.restoreLook();
+        }
         // Immersive Aeronautics: a player seated on an elevator car moves onto its far copy the frame their eyes pass
         // the plane (IPSeatedCrossingHandled vehicles exist only with Create, so the class is loaded only then)
         if (client.player.getVehicle() instanceof qouteall.imm_ptl.core.compat.IPSeatedCrossingHandled) {

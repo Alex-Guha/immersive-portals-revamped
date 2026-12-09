@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -141,6 +142,40 @@ public final class IPShipCreateCompat {
                 LOGGER.warn("[IPShipPortal] create: sitDown failed at {}: {}", seatPos, e.toString());
                 return false;
             }
+        }
+    }
+
+    /**
+     * Sits {@code player} on the Create seat at {@code seatPos} without the position packet {@code ServerPlayer.startRiding}
+     * sends (Sable sends it in plot coordinates): for a rider the client already shows at that seat's place.
+     *
+     * @return whether the player sits there now
+     */
+    public static boolean sitDownQuietly(ServerLevel level, BlockPos seatPos, net.minecraft.server.level.ServerPlayer player) {
+        if (!CREATE_LOADED) {
+            return false;
+        }
+        try {
+            return IPShipCreateCompat.Impl.sitDownQuietly(level, seatPos, player);
+        } catch (Throwable e) {
+            LOGGER.warn("[IPShipPortal] create: quiet sitDown failed at {}: {}", seatPos, e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * @return where a Create seat places {@code rider}, in the seat's own frame (a ship's plot): as
+     * {@code SeatEntity.positionRider} does, which Sable then takes into the world by the eye. Null for any other vehicle.
+     */
+    @Nullable
+    public static net.minecraft.world.phys.Vec3 seatPlace(Entity seat, Entity rider) {
+        if (!CREATE_LOADED) {
+            return null;
+        }
+        try {
+            return IPShipCreateCompat.Impl.seatPlace(seat, rider);
+        } catch (Throwable e) {
+            return null;
         }
     }
 
@@ -304,16 +339,54 @@ public final class IPShipCreateCompat {
             LOGGER.debug("[IPShipPortal] create: re-propagated rotation from {} generator(s)", flagged);
         }
 
+        static net.minecraft.world.phys.Vec3 seatPlace(Entity seat, Entity rider) {
+            if (!(seat instanceof com.simibubi.create.content.contraptions.actors.seat.SeatEntity)) {
+                return null;
+            }
+            final double y = seat.getPassengerRidingPosition(rider).y - rider.getVehicleAttachmentPoint(seat).y;
+            return new net.minecraft.world.phys.Vec3(seat.getX(),
+                0.0625 + y + com.simibubi.create.content.contraptions.actors.seat.SeatEntity.getCustomEntitySeatOffset(rider), seat.getZ());
+        }
+
+        /**
+         * A seat entity left with no rider at {@code seatPos} (its seat discards it at its next tick): {@code rider} gets
+         * on it. Create counts the seat as taken until then.
+         */
+        private static boolean sitOnLeftSeat(ServerLevel level, BlockPos seatPos, Entity rider) {
+            for (final com.simibubi.create.content.contraptions.actors.seat.SeatEntity seat
+                    : level.getEntitiesOfClass(com.simibubi.create.content.contraptions.actors.seat.SeatEntity.class, new net.minecraft.world.phys.AABB(seatPos))) {
+                if (!seat.isRemoved() && seat.getPassengers().isEmpty()) {
+                    rider.startRiding(seat, true);
+                    return rider.getVehicle() == seat;
+                }
+            }
+            return false;
+        }
+
         static boolean sitDown(ServerLevel level, BlockPos seatPos, Entity rider) {
             if (!(level.getBlockState(seatPos).getBlock() instanceof SeatBlock)) {
                 LOGGER.debug("[IPShipPortal] no seat block at {} yet (plot may still be loading)", seatPos);
                 return false;
             } else if (SeatBlock.isSeatOccupied(level, seatPos)) {
-                return false;
+                return sitOnLeftSeat(level, seatPos, rider);
             } else {
                 SeatBlock.sitDown(level, seatPos, rider);
                 return rider.isPassenger();
             }
+        }
+
+        static boolean sitDownQuietly(ServerLevel level, BlockPos seatPos, net.minecraft.server.level.ServerPlayer player) {
+            if (!(level.getBlockState(seatPos).getBlock() instanceof SeatBlock) || SeatBlock.isSeatOccupied(level, seatPos)) {
+                return false;
+            }
+            // as SeatBlock.sitDown, the ride by IP's start without a teleport
+            final com.simibubi.create.content.contraptions.actors.seat.SeatEntity seat =
+                new com.simibubi.create.content.contraptions.actors.seat.SeatEntity(level);
+            seat.setPos(seatPos.getX() + 0.5, seatPos.getY(), seatPos.getZ() + 0.5);
+            level.addFreshEntity(seat);
+            player.removeVehicle();
+            ((qouteall.imm_ptl.core.ducks.IEServerPlayerEntity) player).ip_startRidingWithoutTeleportRequest(seat);
+            return player.getVehicle() == seat;
         }
 
         static void reassemble(ServerLevel level, List<BlockPos> bearingPositions, BlockPos shift) {

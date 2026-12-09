@@ -16,6 +16,14 @@ public final class IPSeatProxiesClientAccess {
         IPSeatProxies.add(proxy, true);
     }
 
+    /**
+     * A crossing onto a proxy the server asked this client to make ({@code IPStraddleSeatsClient}); read each frame by
+     * IP's client teleportation, which has no Sable classes.
+     */
+    public static volatile boolean pendingCross;
+    /** A look kept from an arrived proxy, to be put back on the arrived ship's seat ({@code IPStraddleSeatsClient}). */
+    public static volatile boolean pendingLook;
+
     public static void remove(final UUID proxy) {
         IPSeatProxies.remove(proxy, true);
     }

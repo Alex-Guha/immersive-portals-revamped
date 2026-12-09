@@ -26,7 +26,7 @@ public class MixinEntity_SeatProxyRider {
         if (!IPSeatProxies.isProxy(self)) {
             return;
         }
-        final Vec3 position = self.level().isClientSide() ? IPStraddleSeatsClient.riderPosition(self) : IPStraddleSeats.riderPosition(self);
+        final Vec3 position = self.level().isClientSide() ? IPStraddleSeatsClient.riderPosition(self, passenger) : IPStraddleSeats.riderPosition(self, passenger);
         if (position != null) {
             move.accept(passenger, position.x, position.y, position.z);
             ci.cancel();
