@@ -201,6 +201,25 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
+# Simurail and Create Teleporters hook our internals, which 3.0 changes and renames along with the mod id. Their versions
+# after the ones listed in scripts/hooks-into-us.txt are expected to target 3.0, so 2.x refuses them with a reason rather
+# than loading them to crash or quietly lose their portal support. Widen a range if one of them ships a later 2.x build.
+[[dependencies.ip_aeronautics]]
+modId="simurail"
+type="incompatible"
+reason="Simurail versions after 0.1.6 are made for Immersive Portals Revamped 3.0. Use Simurail 0.1.6 with this version, or update Immersive Portals Revamped to 3.0."
+versionRange="(0.1.6+mc1.21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.ip_aeronautics]]
+modId="createteleporters"
+type="incompatible"
+reason="Create Teleporters versions after 3.0.2 are made for Immersive Portals Revamped 3.0. Use Create Teleporters 3.0.2 with this version, or update Immersive Portals Revamped to 3.0."
+versionRange="(3.0.2,)"
+ordering="NONE"
+side="BOTH"
+
 # The versions tested. A mod outside them still loads, but what we hook in it can stop working with nothing to show for
 # it (most compat injectors are require = 0), so players are told at load. The range names the versions warned about.
 # Sodium and Iris report "0.8.13+mc1.21.1": for a range that sorts after 0.8.13, so their ranges start at the next minor.
