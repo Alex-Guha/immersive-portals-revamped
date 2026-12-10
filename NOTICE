@@ -44,7 +44,7 @@ This product is a derivative work of:
    ipa_rapier native library, together with the crates.io crates listed with their licences
    in natives/ipa_rapier/THIRD-PARTY-LICENSES.txt.
 
-5. IPSable 0.5.0 by r2smith141
+5. IPSable 0.5.0 by r2smith141 and GaMiR9195
    https://github.com/r2smith141/IPSable
    Apache License 2.0. Its changes to Sable's Rapier crate (one physics world for all
    dimensions, image colliders, clip regions) and to Rapier are part of the ipa_rapier
