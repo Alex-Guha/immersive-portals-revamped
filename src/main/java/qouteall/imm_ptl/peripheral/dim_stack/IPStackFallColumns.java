@@ -41,7 +41,10 @@ import qouteall.imm_ptl.core.compat.iris_integration.IPIrisCompat;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.SodiumInterface;
 import net.minecraft.util.Mth;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.context_management.DimensionRenderHelper;
+import qouteall.imm_ptl.core.render.context_management.PortalRendering;
+import qouteall.q_misc_util.my_util.DQuaternion;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
@@ -90,10 +93,11 @@ public final class IPStackFallColumns {
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     /**
-     * A falling column below the plane, in the lower dimension's coordinates: the footprint's corners on the plane,
-     * {@code segments} one-block segments down {@code down}, each with its light and the sides that show.
+     * A falling column below the plane, in the lower dimension's coordinates: the footprint's corners on the plane, the
+     * top edge of each side ({@code sideEdges[2 * side]} to {@code [2 * side + 1]}), {@code segments} one-block segments
+     * down {@code down}, each with its light and the sides that show.
      */
-    private record Column(Vec3[] corners, Vec3 down, int segments, int[] light, int[] sideMasks, Vec3[] normals,
+    private record Column(Vec3[] corners, Vec3[] sideEdges, Vec3 down, int segments, int[] light, int[] sideMasks, Vec3[] normals,
                           Direction[] shadeDirections, int tint, TextureAtlasSprite sprite, AABB bounds, long seed,
                           int upperLight, float[] upperShades, FluidState fluid, BlockPos lowerPos, BlockPos upperPos) {
     }
@@ -289,13 +293,20 @@ public final class IPStackFallColumns {
             return null;
         }
 
-        final double x0 = pos.getX() + INSET, x1 = pos.getX() + 1 - INSET;
-        final double z0 = pos.getZ() + INSET, z1 = pos.getZ() + 1 - INSET;
+        final double x0 = pos.getX(), x1 = pos.getX() + 1, z0 = pos.getZ(), z1 = pos.getZ() + 1, y = pos.getY();
         final Vec3[] corners = {
-            floor.transformPoint(new Vec3(x0, pos.getY(), z0)),
-            floor.transformPoint(new Vec3(x1, pos.getY(), z0)),
-            floor.transformPoint(new Vec3(x1, pos.getY(), z1)),
-            floor.transformPoint(new Vec3(x0, pos.getY(), z1)),
+            floor.transformPoint(new Vec3(x0, y, z0)),
+            floor.transformPoint(new Vec3(x1, y, z0)),
+            floor.transformPoint(new Vec3(x1, y, z1)),
+            floor.transformPoint(new Vec3(x0, y, z1)),
+        };
+        // vanilla's sides: the block's whole width, set INSET into the block. Inset along the side as well, the sides
+        // of neighbouring columns left a gap between them.
+        final Vec3[] sideEdges = {
+            floor.transformPoint(new Vec3(x0, y, z0 + INSET)), floor.transformPoint(new Vec3(x1, y, z0 + INSET)),
+            floor.transformPoint(new Vec3(x1 - INSET, y, z0)), floor.transformPoint(new Vec3(x1 - INSET, y, z1)),
+            floor.transformPoint(new Vec3(x1, y, z1 - INSET)), floor.transformPoint(new Vec3(x0, y, z1 - INSET)),
+            floor.transformPoint(new Vec3(x0 + INSET, y, z1)), floor.transformPoint(new Vec3(x0 + INSET, y, z0)),
         };
         final Vec3 middle = corners[0].add(corners[2]).scale(0.5);
         final boolean blockSized = Math.abs(floor.getScaling() - 1.0) < 1e-6;
@@ -354,7 +365,7 @@ public final class IPStackFallColumns {
             upperShades[side] = upper.getShade(SIDES[side], true);
         }
         return new Column(
-            corners, down, segments, light, sideMasks, normals, shadeDirections, tint, sprite, bounds, pos.asLong(),
+            corners, sideEdges, down, segments, light, sideMasks, normals, shadeDirections, tint, sprite, bounds, pos.asLong(),
             upperLight, upperShades, fluid, BlockPos.containing(middle.add(down.scale(0.5))), pos
         );
     }
@@ -379,6 +390,12 @@ public final class IPStackFallColumns {
         }
         if (bytes == null) {
             bytes = new ByteBufferBuilder(1 << 16);
+        }
+        if (pack && PortalRendering.isRendering()
+            && PortalRendering.getRenderingPortal() instanceof VerticalConnectingPortal ceiling
+            && ceiling.getNormal().y < 0 && ceiling.getDestDim() == level.dimension()
+        ) {
+            drawPackThroughCeiling(ceiling, camera);
         }
         final List<Column> all = COLUMNS.get(level.dimension());
         if (all == null || all.isEmpty()) {
@@ -461,8 +478,8 @@ public final class IPStackFallColumns {
         // a tint given without alpha is opaque
         final float baseAlpha = tintAlpha == 0 ? 1.0F : tintAlpha / 255f;
         for (int side = 0; side < 4; side++) {
-            final Vec3 a = column.corners()[side].subtract(camera);
-            final Vec3 c = column.corners()[(side + 1) % 4].subtract(camera);
+            final Vec3 a = column.sideEdges()[2 * side].subtract(camera);
+            final Vec3 c = column.sideEdges()[2 * side + 1].subtract(camera);
             final Vec3 normal = column.normals()[side];
             final float shade = column.upperShades()[side];
             for (int segment = 0; segment < column.segments(); segment++) {
@@ -526,6 +543,41 @@ public final class IPStackFallColumns {
     }
 
     /**
+     * With a pack, in the view of a ceiling from the world below: that world's kept mesh again, mapped through the
+     * ceiling. The view is laid over the image after the whole world (front-loss, docs/glossary.md), so the part of a
+     * column in front of the ceiling's view was covered by it; drawn inside the view as well, it shows there too. It
+     * lies between the view's camera and the far portal, the side IP's clip cuts away in portal passes, so this draw
+     * goes without the clip.
+     */
+    private static void drawPackThroughCeiling(final VerticalConnectingPortal ceiling, final Vec3 camera) {
+        final PackMesh mesh = PACK_MESHES.get(ceiling.getOriginWorld().dimension());
+        if (mesh == null || mesh.empty || mesh.buffer == null || mesh.columns == null || mesh.columns.isEmpty()) {
+            return;
+        }
+        final Vec3 at = ceiling.transformPoint(mesh.origin).subtract(camera);
+        final Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.translate((float) at.x, (float) at.y, (float) at.z);
+        final DQuaternion rotation = ceiling.getRotation();
+        if (rotation != null) {
+            modelView.rotate(rotation.toMcQuaternion());
+        }
+        final float scale = (float) ceiling.getScaling();
+        modelView.scale(scale, scale, scale);
+        RenderSystem.applyModelViewMatrix();
+        final boolean clipping = FrontClipping.suspendClipping();
+        final RenderType type = RenderType.translucent();
+        type.setupRenderState();
+        mesh.buffer.bind();
+        mesh.buffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+        VertexBuffer.unbind();
+        type.clearRenderState();
+        FrontClipping.resumeClipping(clipping);
+        modelView.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+    }
+
+    /**
      * With a pack: every column as the pack's own fluid (the fluid's block id, as Iris tags a fluid in a chunk), in the
      * upper world's light, without baked side shade (packs shade by the normal) and at full alpha: the pack decides the
      * fluid's transparency. It fades by coverage: {@link #PACK_BANDS_PER_BLOCK} bands a block, each of
@@ -568,8 +620,8 @@ public final class IPStackFallColumns {
         final int color = 0xFF000000 | (column.tint() & 0xFFFFFF);
         final int light = column.upperLight();
         for (int side = 0; side < 4; side++) {
-            final Vec3 a = column.corners()[side].subtract(origin);
-            final Vec3 c = column.corners()[(side + 1) % 4].subtract(origin);
+            final Vec3 a = column.sideEdges()[2 * side].subtract(origin);
+            final Vec3 c = column.sideEdges()[2 * side + 1].subtract(origin);
             final Vec3 normal = column.normals()[side];
             final float nx = (float) normal.x, ny = (float) normal.y, nz = (float) normal.z;
             for (int segment = 0; segment < column.segments(); segment++) {

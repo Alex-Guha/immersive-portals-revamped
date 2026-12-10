@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.portal.shape;
 
 import net.minecraft.nbt.CompoundTag;
@@ -143,12 +150,68 @@ public final class RectangularPortalShape implements PortalShape {
         final double w = Math.min(portalState.width(), 23333);
         final double h = Math.min(portalState.height(), 23333);
         
+        // Immersive Aeronautics: a large area as a grid, fine around the camera
+        if (Math.max(w, h) > VIEW_AREA_CELL * 4) {
+            outputViewAreaGrid(portalOriginRelativeToCamera, portalState, w, h, vertexOutput);
+            return;
+        }
+        
         Vec3 localXAxis = portalState.getAxisW().scale(w / 2);
         Vec3 localYAxis = portalState.getAxisH().scale(h / 2);
         
         ViewAreaRenderer.outputFullQuad(
             vertexOutput, portalOriginRelativeToCamera, localXAxis, localYAxis
         );
+    }
+    
+    /**
+     * Immersive Aeronautics: half the side of the view area's cell around the camera; the cells grow four times a ring.
+     */
+    private static final double VIEW_AREA_CELL = 16;
+    
+    /**
+     * Immersive Aeronautics: the view area of a large portal (a dimension stack's floor or ceiling is 23333 blocks
+     * across) as a grid whose cells grow from {@link #VIEW_AREA_CELL} around the camera's foot on the plane. Drawn as
+     * one quad, its corners thousands of blocks away left the depth interpolated near the camera a hair off the plane:
+     * where a wall meets the plane, the view area won over the wall's last centimetres and the far world was drawn
+     * there, a dashed line that flickered as the camera moved. The cells share their corners, so the grid has no gaps.
+     */
+    private static void outputViewAreaGrid(
+        Vec3 portalOriginRelativeToCamera, UnilateralPortalState portalState, double w, double h,
+        TriangleConsumer vertexOutput
+    ) {
+        Vec3 axisW = portalState.getAxisW();
+        Vec3 axisH = portalState.getAxisH();
+        double[] us = gridLines(-portalOriginRelativeToCamera.dot(axisW), w / 2);
+        double[] vs = gridLines(-portalOriginRelativeToCamera.dot(axisH), h / 2);
+        for (int i = 0; i + 1 < us.length; i++) {
+            for (int j = 0; j + 1 < vs.length; j++) {
+                Vec3 p00 = portalOriginRelativeToCamera.add(axisW.scale(us[i])).add(axisH.scale(vs[j]));
+                Vec3 p10 = portalOriginRelativeToCamera.add(axisW.scale(us[i + 1])).add(axisH.scale(vs[j]));
+                Vec3 p01 = portalOriginRelativeToCamera.add(axisW.scale(us[i])).add(axisH.scale(vs[j + 1]));
+                Vec3 p11 = portalOriginRelativeToCamera.add(axisW.scale(us[i + 1])).add(axisH.scale(vs[j + 1]));
+                // the winding of ViewAreaRenderer.outputFullQuad
+                vertexOutput.accept(p11.x, p11.y, p11.z, p01.x, p01.y, p01.z, p10.x, p10.y, p10.z);
+                vertexOutput.accept(p01.x, p01.y, p01.z, p00.x, p00.y, p00.z, p10.x, p10.y, p10.z);
+            }
+        }
+    }
+    
+    /** Immersive Aeronautics: the grid's lines on one axis, from {@code -half} to {@code half}, dense near {@code center}. */
+    private static double[] gridLines(double center, double half) {
+        double c = Math.max(-half, Math.min(half, center));
+        java.util.TreeSet<Double> lines = new java.util.TreeSet<>();
+        lines.add(-half);
+        lines.add(half);
+        for (double step = VIEW_AREA_CELL; step < half * 2; step *= 4) {
+            if (c - step > -half) {
+                lines.add(c - step);
+            }
+            if (c + step < half) {
+                lines.add(c + step);
+            }
+        }
+        return lines.stream().mapToDouble(Double::doubleValue).toArray();
     }
     
     @Override
