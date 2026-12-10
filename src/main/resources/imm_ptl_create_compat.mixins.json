@@ -52,6 +52,7 @@
     "MixinCarriageContraption_SeamlessCrossing",
     "MixinCarriageDimensionalEntity_PortalGap",
     "MixinCarriage_PortalPivotGuard",
+    "MixinCarriage_PortalAccess",
     "MixinCarriage_RiderHandOver",
     "MixinRopeStrandHolder_PortalViewers",
     "IPPhysicsStaffServerHandlerAccessor",
@@ -103,7 +104,6 @@
     "defaultRequire": 0
   },
   "client": [
-    "MixinMultiPlayerGameMode_BridgePieces",
     "MixinElevatorPulleyRenderer_Portals",
     "MixinContraptionCollider_ShipSafetyLock",
     "MixinLevelRenderer_ElevatorFarCopy",
@@ -173,8 +173,6 @@
     "MixinHotAirBurnerRenderer_StraddleClip",
     "MixinControlsHandler_FollowCarriage",
     "MixinPipeAttachmentModel_PortalPipes",
-    "IPLevelRendererSectionInvoker",
-    "MixinClientLevel_PortalPipeStubs",
     "MixinRenderType_LaserIrisPortals",
     "MixinKineticBlockEntity_PortalShaftPhase",
     "IPBeltRendererInvoker",

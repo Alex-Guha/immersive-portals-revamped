@@ -117,14 +117,29 @@ public class IPModMain {
         IPPortingLibCompat.init();
         
         BlockManipulationServer.init();
+        
+        // Immersive Aeronautics: per-portal ship settings in the portal's NBT, kept with or without Sable
+        qouteall.imm_ptl.core.compat.IPPortalShipSettings.init();
 
         // Immersive Aeronautics: portal blocks no portal holds any more are taken away
         qouteall.imm_ptl.core.compat.IPLonePortalBlocks.init();
+        // Immersive Aeronautics: what is closed for each player (the portal access query), known ahead and sent to clients
+        qouteall.imm_ptl.core.compat.access.IPPortalAccessRules.init();
+        // Immersive Aeronautics: the shared lookup for parts connecting across a portal, with its change notices
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcross.init();
+        qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities.init();
+        // tier 0 of the bridge API: portal blocks lend the far block's capabilities (pipes, cables, hoppers through portals)
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalCapabilities.init(eventBus);
 
         // Immersive Aeronautics: portals mounted on Sable ships (their animation driver is read on both sides)
         if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
             qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors.init();
             qouteall.imm_ptl.core.compat.sable_integration.IPShipPortalTraversal.init();
+            // Drive By Wire's wires on ships, carried through crossings by the public crossing hooks
+            qouteall.imm_ptl.core.compat.sable_integration.IPShipWireCompat.register();
+            // ships kept out of a closed stack floor float at its plane instead of falling out of the world
+            dev.ryanhcode.sable.platform.SableEventPlatform.INSTANCE.onPhysicsTick(
+                qouteall.imm_ptl.core.compat.sable_integration.IPClosedFloorSea::prePhysicsTick);
             NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class,
                 event -> qouteall.imm_ptl.core.compat.sable_integration.IPShipLoadGuard.audit());
         }
@@ -153,6 +168,9 @@ public class IPModMain {
 
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> {
             PortalCommand.register(event.getDispatcher(), event.getBuildContext());
+            // Immersive Aeronautics: test hook for NeoForge's travel event at our crossings
+            qouteall.imm_ptl.core.compat.access.IPPortalAccessCommand.register(event.getDispatcher());
+            qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcrossCommand.register(event.getDispatcher());
             // Immersive Aeronautics: ship straddling switch (Sable classes only load with Sable present)
             if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
                 qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCommand.register(event.getDispatcher());

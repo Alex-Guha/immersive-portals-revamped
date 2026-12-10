@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_create;
 
+import iprevamped.api.IPPortalRayAPI;
 import com.mojang.logging.LogUtils;
 import dev.simulated_team.simulated.content.blocks.lasers.LaserBehaviour;
 import dev.simulated_team.simulated.index.SimTags;
@@ -59,10 +60,10 @@ public abstract class MixinLaserBehaviour_Portals implements IPLaserPortals.Hold
 
     @Unique
     @Nullable
-    private IPLaserPortals.Trace ip_trace;
+    private IPPortalRayAPI.Trace ip_trace;
 
     @Override
-    public IPLaserPortals.@Nullable Trace ip$portalTrace() {
+    public IPPortalRayAPI.@Nullable Trace ip$portalTrace() {
         return this.ip_trace;
     }
 
@@ -70,11 +71,17 @@ public abstract class MixinLaserBehaviour_Portals implements IPLaserPortals.Hold
     private void ip_throughPortals(final CallbackInfo ci) {
         final LaserBehaviour self = (LaserBehaviour) (Object) this;
         final Level level = self.blockEntity.getLevel();
-        IPLaserPortals.Trace trace = null;
+        if (this.entityHitResult != null && this.entityHitResult.getEntity() instanceof qouteall.imm_ptl.core.portal.Portal) {
+            // Simulated's entity check takes a portal for an entity in the way (at its box's centre, the middle of its
+            // plane): the beam stopped at the portal whenever that centre was nearer than where the beam meets the plane
+            this.entityHitResult = null;
+            this.closestHitResult = this.blockHitResult;
+        }
+        IPPortalRayAPI.Trace trace = null;
         if (level != null && this.blockHitResult != null) {
             try {
                 final Couple<Vec3> positions = this.laserPositions.get();
-                trace = IPLaserPortals.continueThrough(level, positions.getFirst(), positions.getSecond(), this.closestHitResult,
+                trace = IPPortalRayAPI.continueThrough(level, positions.getFirst(), positions.getSecond(), this.closestHitResult,
                         this.blockCollide, this.fluidCollide, IP_HITS);
             } catch (final Throwable e) {
                 if (!ip_warned) {

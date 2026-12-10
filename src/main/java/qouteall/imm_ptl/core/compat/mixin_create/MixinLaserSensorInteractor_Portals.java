@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_create;
 
+import iprevamped.api.IPPortalRayAPI;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.ryanhcode.sable.ActiveSableCompanion;
@@ -29,7 +30,7 @@ public abstract class MixinLaserSensorInteractor_Portals {
         require = 0
     )
     private BlockEntity ip_sensorThrough(final Level level, final BlockPos pos, final Operation<BlockEntity> original) {
-        final IPLaserPortals.Trace trace = ((IPLaserPortals.Holder) this).ip$portalTrace();
+        final IPPortalRayAPI.Trace trace = ((IPLaserPortals.Holder) this).ip$portalTrace();
         return original.call(trace != null ? trace.level() : level, pos);
     }
 
@@ -40,7 +41,7 @@ public abstract class MixinLaserSensorInteractor_Portals {
     )
     private double ip_distanceInOwnLevel(final ActiveSableCompanion helper, final Level level, final Position a, final Position b,
                                          final Operation<Double> original) {
-        final IPLaserPortals.Trace trace = ((IPLaserPortals.Holder) this).ip$portalTrace();
+        final IPPortalRayAPI.Trace trace = ((IPLaserPortals.Holder) this).ip$portalTrace();
         return original.call(helper, trace != null ? ((LaserBehaviour) (Object) this).getWorld() : level, a, b);
     }
 }

@@ -51,7 +51,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
-import qouteall.imm_ptl.core.compat.mixin_create.IPLevelRendererSectionInvoker;
+import qouteall.imm_ptl.core.mixin.client.portal_pieces.IPLevelRendererSectionInvoker;
 
 
 /**
@@ -76,7 +76,7 @@ import qouteall.imm_ptl.core.compat.mixin_create.IPLevelRendererSectionInvoker;
  * in the fixed side's world mesh as above. A far half on the ship (a pipe at the fixed side, none on the ship) is
  * drawn with Flywheel instead, as instances of the embedding Sable draws that ship with, so it moves with the ship:
  * Sable meshes ship sections with its own compiler, which runs no {@link AddSectionGeometryEvent}.
- * Mixins: {@code MixinClientLevel_PortalPipeStubs}, {@code IPLevelRendererSectionInvoker}.
+ * Mixins: {@code MixinClientLevel_PortalPieces}, {@code IPLevelRendererSectionInvoker}.
  */
 public final class IPCreatePortalPipeStubs {
     private static final int LIGHT_TICKS = 10;

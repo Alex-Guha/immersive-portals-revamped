@@ -232,6 +232,7 @@ public class IPConfigScreen extends OptionsSubScreen {
         choice("shipPortalMode", IPGlobal.ShipPortalMode.class, c.shipPortalMode, (o, v) -> o.shipPortalMode = v);
         range("shipPortalRangeChunks", IPConfig.SHIP_PORTAL_RANGE_MIN, IPConfig.SHIP_PORTAL_RANGE_MAX, c.shipPortalRangeChunks,
             (o, v) -> o.shipPortalRangeChunks = v);
+        bool("hoppersThroughPortals", c.hoppersThroughPortals, (o, v) -> o.hoppersThroughPortals = v);
         bool("enableDatapackPortalGen", c.enableDatapackPortalGen, (o, v) -> o.enableDatapackPortalGen = v);
 
         heading("permissions");

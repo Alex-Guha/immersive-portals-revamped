@@ -33,6 +33,7 @@ import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -59,6 +60,9 @@ public final class IPSableBridge {
     private IPSableBridge() {
     }
 
+    /** Headless test switch: every move's load in the destination fails, so the ship is restored to its source. */
+    private static final boolean DEBUG_FAIL_LOAD = Boolean.getBoolean("ip_aeronautics.debug.failHandoffLoad");
+
     public static AABB worldAabb(SubLevel sub) {
         BoundingBox3dc bounds = sub.boundingBox();
         return new AABB(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ());
@@ -76,10 +80,12 @@ public final class IPSableBridge {
     public static IPSableBridge.Moved moveThroughPortal(
         ServerSubLevel sub, ServerLevel srcLevel, ServerLevel dstLevel, Vec3 destPos, Quaterniond rotation, @Nullable Velocity carried
     ) {
-        IPSableBridge.Moved moved = moveThroughPortal(sub, srcLevel, dstLevel, destPos, rotation, carried, Set.of(sub.getUniqueId()), false);
+        UUID shipId = sub.getUniqueId();
+        IPSableBridge.Moved moved = moveThroughPortal(sub, srcLevel, dstLevel, destPos, rotation, carried, Set.of(shipId), false);
         if (moved != null) {
             IPShipJoints.shiftLoadedJoints(dstLevel, Map.of(moved.sub().getUniqueId(), moved.shift()));
         }
+        IPShipCrossingHooks.afterMoved(srcLevel, dstLevel, moved == null ? Map.of() : Map.of(shipId, moved.shift()), Set.of(shipId));
         return moved;
     }
 
@@ -103,6 +109,12 @@ public final class IPSableBridge {
             return null;
         }
         if (srcContainer != null && dstContainer != null) {
+            // other mods' hooks first: their block entities save what they want carried before ours prepare the ship
+            iprevamped.api.IPShipCrossingAPI.ShipMove move = IPShipCrossingHooks.any()
+                ? IPShipCrossingHooks.moveOf(sub, srcLevel, dstLevel, travelling, destPos, rotation) : null;
+            if (move != null) {
+                IPShipCrossingHooks.beforeMove(move);
+            }
             // Immersive Aeronautics: ropes tied to anything staying behind cannot follow the ship; break them before
             // the ship's data is snapshotted so the anchor blocks travel detached (a strand left behind would crash
             // the source level's physics on its next tick). Ropes among the travelling ships travel along.
@@ -113,7 +125,6 @@ public final class IPSableBridge {
             IPShipCreateCompat.KineticSnapshot kinetics = IPShipCreateCompat.collectKinetics(srcLevel, sub);
             IPShipRiderCarry.Captured riders = IPShipRiderCarry.capture(srcLevel, sub, straddled);
             IPShipBalloonCompat.Captured balloons = IPShipBalloonCompat.capture(srcLevel, sub);
-            IPShipWireCompat.Captured wires = IPShipWireCompat.capture(srcLevel, sub);
             SubLevelData data = SubLevelSerializer.toData(sub, List.of());
             CompoundTag fullTag = data.fullTag();
             stripKineticState(fullTag.getCompound("plot"), kinetics.kineticPositions());
@@ -143,8 +154,9 @@ public final class IPSableBridge {
 
             IPSableBridge.Loaded loaded;
             try {
-                // within one level, never the plot it left (see reloadInDestination)
-                loaded = reloadInDestination(srcLevel.getMinBuildHeight(), dstLevel, dstContainer, data, dstLevel == srcLevel);
+                // within one level, never the plot it left (see reloadInDestination); a test switch fails it on purpose
+                loaded = DEBUG_FAIL_LOAD ? null
+                    : reloadInDestination(srcLevel.getMinBuildHeight(), srcLevel.dimension().location(), dstLevel, dstContainer, data, dstLevel == srcLevel);
             } catch (RuntimeException e) {
                 LOGGER.warn("[IPShipPortal] destination load threw for ship {}; restoring to source: {}", data.uuid(), e.toString());
                 loaded = null;
@@ -155,7 +167,6 @@ public final class IPSableBridge {
                 IPShipCreateCompat.reassemble(dstLevel, disassembled, loaded.shift());
                 IPShipCreateCompat.reactivateGenerators(dstLevel, kinetics.generatorPositions(), loaded.shift());
                 IPShipBalloonCompat.restore(dstLevel, loaded.sub(), balloons, loaded.shift());
-                IPShipWireCompat.restore(dstLevel, loaded.sub(), wires, loaded.shift());
                 Vec3 riderVelocity = Vec3.ZERO;
                 if (carried == null) {
                     stopOnArrival(loaded.sub());
@@ -168,7 +179,11 @@ public final class IPSableBridge {
                 IPShipTeleportJournal.delete(srcLevel.getServer(), data.uuid());
                 return new IPSableBridge.Moved(loaded.sub(), loaded.shift());
             } else {
-                if (restoreToSource(srcLevel, srcContainer, preEditCopy, data.uuid(), disassembled, glue, kinetics, riders, balloons, wires)) {
+                IPSableBridge.Loaded restored = restoreToSource(srcLevel, srcContainer, preEditCopy, data.uuid(), disassembled, glue, kinetics, riders, balloons);
+                if (move != null) {
+                    IPShipCrossingHooks.moveFailed(move, restored == null ? null : restored.sub(), restored == null ? BlockPos.ZERO : restored.shift());
+                }
+                if (restored != null) {
                     IPShipTeleportJournal.delete(srcLevel.getServer(), data.uuid());
                 } else {
                     LOGGER.warn(
@@ -291,7 +306,7 @@ public final class IPSableBridge {
         }
     }
 
-    private static boolean restoreToSource(
+    private static IPSableBridge.Loaded restoreToSource(
         ServerLevel srcLevel,
         ServerSubLevelContainer srcContainer,
         CompoundTag preEditCopy,
@@ -300,36 +315,34 @@ public final class IPSableBridge {
         IPShipCreateCompat.Glue glue,
         IPShipCreateCompat.KineticSnapshot kinetics,
         IPShipRiderCarry.Captured riders,
-        IPShipBalloonCompat.Captured balloons,
-        IPShipWireCompat.Captured wires
+        IPShipBalloonCompat.Captured balloons
     ) {
         SubLevelData data = SubLevelSerializer.fromData(preEditCopy);
         if (data == null) {
-            return false;
+            return null;
         } else {
             IPSableBridge.Loaded loaded;
             try {
                 loaded = reloadInDestination(srcLevel.getMinBuildHeight(), srcLevel, srcContainer, data);
             } catch (RuntimeException e) {
                 LOGGER.warn("[IPShipPortal] source restore threw for ship {}: {}", shipId, e.toString());
-                return false;
+                return null;
             }
 
             if (loaded == null) {
-                return false;
+                return null;
             } else {
                 IPShipCreateCompat.replayGlue(srcLevel, glue, loaded.shift());
                 IPShipCreateCompat.reassemble(srcLevel, disassembled, loaded.shift());
                 IPShipCreateCompat.reactivateGenerators(srcLevel, kinetics.generatorPositions(), loaded.shift());
                 IPShipBalloonCompat.restore(srcLevel, loaded.sub(), balloons, loaded.shift());
-                IPShipWireCompat.restore(srcLevel, loaded.sub(), wires, loaded.shift());
                 // back where it was, possibly in another plot: what joints save of it follows that plot
                 Pose3d restoredPose = SableNBTUtils.readPose3d(preEditCopy.getCompound("pose"));
                 IPWalkerCompat.noteMove(srcLevel, shipId, restoredPose, restoredPose);
                 IPShipJoints.shiftLoadedJoints(srcLevel, Map.of(shipId, loaded.shift()));
                 IPShipRiderCarry.replay(srcLevel, srcLevel, loaded.sub(), loaded.shift(), riders, arrivalVelocity(loaded.sub()));
                 LOGGER.info("[IPShipPortal] destination load failed; ship {} restored to source (move cancelled)", shipId);
-                return true;
+                return loaded;
             }
         }
     }
@@ -348,7 +361,16 @@ public final class IPSableBridge {
      */
     public static IPSableBridge.Loaded reloadInDestination(int srcMinBuildHeight, ServerLevel dstLevel, ServerSubLevelContainer dstContainer, SubLevelData data,
                                                            boolean otherPlot) {
-        IPSableBridge.Loaded loaded = tryLoad(srcMinBuildHeight, dstLevel, dstContainer, data, otherPlot);
+        return reloadInDestination(srcMinBuildHeight, null, dstLevel, dstContainer, data, otherPlot);
+    }
+
+    /**
+     * @param srcDimension the dimension the ship's data was saved in, when known: positions saved beside a dimension
+     *                     (a {@code GlobalPos}) into the ship's plot are then moved to the destination's
+     */
+    public static IPSableBridge.Loaded reloadInDestination(int srcMinBuildHeight, @Nullable ResourceLocation srcDimension, ServerLevel dstLevel,
+                                                           ServerSubLevelContainer dstContainer, SubLevelData data, boolean otherPlot) {
+        IPSableBridge.Loaded loaded = tryLoad(srcMinBuildHeight, srcDimension, dstLevel, dstContainer, data, otherPlot);
         if (loaded != null) {
             logLoadedPhysics(dstLevel, loaded.sub());
         }
@@ -404,8 +426,8 @@ public final class IPSableBridge {
      * applied to the pose's rotation point; otherwise the ship appears displaced by exactly that
      * shift (a whole plot sideways, or 64 blocks underground).
      */
-    private static IPSableBridge.Loaded tryLoad(int srcMinBuildHeight, ServerLevel dstLevel, ServerSubLevelContainer dstContainer, SubLevelData data,
-                                                boolean otherPlot) {
+    private static IPSableBridge.Loaded tryLoad(int srcMinBuildHeight, @Nullable ResourceLocation srcDimension, ServerLevel dstLevel,
+                                                ServerSubLevelContainer dstContainer, SubLevelData data, boolean otherPlot) {
         CompoundTag fullTag = data.fullTag();
         CompoundTag plotTag = fullTag.getCompound("plot");
         int oldPlotX = plotTag.getInt("plot_x");
@@ -449,9 +471,20 @@ public final class IPSableBridge {
             rekeySections(plotTag, sectionShift);
         }
         keySectionsForDestination(plotTag, dstLevel);
+        boolean otherDimension = srcDimension != null && !srcDimension.equals(dstLevel.dimension().location());
+        if (shiftX != 0 || shiftY != 0 || shiftZ != 0 || otherDimension) {
+            // every position the block entities saved into the ship's own plot (their own, Create's controllers, rope
+            // anchors on the ship, any mod's), found by value inside the old plot, and the dimension saved beside one
+            int plotBlocks = 1 << logRegionSize;
+            int oldMinX = (oldPlotX + dstContainer.getOrigin().x()) << logRegionSize;
+            int oldMinZ = (oldPlotZ + dstContainer.getOrigin().y()) << logRegionSize;
+            int positions = new IPSavedPlotPositions(oldMinX, oldMinZ, plotBlocks, new BlockPos(shiftX, shiftY, shiftZ),
+                otherDimension ? srcDimension.toString() : null, dstLevel.dimension().location().toString())
+                .shiftBlockEntities(plotTag);
+            LOGGER.debug("[IPShipPortal] shifted {} saved position(s) of ship {} into its new plot", positions, data.uuid());
+        }
         if (shiftX != 0 || shiftY != 0 || shiftZ != 0) {
             offsetPlotCoordinates(plotTag, shiftX, shiftY, shiftZ);
-            IPShipRopeCompat.shiftSavedAnchors(plotTag, data.uuid(), new BlockPos(shiftX, shiftY, shiftZ), dstLevel);
 
             Pose3d pose = SableNBTUtils.readPose3d(fullTag.getCompound("pose"));
             pose.rotationPoint().add(shiftX, shiftY, shiftZ);
@@ -614,7 +647,7 @@ public final class IPSableBridge {
 
         for (String chunkKey : chunks.getAllKeys()) {
             CompoundTag chunk = chunks.getCompound(chunkKey);
-            offsetCoordinateList(chunk.getList("block_entities", Tag.TAG_COMPOUND), dx, dy, dz);
+            // block entities: IPSavedPlotPositions, which finds their own position with the rest
             offsetCoordinateList(chunk.getList("block_ticks", Tag.TAG_COMPOUND), dx, dy, dz);
             offsetCoordinateList(chunk.getList("fluid_ticks", Tag.TAG_COMPOUND), dx, dy, dz);
         }
@@ -633,14 +666,6 @@ public final class IPSableBridge {
 
             if (entry.contains("z", Tag.TAG_INT)) {
                 entry.putInt("z", entry.getInt("z") + dz);
-            }
-
-            // Create's KineticBlockEntity "Controller" int[3] block position
-            if (entry.contains("Controller", Tag.TAG_INT_ARRAY)) {
-                int[] controller = entry.getIntArray("Controller");
-                if (controller.length == 3) {
-                    entry.putIntArray("Controller", new int[]{controller[0] + dx, controller[1] + dy, controller[2] + dz});
-                }
             }
         }
     }

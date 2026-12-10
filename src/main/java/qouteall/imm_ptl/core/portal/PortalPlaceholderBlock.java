@@ -205,6 +205,11 @@ public class PortalPlaceholderBlock extends Block {
                         qouteall.imm_ptl.core.compat.IPLonePortalBlocks.onNeighbourChanged(serverLevel, blockPos);
                     }
                 }
+                // Immersive Aeronautics: a block past the plane changed; parts that reach it through the portal hear of
+                // it as of a neighbour (IPPortalAcross)
+                else if (world instanceof ServerLevel serverLevel) {
+                    qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcross.onFarChanged(serverLevel, neighborPos);
+                }
                 
                 world.getProfiler().pop();
             }

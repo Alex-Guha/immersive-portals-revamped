@@ -14,6 +14,8 @@
 #                    (scripts/reflected-members.txt)
 #   hooks            other mods' hooks into us, against our jar: the pinned releases of scripts/hooks-into-us.txt
 #                    (downloaded and decompiled once into ${XDG_CACHE_HOME:-~/.cache}/ipa-check)
+#   api              nothing public in iprevamped.api was removed or changed since the last public release, unless a
+#                    commit since then is marked breaking (scripts/apicheck.py; the release's jar from its GitHub release)
 #   version          mod_version fits the branch: x.y.z on main (the last release, with its changelog entry), x.y.z,
 #                    x.y.z.k-<branch>.N (a test jar: main's x.y.z.k plus the branch's N-th jar) or the older
 #                    x.y.z.N-<branch> on a branch, the tag's version on a v<x.y.z> tag
@@ -137,6 +139,35 @@ check_hooks() {
     return $status
 }
 
+check_api() {
+    need_build || return 1
+    local release dir url
+    # the nearest release tag behind this build (a release build compares with the one before it); test-jar tags have a -
+    release=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' --exclude "v$BUILT" HEAD 2>/dev/null)
+    [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no release tag behind this build ($release): nothing to compare"; return 0; }
+    if [ -z "$(git ls-tree -d "$release" src/main/java/iprevamped/api)" ]; then
+        echo "$release has no iprevamped.api: nothing to compare"
+        return 0
+    fi
+    dir=$CACHE/release-${release#v}
+    if [ ! -f "$dir/mod.jar" ]; then
+        mkdir -p "$dir"
+        # the jar's name at that release (ip_aeronautics before 2.10.5, immersive_portals_revamped since)
+        url=https://github.com/Alex-Guha/immersive-portals-revamped/releases/download/$release/$(git show "$release:gradle.properties" | sed -n 's/^archives_base_name=//p')-${release#v}.jar
+        curl -fsSL -o "$dir/mod.jar.part" "$url" && mv "$dir/mod.jar.part" "$dir/mod.jar" \
+            || { rm -f "$dir/mod.jar.part"; echo "could not fetch $url"; return 1; }
+    fi
+    echo "against $release:"
+    python3 scripts/apicheck.py "$dir/mod.jar" "$JAR" | sed 's/^/  /'
+    [ "${PIPESTATUS[0]}" -eq 0 ] && return 0
+    if git log --format='%s%n%b' "$release..HEAD" | grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE:'; then
+        echo "allowed: a commit since $release is marked breaking"
+        return 0
+    fi
+    echo "mark the commit breaking (type!: and a BREAKING CHANGE: footer), or keep the old members"
+    return 1
+}
+
 check_version() {
     local ref=${GITHUB_REF:-} name kind
     if [ -n "${GITHUB_HEAD_REF:-}" ]; then
@@ -196,6 +227,7 @@ run headers check_headers
 run native-licences check_native_licences
 run mixins check_mixins
 run hooks check_hooks
+run api check_api
 run version check_version
 run tests check_tests
 

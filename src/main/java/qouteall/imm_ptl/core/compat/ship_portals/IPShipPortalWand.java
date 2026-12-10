@@ -54,6 +54,11 @@ public final class IPShipPortalWand {
             this.ship = ship;
             this.pose = pose;
         }
+
+        /** @return whether this is the wand's second side (the destination) */
+        public boolean isSecondSide() {
+            return this.secondSide;
+        }
     }
 
     /**

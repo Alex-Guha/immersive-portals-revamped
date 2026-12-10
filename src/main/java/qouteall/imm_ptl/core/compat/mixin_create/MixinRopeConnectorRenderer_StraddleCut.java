@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_create;
 
+import iprevamped.api.IPStraddleRenderAPI;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -12,7 +13,6 @@ import net.createmod.catnip.render.SuperByteBuffer;
 import dev.simulated_team.simulated.content.blocks.rope.rope_connector.RopeConnectorBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleRender;
 
 /**
  * A rope connector of a straddling ship draws its rope (cut per segment, {@code MixinRopeStrandRenderer_StraddleCut})
@@ -26,7 +26,7 @@ public abstract class MixinRopeConnectorRenderer_StraddleCut {
             require = 0)
     private void ip_cutEndPiece(final SuperByteBuffer endPiece, final PoseStack poseStack, final VertexConsumer consumer,
                                 final Operation<Void> original, @Local(argsOnly = true) final RopeConnectorBlockEntity connector) {
-        if (IPStraddleRender.keepsByCentre(connector)) {
+        if (IPStraddleRenderAPI.isDrawn(connector)) {
             original.call(endPiece, poseStack, consumer);
         }
     }

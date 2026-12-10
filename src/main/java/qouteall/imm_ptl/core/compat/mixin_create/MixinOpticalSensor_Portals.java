@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_create;
 
+import iprevamped.api.IPPortalRayAPI;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.simulated_team.simulated.content.blocks.lasers.LaserBehaviour;
@@ -46,7 +47,7 @@ public abstract class MixinOpticalSensor_Portals {
 
     @Unique
     private Level ip_hitLevel(final Level own) {
-        final IPLaserPortals.Trace trace = this.laser == null ? null : ((IPLaserPortals.Holder) this.laser).ip$portalTrace();
+        final IPPortalRayAPI.Trace trace = this.laser == null ? null : ((IPLaserPortals.Holder) this.laser).ip$portalTrace();
         return trace != null ? trace.level() : own;
     }
 }

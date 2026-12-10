@@ -12,6 +12,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import iprevamped.api.IPStraddleRenderAPI;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -19,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Create Aeronautics' hot air burner flame, cut at clip planes ({@link IPStraddleRender#immediateClipPlanes}). The
+ * Create Aeronautics' hot air burner flame, cut at clip planes ({@link IPStraddleRenderAPI#clipPlanes}). The
  * burner draws its flame at once, with its own Veil shader (already bound when this runs): one 2x2 quad in the flame's
  * pose, textured 0..1, depth-tested, not culled. This draws the same quad through {@link IPPlaneClippingVertexConsumer}s.
  */
@@ -29,12 +31,12 @@ public final class IPClippedFlame {
     private IPClippedFlame() {
     }
 
-    public static void draw(final PoseStack poseStack, final List<Vector3f[]> planes) {
+    public static void draw(final PoseStack poseStack, final List<IPStraddleRenderAPI.ClipPlane> planes) {
         final BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         final List<IPPlaneClippingVertexConsumer> clippers = new ArrayList<>(planes.size());
         VertexConsumer out = builder;
-        for (final Vector3f[] plane : planes) {
-            final IPPlaneClippingVertexConsumer clipper = new IPPlaneClippingVertexConsumer(out, plane[0], plane[1]);
+        for (final IPStraddleRenderAPI.ClipPlane plane : planes) {
+            final IPPlaneClippingVertexConsumer clipper = new IPPlaneClippingVertexConsumer(out, toFloat(plane.normal()), toFloat(plane.point()));
             clippers.add(clipper);
             out = clipper;
         }
@@ -56,5 +58,9 @@ public final class IPClippedFlame {
         BufferUploader.drawWithShader(mesh);
         RenderSystem.disableDepthTest();
         RenderSystem.enableCull();
+    }
+
+    private static Vector3f toFloat(final Vec3 v) {
+        return new Vector3f((float) v.x, (float) v.y, (float) v.z);
     }
 }

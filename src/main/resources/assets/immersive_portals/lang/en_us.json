@@ -252,6 +252,8 @@
   "text.autoconfig.immersive_portals.option.shipPortalMode.@Tooltip": "If not Off, a nether portal can be lit on a ship or assembled into one, and moves with it. Its other side stays fixed unless that is assembled too. In Limited mode a nether portal breaks if its two sides move too far apart (Ship Portal Range). Experimental.",
   "text.autoconfig.immersive_portals.option.enableServerPerformanceAdjustment": "Enable Server Performance Adjustment",
   "text.autoconfig.immersive_portals.option.enableServerPerformanceAdjustment.@Tooltip": "If enabled, will load fewer chunks via portal when server is laggy.",
+  "text.autoconfig.immersive_portals.option.hoppersThroughPortals": "Hoppers Through Portals",
+  "text.autoconfig.immersive_portals.option.hoppersThroughPortals.@Tooltip": "A hopper or dropper facing a nether-style portal moves items to and from the block on the other side, as pipes do.",
   "text.autoconfig.immersive_portals.option.enableDatapackPortalGen": "Enable Datapack Portal Generation",
   "text.autoconfig.immersive_portals.option.enableDatapackPortalGen.@Tooltip": "Loads the custom portals that datapacks add.",
   "text.autoconfig.immersive_portals.option.indirectLoadingRadiusCap": "Indirect Chunk Loading Radius Cap",
@@ -347,6 +349,15 @@
   "iportal.initial_screen.content.3": "§lAbout Iris Compatibility§r\nSimilarly, iPortal is roughly compatible with exactly one version of Iris.\niPortal roughly works with some shaderpacks. The portal rendering with shader is not perfect because of technical difficulties: the common shaderpack standard is not designed to work with portal rendering. The mod developer already tried hard to modify the shader rendering process to make it roughly work with portal rendering.\n\nThe recommended shaderpack to work with iPortal is BSL shader.\n",
   "iportal.initial_screen.prev": "Previous",
   "iportal.initial_screen.i_know": "I know",
+
+  "ip_aeronautics.access.travel_refused": "Something keeps you out of %s.",
+  "ip_aeronautics.access.closed": "Something keeps you out of %s.",
+  "ip_aeronautics.access.ship_refused": "Something keeps %s out of %s, so the ship stays on this side.",
+  "ip_aeronautics.access.elevator_refused": "Something keeps %s out of %s, so the elevator stays here.",
+  "ip_aeronautics.access.elevator_turned": "Something keeps %s out of %s, so the elevator turns back.",
+  "ip_aeronautics.dimension.minecraft.overworld": "the Overworld",
+  "ip_aeronautics.dimension.minecraft.the_nether": "the Nether",
+  "ip_aeronautics.dimension.minecraft.the_end": "the End",
 
   "imm_ptl.put_this_in_the_end_to_avoid_editing_trailing_comma": ""
 }

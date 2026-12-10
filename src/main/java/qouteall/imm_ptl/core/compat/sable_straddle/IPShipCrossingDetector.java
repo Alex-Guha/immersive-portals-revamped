@@ -4,6 +4,8 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
+
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import org.joml.Vector3d;
 import dev.ryanhcode.sable.companion.math.Pose3d;
@@ -60,6 +62,8 @@ final class IPShipCrossingDetector {
     private static final double FRAME_HALF_THICKNESS = 0.5;
     /** A world block reaching less than this far [blocks] into the opening still counts as beside it. */
     private static final double EDGE_TOLERANCE = 1.0e-4;
+    /** How far [blocks] a ship block may reach past a round opening's edge and still count as fitting it. */
+    private static final double FIT_TOLERANCE = 0.01;
 
     enum Phase { APPROACHING, STRADDLING, CROSSED }
 
@@ -296,9 +300,14 @@ final class IPShipCrossingDetector {
      * @return whether a block of the ship that touches the portal's plane now (its box within {@value #HYSTERESIS} of it) has its centre
      * inside the portal's opening grown by {@code margin}: the ship still straddles this portal and not just the plane
      * beside it
+     * @param wholeBlock at a round opening, count only a block that fits inside the opening whole (for opening a session):
+     *                   a block only partly in the circle meets the wall around it and cannot go through, and a ship with
+     *                   no block that fits (as wide as the circle, at the bottom of a round portal in a wall) is held by
+     *                   that wall; with a session it opened and closed one every tick against the wall. Not for keeping
+     *                   a session: a ship tipping as it goes through turns its blocks partly out of the circle
      */
     static boolean straddlesInsideAperture(final ServerSubLevel ship, final List<BlockPos> blocks, final Portal portal,
-                                           final Vec3 normal, final double margin) {
+                                           final Vec3 normal, final double margin, final boolean wholeBlock) {
         if (blocks.isEmpty()) {
             return false;
         }
@@ -306,10 +315,11 @@ final class IPShipCrossingDetector {
         final Vec3 origin = portal.getOriginPos();
         final Vec3 axisW = portal.getAxisW();
         final Vec3 axisH = portal.getAxisH();
-        final double halfW = portal.getWidth() * 0.5 + margin;
-        final double halfH = portal.getHeight() * 0.5 + margin;
+        final IPPortalOpening opening = IPPortalOpening.of(portal);
         // the same band as the STRADDLING phase: a box within HYSTERESIS of the plane counts as touching it
         final double support = frame.obbSupport(normal.x, normal.y, normal.z) + HYSTERESIS;
+        final double blockW = opening.isRectangle() || !wholeBlock ? 0.0 : Math.max(frame.obbSupport(axisW.x, axisW.y, axisW.z) - FIT_TOLERANCE, 0.0);
+        final double blockH = opening.isRectangle() || !wholeBlock ? 0.0 : Math.max(frame.obbSupport(axisH.x, axisH.y, axisH.z) - FIT_TOLERANCE, 0.0);
         for (final BlockPos block : blocks) {
             final double dx = frame.centerX(block) - origin.x;
             final double dy = frame.centerY(block) - origin.y;
@@ -317,8 +327,12 @@ final class IPShipCrossingDetector {
             if (Math.abs(dx * normal.x + dy * normal.y + dz * normal.z) > support) {
                 continue;
             }
-            if (Math.abs(dx * axisW.x + dy * axisW.y + dz * axisW.z) <= halfW
-                    && Math.abs(dx * axisH.x + dy * axisH.y + dz * axisH.z) <= halfH) {
+            final double w = dx * axisW.x + dy * axisW.y + dz * axisW.z;
+            final double h = dx * axisH.x + dy * axisH.y + dz * axisH.z;
+            // the opening grown by margin holds the block's box when the opening holds the box shrunk by it
+            final double fitW = Math.max(blockW - margin, 0.0), fitH = Math.max(blockH - margin, 0.0);
+            if (opening.isRectangle() || !wholeBlock ? opening.contains(w, h, margin)
+                    : opening.containsBox(w - fitW, h - fitH, w + fitW, h + fitH)) {
                 return true;
             }
         }
@@ -382,6 +396,7 @@ final class IPShipCrossingDetector {
         final Vec3 axisH = portal.getAxisH();
         final double halfW = portal.getWidth() * 0.5;
         final double halfH = portal.getHeight() * 0.5;
+        final IPPortalOpening opening = IPPortalOpening.of(portal);
         // a world block is a unit cube: its support along a unit axis
         final double worldN = (Math.abs(normal.x) + Math.abs(normal.y) + Math.abs(normal.z)) * 0.5;
         final double worldW = (Math.abs(axisW.x) + Math.abs(axisW.y) + Math.abs(axisW.z)) * 0.5;
@@ -408,7 +423,8 @@ final class IPShipCrossingDetector {
             }
             final double w = (cx - origin.x) * axisW.x + (cy - origin.y) * axisW.y + (cz - origin.z) * axisW.z;
             final double h = (cx - origin.x) * axisH.x + (cy - origin.y) * axisH.y + (cz - origin.z) * axisH.z;
-            if (Math.abs(w) + shipW <= halfW && Math.abs(h) + shipH <= halfH) {
+            if (opening.isRectangle() ? Math.abs(w) + shipW <= halfW && Math.abs(h) + shipH <= halfH
+                    : opening.containsBox(w - shipW, h - shipH, w + shipW, h + shipH)) {
                 continue; // wholly inside the opening's prism: nothing beside the opening to touch
             }
             for (final IPPortalRims.Bar bar : rim) {
@@ -428,10 +444,17 @@ final class IPShipCrossingDetector {
                         if (worldDepth - worldN >= FRAME_HALF_THICKNESS || worldDepth + worldN <= -FRAME_HALF_THICKNESS) {
                             continue; // not at the plane
                         }
-                        if (Math.abs(dx * axisW.x + dy * axisW.y + dz * axisW.z) - worldW < halfW - EDGE_TOLERANCE
-                                && Math.abs(dx * axisH.x + dy * axisH.y + dz * axisH.z) - worldH < halfH - EDGE_TOLERANCE) {
+                        final double bw = dx * axisW.x + dy * axisW.y + dz * axisW.z;
+                        final double bh = dx * axisH.x + dy * axisH.y + dz * axisH.z;
+                        if (opening.isRectangle() ? Math.abs(bw) - worldW < halfW - EDGE_TOLERANCE
+                                && Math.abs(bh) - worldH < halfH - EDGE_TOLERANCE
+                                : opening.containsBox(bw - worldW + EDGE_TOLERANCE, bh - worldH + EDGE_TOLERANCE,
+                                bw + worldW - EDGE_TOLERANCE, bh + worldH - EDGE_TOLERANCE)) {
                             continue; // reaches into the opening: not frame
                         }
+                        // A block only partly inside a round opening is frame for the ship blocks reaching beyond the
+                        // circle (those wholly inside are skipped above): the wall around the circle holds ships
+                        // there, so a ship wider than the circle rests against it rather than opening a session.
                         final BlockPos pos = new BlockPos(x, y, z);
                         if (!solid.computeIfAbsent(pos, p -> isSolid(level, p))) {
                             continue;
@@ -660,7 +683,9 @@ final class IPShipCrossingDetector {
                     continue;
                 }
             }
-            if (!segmentMeetsAperture(origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ, start, end, halfW, halfH)) {
+            if (!segmentMeetsAperture(origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ, start, end, halfW, halfH)
+                    || !segmentMeetsOpening(IPPortalOpening.of(portal), origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ,
+                    start, end, halfW - portal.getWidth() * 0.5, halfH - portal.getHeight() * 0.5)) {
                 continue;
             }
 
@@ -720,6 +745,32 @@ final class IPShipCrossingDetector {
         lower = Math.max(lower, Math.min(a, b));
         upper = Math.min(upper, Math.max(a, b));
         return lower <= upper + EPSILON;
+    }
+
+    /**
+     * For a round opening (a rectangle passed {@link #segmentMeetsAperture} already): whether the part of the segment
+     * in the plane's band, grown by {@code growW} and {@code growH}, reaches into the opening, sampled along it.
+     */
+    private static boolean segmentMeetsOpening(final IPPortalOpening opening, final Vec3 origin, final Vec3 axisW,
+                                               final Vec3 axisH, final double fromX, final double fromY, final double fromZ,
+                                               final double toX, final double toY, final double toZ, final double planeStart,
+                                               final double planeEnd, final double growW, final double growH) {
+        if (opening.isRectangle()) {
+            return true;
+        }
+        final int samples = 8;
+        for (int i = 0; i <= samples; i++) {
+            final double t = planeStart + (planeEnd - planeStart) * i / samples;
+            final double x = fromX + (toX - fromX) * t - origin.x;
+            final double y = fromY + (toY - fromY) * t - origin.y;
+            final double z = fromZ + (toZ - fromZ) * t - origin.z;
+            final double w = x * axisW.x + y * axisW.y + z * axisW.z;
+            final double h = x * axisH.x + y * axisH.y + z * axisH.z;
+            if (opening.meetsBox(w - growW, h - growH, w + growW, h + growH)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private record Sweep(boolean intersects, double towardTime, double sourceTime) {

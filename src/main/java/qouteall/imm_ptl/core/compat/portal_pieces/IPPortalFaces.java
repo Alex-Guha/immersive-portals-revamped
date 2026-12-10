@@ -27,6 +27,12 @@ import java.util.UUID;
 public final class IPPortalFaces {
     /** Slack for a face lying in the portal plane or a hair past it. */
     public static final double PLANE_EPSILON = 1.0e-3;
+    /**
+     * How far in front of the blocks it lies on a portal may be and still lie flush on them: the portal wand puts its
+     * portals 0.01 off, portal guns 0.001. A part in front of such a portal overlaps its plane by that much, and so does
+     * the block across.
+     */
+    public static final double FLUSH_GAP = 0.05;
     /** Slack for an end on a ship, whose pose and portal are worked out in doubles each tick: about 2.5 degrees... */
     public static final double SHIP_COS = 1 - 1.0e-3;
     /** ...and 1/20 block. */
@@ -91,6 +97,14 @@ public final class IPPortalFaces {
      * Else null. Each kind goes on with {@link #far}.
      */
     public static @Nullable Opening opening(final Portal portal, final @Nullable IPPortalFrame frame, final Face face) {
+        return opening(portal, frame, face, PLANE_EPSILON);
+    }
+
+    /**
+     * {@link #opening} that also takes a face up to {@code flushSlack} past the plane (and a far face as far), in the
+     * world: {@link #FLUSH_GAP} for a portal laid on blocks ({@link IPWallPortalCapabilities}).
+     */
+    public static @Nullable Opening opening(final Portal portal, final @Nullable IPPortalFrame frame, final Face face, final double flushSlack) {
         final double nearScale = frame == null ? 1.0 : frame.scale();
         if (portal.isRemoved() || !blockForBlock(portal, nearScale) || !onOwnSide(portal, frame)) {
             return null;
@@ -101,7 +115,7 @@ public final class IPPortalFaces {
         }
         final boolean shipInvolved = IPShipPortals.isShipMounted(portal);
         final double cos = shipInvolved ? SHIP_COS : 1 - PLANE_EPSILON;
-        final double slack = shipInvolved ? SHIP_GAP : PLANE_EPSILON;
+        final double slack = shipInvolved ? SHIP_GAP : flushSlack;
         final Vec3 normal = portal.getNormal();
         if (normal.dot(face.normal()) > -cos) {
             return null;

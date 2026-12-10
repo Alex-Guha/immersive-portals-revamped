@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.mixin.client.interaction;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -86,12 +93,15 @@ public abstract class MixinMinecraft_B {
     )
     private void wrapStartUseItem(Minecraft instance, Operation<Void> original) {
         if (BlockManipulationClient.isPointingToPortal()) {
+            // Immersive Aeronautics: the click goes to the block clicked, not moved onto this side of a dimension stack's
+            // plane (upstream's getHitResultForPlacing), which kept a far chest, lever or door from being used; a block
+            // placed against a face on the plane is moved instead (IPStackPlanePlacement)
             BlockManipulationClient.withSwitchedContext(
                 () -> {
                     original.call(instance);
                     return null;
                 },
-                true
+                false
             );
             
         }

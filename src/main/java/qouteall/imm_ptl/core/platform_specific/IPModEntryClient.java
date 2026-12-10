@@ -88,27 +88,31 @@ public class IPModEntryClient {
             event -> qouteall.imm_ptl.core.compat.IPStallRecorder.beat());
         // Immersive Aeronautics: fluid falling into a dimension stack's floor goes on below the plane, fading out
         qouteall.imm_ptl.peripheral.dim_stack.IPStackFallColumns.init();
+        // Immersive Aeronautics: the one walk over the portal blocks for what parts draw at portals, and its pieces drawn
+        // into the chunk mesh; free of Create, so other kinds can register (returns at once while none has)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            IPGlobal.PostClientTickEvent.class,
+            qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk::onClientTick
+        );
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            IPGlobal.PreGameRenderEvent.class,
+            qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk::onPreGameRender
+        );
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            net.neoforged.neoforge.client.event.AddSectionGeometryEvent.class,
+            qouteall.imm_ptl.core.compat.portal_pieces.IPPortalSectionPieces::onAddSectionGeometry
+        );
+        // tier 0 of the bridge API: a part's own arm continued through the portal block it connects through
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk.register(
+            qouteall.imm_ptl.core.compat.portal_pieces.IPPortalBridges.SCANNER);
         if (ModList.get().isLoaded("create")) {
             modEventBus.addListener(
                 net.neoforged.bus.api.EventPriority.LOWEST,
                 net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult.class,
                 qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalTrackModel::onModifyBakingResult
             );
-            // Immersive Aeronautics: the one walk over the portal blocks for what Create parts draw at portals
+            // Immersive Aeronautics: Create's parts as kinds of the walk over the portal blocks
             qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalPieces.initClient();
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                IPGlobal.PostClientTickEvent.class,
-                qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk::onClientTick
-            );
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                IPGlobal.PreGameRenderEvent.class,
-                qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk::onPreGameRender
-            );
-            // Immersive Aeronautics: pieces in portal blocks drawn into the chunk mesh (pipe ends, track halves past a portal)
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                net.neoforged.neoforge.client.event.AddSectionGeometryEvent.class,
-                qouteall.imm_ptl.core.compat.portal_pieces.IPPortalSectionPieces::onAddSectionGeometry
-            );
             // Immersive Aeronautics: the turning half shafts inside portal blocks, between a shaft and the portal plane
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 net.neoforged.neoforge.client.event.RenderLevelStageEvent.class,

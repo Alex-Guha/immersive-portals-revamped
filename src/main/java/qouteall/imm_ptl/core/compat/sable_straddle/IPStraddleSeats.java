@@ -159,9 +159,23 @@ public final class IPStraddleSeats {
      * vehicle in the rider's level: the client never learns of such a ride and stays at the plot position Sable sends it,
      * where the server then generates terrain. So the player moves to the seat's world first and sits like anyone there,
      * and {@link #crossRiders} takes them back through the portal if their head is past it. This waits for a task of its
-     * own: the click runs inside IP's packet redirection, which must not see the player change dimension.
+     * own: the click runs inside IP's packet redirection, which must not see the player change dimension. Moving to the
+     * seat's world is a crossing like any other: a player the access rules keep out of it is told why and stays where
+     * they are ({@code IPPortalAccess}; before, sitting down on an elevator car or a ship already past the portal took a
+     * refused player through).
      */
     public static void sitInOtherLevel(final ServerPlayer player, final Entity seat) {
+        final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> target = seat.level().dimension();
+        final net.minecraft.network.chat.Component closed =
+            qouteall.imm_ptl.core.compat.access.IPPortalAccessRules.query(player, iprevamped.api.PortalAccessTarget.dimension(target));
+        if (closed != null) {
+            qouteall.imm_ptl.core.compat.access.IPPortalAccess.refused(player, target, null, closed);
+            return;
+        }
+        if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayTravel(player, target)) {
+            qouteall.imm_ptl.core.compat.access.IPPortalAccess.refused(player, target, null);
+            return;
+        }
         final MinecraftServer server = player.server;
         server.tell(new TickTask(server.getTickCount(), () -> {
             if (player.hasDisconnected() || !player.isAlive() || player.isPassenger()) {
@@ -298,8 +312,8 @@ public final class IPStraddleSeats {
     }
 
     private static boolean inOpening(final Portal portal, final Vec3 offset) {
-        return Math.abs(offset.dot(portal.getAxisW())) <= portal.getWidth() * 0.5
-            && Math.abs(offset.dot(portal.getAxisH())) <= portal.getHeight() * 0.5;
+        return qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening.of(portal)
+            .contains(offset.dot(portal.getAxisW()), offset.dot(portal.getAxisH()), 0.0);
     }
 
     private static void cross(final ServerPlayer player, final Entity seat, final IPStraddleSessions.Session session) {
@@ -453,6 +467,12 @@ public final class IPStraddleSeats {
         // tick behind)
         final double sourceEye = player.getEyeHeight() / proxy.isometry.scale();
         final Vec3 eye = eyeOf(ship, proxy, sourceEye);
+        if (!IPStraddleSessions.anyOfShip(proxy.ship)) {
+            // the ship straddles nothing any more (its portal gone, or it slid out of the opening) without being handed
+            // off: the seat is in its own world, and the proxy would follow a far half that is not there
+            comeBack(server, proxy, player, source, eye.subtract(0.0, sourceEye, 0.0));
+            return;
+        }
         final double depth = eye.subtract(proxy.origin).dot(proxy.normal);
         final boolean justCrossed = proxy.crossedTick >= 0 && server.getTickCount() - proxy.crossedTick < RETURN_SETTLE_TICKS;
         if (depth < -RETURN_MARGIN && !(proxy.early && sessionHandingOff(proxy)) && !(justCrossed && depth > -RETURN_SETTLED_MARGIN)) {

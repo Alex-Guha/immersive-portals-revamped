@@ -15,6 +15,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Quaterniond;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
+import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalIsometry;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalSimilarity;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
@@ -75,12 +76,13 @@ public final class IPStraddleClientSessions {
     /**
      * The session as it is to be drawn now: unchanged for a still portal; for a mounted one, recomputed from the
      * carriers' render poses (the ones Sable draws them with this frame), so the cut and the far half stay on the moving
-     * portal: {@code P = D ∘ K ∘ S⁻¹}. Without a carrier on this client, the server's last geometry.
+     * portal: {@code P = D ∘ K ∘ S⁻¹}. Without a carrier on this client, the server's last geometry. For a portal that
+     * moves by itself, the portal as this client draws it ({@link #asDrawn}).
      */
     private static Session current(final Key key, final Session session) {
         final Mount mount = MOUNTS.get(key);
         if (mount == null) {
-            return session;
+            return asDrawn(session);
         }
         final dev.ryanhcode.sable.companion.math.Pose3dc source = mount.hasSource() ? renderPose(mount.sourceDim(), mount.source()) : null;
         final dev.ryanhcode.sable.companion.math.Pose3dc dest = mount.hasDest() ? renderPose(mount.destDim(), mount.dest()) : null;
@@ -109,6 +111,41 @@ public final class IPStraddleClientSessions {
                 source == null ? session.halfH() : mount.plotHalfH() * sourceScale,
                 new IPPortalSimilarity(new IPPortalIsometry(origin, far, rotation), mount.plotScale() * destScale / sourceScale));
     }
+
+    /**
+     * {@code session} at its portal as this client draws it this frame. The server sends a session's geometry once a
+     * tick, while IP moves a portal on the client every frame: an animation driver (a mod's sliding door or opening
+     * portal, {@code /portal animation}) or IP's own tween after a move or resize (ten ticks, unless the portal turns it
+     * off). The ship is drawn between ticks too, so with the server's geometry the cut stepped along the moving portal
+     * and its seam jittered. A portal this client does not have, or that is where the server last put it, keeps the
+     * session as it is.
+     */
+    private static Session asDrawn(final Session session) {
+        final net.minecraft.client.multiplayer.ClientLevel level = qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(session.shipDim());
+        if (level == null
+                || !(qouteall.imm_ptl.core.McHelper.getEntityByUUID(level, session.portal()) instanceof final qouteall.imm_ptl.core.portal.Portal portal)
+                || portal.isRemoved() || portal.getDestDim() != session.destDim()) {
+            return session;
+        }
+        final Vec3 origin = portal.getOriginPos();
+        final Vec3 normal = portal.getNormal().scale(-1.0);
+        final double halfW = portal.getWidth() * 0.5;
+        final double halfH = portal.getHeight() * 0.5;
+        if (origin.distanceToSqr(session.origin()) <= DRAWN_SAME * DRAWN_SAME && normal.distanceToSqr(session.normal()) <= DRAWN_SAME * DRAWN_SAME
+                && portal.getAxisW().distanceToSqr(session.axisW()) <= DRAWN_SAME * DRAWN_SAME
+                && Math.abs(halfW - session.halfW()) <= DRAWN_SAME && Math.abs(halfH - session.halfH()) <= DRAWN_SAME
+                && portal.getDestPos().distanceToSqr(session.destOrigin()) <= DRAWN_SAME * DRAWN_SAME) {
+            return session;
+        }
+        // the server's map is rigid within IP's tolerance of 1 (IPStraddleSessions.mapOf), so is this one
+        final IPPortalSimilarity map = Math.abs(portal.getScale() - 1.0) <= 1.0E-4
+                ? IPPortalSimilarity.rigid(IPPortalIsometry.of(portal)) : IPPortalSimilarity.of(portal);
+        return new Session(session.ship(), session.shipDim(), session.portal(), session.destDim(), origin, normal,
+                portal.getAxisW(), portal.getAxisH(), halfW, halfH, map);
+    }
+
+    /** How close [blocks] the drawn portal must be to the server's geometry to count as where the server put it. */
+    private static final double DRAWN_SAME = 1.0e-6;
 
     /** A carrier's render pose on this client, or null when it is not here. */
     @org.jetbrains.annotations.Nullable
@@ -203,6 +240,18 @@ public final class IPStraddleClientSessions {
             }
         }
         return result;
+    }
+
+    /**
+     * @return the carriers of {@code session}'s portal when it is mounted on ships, with the portal's map between their
+     * frames ({@code K} of {@link #current}), or null for a portal fixed at both sides
+     */
+    @Nullable
+    public static qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl.Carriers carriersOf(final Session session) {
+        final Mount mount = MOUNTS.get(new Key(session.ship(), session.portal()));
+        return mount == null ? null : new qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl.Carriers(
+                mount.hasSource() ? mount.source() : null, mount.hasDest() ? mount.dest() : null,
+                new IPPortalSimilarity(new IPPortalIsometry(mount.plotOrigin(), mount.kDest(), mount.kRotation()), mount.plotScale()));
     }
 
     public static List<Session> renderSessionsInto(final ResourceKey<Level> dimension) {
@@ -392,7 +441,7 @@ public final class IPStraddleClientSessions {
                     plotHalfW, plotHalfH));
         }
 
-        public static void end(final UUID ship, final UUID portal, final boolean handedOff) {
+        public static void end(final UUID ship, final UUID portal, final boolean handedOff, final boolean portalGone) {
             final Key key = new Key(ship, portal);
             final Session ended = SESSIONS.remove(key);
             if (handedOff && ended != null) {
@@ -402,7 +451,8 @@ public final class IPStraddleClientSessions {
                 HANDED_OFF.remove(ship);
                 HANDED_OFF_FROM.remove(ship);
             }
-            if (ended != null && !copyMovedOn(key, ended)) {
+            if (ended != null && !portalGone && !copyMovedOn(key, ended)) {
+                // a session whose portal is gone ends at once: there is nothing to trail into
                 RETIRED.put(key, ended);
                 RETIRED_UNTIL.put(key, System.currentTimeMillis() + RETIRED_MILLIS);
             } else {

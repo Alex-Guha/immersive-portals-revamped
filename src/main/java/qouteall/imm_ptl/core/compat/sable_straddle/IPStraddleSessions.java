@@ -12,7 +12,9 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import ipaeronautics.rapier.RapierExt;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.slf4j.Logger;
@@ -52,7 +54,11 @@ final class IPStraddleSessions {
     static final class Session {
         final Key key;
         final ServerSubLevel ship;
-        final Portal portal;
+        /**
+         * The portal entity, looked up again by UUID when IP replaces it (its chunk unloaded and loaded:
+         * {@link #followPortal}). Create Simurail reads it by accessor.
+         */
+        Portal portal;
         final ServerLevel source;
         final ServerLevel dest;
         final int bodyId;
@@ -65,6 +71,12 @@ final class IPStraddleSessions {
         IPPortalIsometry isometry;
         Vec3 normal;
         Vec3 origin;
+        /** The opening the clip regions and the clients' geometry were last made for ({@link #refreshIfMoved}). */
+        double width;
+        double height;
+        Vec3 axisW;
+        Vec3 axisH;
+        Object shape;
         double[] realClip;
         long imageHandle = -1L;
         /** The ship's scale when its image was made ({@link #rebuildImageIfResized}). */
@@ -100,11 +112,68 @@ final class IPStraddleSessions {
             this.normal = normal;
             this.origin = portal.getOriginPos();
             this.mount = mount;
+            this.noteOpening(portal);
+        }
+
+        /** Remembers {@code portal}'s opening as the one the session's geometry is made for. */
+        void noteOpening(final Portal portal) {
+            this.width = portal.getWidth();
+            this.height = portal.getHeight();
+            this.axisW = portal.getAxisW();
+            this.axisH = portal.getAxisH();
+            this.shape = portal.getPortalShape();
+        }
+
+        /** @return whether {@code portal}'s opening differs from the one the session's geometry is made for */
+        boolean openingChanged(final Portal portal) {
+            return Math.abs(this.width - portal.getWidth()) > 1.0e-6 || Math.abs(this.height - portal.getHeight()) > 1.0e-6
+                    || this.axisW.distanceToSqr(portal.getAxisW()) > 1.0e-10 || this.axisH.distanceToSqr(portal.getAxisH()) > 1.0e-10
+                    || this.shape != portal.getPortalShape();
+        }
+    }
+
+    /**
+     * Points {@code session} at the live entity of its portal: IP replaces a portal's entity when its chunk unloads and
+     * loads again (same UUID), and the old object, removed, keeps the size and axes it had. Until a new one is loaded the
+     * old one stays.
+     */
+    static void followPortal(final Session session) {
+        if (!session.portal.isRemoved()) {
+            return;
+        }
+        final net.minecraft.world.entity.Entity live = session.source.getEntity(session.key.portal());
+        if (live instanceof final Portal portal && live != session.portal && !portal.isRemoved()) {
+            session.portal = portal;
         }
     }
 
     private static final Map<Key, Session> SESSIONS = new HashMap<>();
     private static long lastSerial;
+
+    /**
+     * For a session at a portal mounted on a ship ({@code mount} set): the portal's map {@code K} between its carriers'
+     * frames, from the source carrier's plot space (the source world for a fixed side) into the destination carrier's
+     * (the destination world for a fixed side). It stays the same while the carriers move: the portal maps
+     * {@code D ∘ K ∘ S⁻¹}, with {@code S} and {@code D} the carriers' poses (the identity for a fixed side). Its scale is the
+     * portal's without the carriers' own (Create: Pocket Sized), which their poses hold.
+     */
+    static IPPortalSimilarity carrierMap(final Session session) {
+        final IPShipPortalAnchors.Mount mount = session.mount;
+        final Pose3dc source = mount.source() == null ? null : mount.source().logicalPose();
+        final Pose3dc dest = mount.destination() == null ? null : mount.destination().logicalPose();
+        final Vec3 plotOrigin = source == null ? session.origin : source.transformPositionInverse(session.origin);
+        final Vec3 far = session.map.mapPoint(session.origin);
+        final Vec3 kDest = dest == null ? far : dest.transformPositionInverse(far);
+        final Quaterniond kRotation = dest == null ? new Quaterniond() : new Quaterniond(dest.orientation()).conjugate();
+        kRotation.mul(session.map.rotation());
+        if (source != null) {
+            kRotation.mul(source.orientation());
+        }
+        kRotation.normalize();
+        final double scale = session.map.scale() * (source == null ? 1.0 : IPShipScale.of(source))
+                / (dest == null ? 1.0 : IPShipScale.of(dest));
+        return new IPPortalSimilarity(new IPPortalIsometry(plotOrigin, kDest, kRotation), scale);
+    }
     /**
      * Frame blocks a ship stuck in a portal's frame is let through until it is free of them (world boxes of its own
      * level, grown by {@link #GHOST_MARGIN}; {@code IPStraddleController}): their contacts are dropped for its body and,
@@ -332,8 +401,10 @@ final class IPStraddleSessions {
         final IPPortalSimilarity fresh = mapOf(portal);
         final boolean isometryMoved = !fresh.sameAs(session.map);
         final boolean scaled = fresh.isScaled() || session.map.isScaled();
+        // a resize or a spin in its own plane (an opening animation, a command) changes the cut and the clients'
+        // half-sizes, not the map
         final boolean apertureMoved = session.origin.distanceToSqr(portal.getOriginPos()) > 1.0e-10
-                || session.normal.distanceToSqr(normal) > 1.0e-10;
+                || session.normal.distanceToSqr(normal) > 1.0e-10 || session.openingChanged(portal);
         // a mounted portal's transforms are in its carrier's body frame, which Sable re-bases when the carrier's mass
         // changes: re-sent every tick
         if (!isometryMoved && !apertureMoved && session.mount == null) {
@@ -343,6 +414,8 @@ final class IPStraddleSessions {
         session.isometry = fresh.rigid();
         session.normal = normal;
         session.origin = portal.getOriginPos();
+        session.portal = portal;
+        session.noteOpening(portal);
         if (session.mount == null) {
             // clients derive a mounted session's geometry from the carrier they draw (IPStraddleSync.sendMount)
             session.version++;
@@ -381,7 +454,21 @@ final class IPStraddleSessions {
         final double depth = clipDepth(session.ship) + session.extraDepth;
         final double halfW = portal.getWidth() * 0.5 + APERTURE_MARGIN;
         final double halfH = portal.getHeight() * 0.5 + APERTURE_MARGIN;
-        session.realClip = clipRegion(session.origin, session.normal, portal.getAxisW(), portal.getAxisH(), halfW, halfH, depth);
+        // the ship's own world is cut only inside the opening: strips inscribed in a round one, so the wall around a
+        // round portal stays solid where players see it (a rectangle is one strip, the opening itself)
+        final qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening opening =
+                qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening.of(portal);
+        final java.util.List<double[]> strips = opening.strips();
+        final double margin = opening.isRectangle() ? APERTURE_MARGIN : opening.stripMargin();
+        final double[] real = new double[strips.size() * RapierExt.CLIP_REGION_DOUBLES];
+        for (int i = 0; i < strips.size(); i++) {
+            final double[] strip = strips.get(i);
+            final Vec3 centre = session.origin.add(portal.getAxisW().scale(strip[0])).add(portal.getAxisH().scale(strip[1]));
+            System.arraycopy(clipRegion(centre, session.normal, portal.getAxisW(), portal.getAxisH(),
+                    strip[2] + margin, strip[3] + margin, depth), 0, real, i * RapierExt.CLIP_REGION_DOUBLES,
+                    RapierExt.CLIP_REGION_DOUBLES);
+        }
+        session.realClip = real;
         pushRealClipRegions(session.ship, session.source, session.bodyId);
 
         final IPPortalSimilarity map = session.map;
@@ -512,9 +599,15 @@ final class IPStraddleSessions {
                 }
             }
         }
-        final double[] flat = new double[regions.size() * RapierExt.CLIP_REGION_DOUBLES];
-        for (int i = 0; i < regions.size(); i++) {
-            System.arraycopy(regions.get(i), 0, flat, i * RapierExt.CLIP_REGION_DOUBLES, RapierExt.CLIP_REGION_DOUBLES);
+        int length = 0;
+        for (final double[] region : regions) {
+            length += region.length;
+        }
+        final double[] flat = new double[length];
+        int at = 0;
+        for (final double[] region : regions) {
+            System.arraycopy(region, 0, flat, at, region.length);
+            at += region.length;
         }
         final long sourceScene = RapierExt.sceneHandle(source);
         if (sourceScene != 0L) {

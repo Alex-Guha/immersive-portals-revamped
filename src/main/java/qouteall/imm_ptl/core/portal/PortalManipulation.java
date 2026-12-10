@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.portal;
 
 import com.mojang.datafixers.util.Pair;
@@ -278,6 +285,8 @@ public class PortalManipulation {
         PortalExtension.get(to).bindCluster = PortalExtension.get(from).bindCluster;
         to.animation.defaultAnimation = from.animation.defaultAnimation.copy();
         to.setIsVisible(from.isVisible());
+        // Immersive Aeronautics: what the portal is to ships (its mod's or a command's settings) goes to its whole cluster
+        qouteall.imm_ptl.core.compat.IPPortalShipSettings.copy(to, from);
         
         if (includeSpecialProperties) {
             to.portalTag = from.portalTag;

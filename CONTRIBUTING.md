@@ -51,6 +51,7 @@ After a build, `scripts/check.sh` runs the static checks, which CI also runs on 
 - `native-licences`, when `natives/Cargo.lock` changed: the licence list of the Rust crates shipped in the jar is current (`python3 scripts/native-licenses.py` rewrites it; needs cargo).
 - `mixins`: every class, method and field our mixins name exists in the jars we build against (a method named with its descriptor, with that descriptor; an `@Inject` or `@WrapMethod` handler taking the target's parameters, with the parameters the target has), and every mixin into another mod is skipped without that mod (`IPOptionalModMixinPlugin`, below). Known exceptions are in `scripts/mixincheck-expected.txt`. The members our code reaches in other mods by reflection are checked too (`scripts/reflected-members.txt`): add a line there when you add such a lookup into a mod pinned in `build.gradle`.
 - `hooks`: the mixins and reflection other mods have into our classes (`scripts/hooks-into-us.txt`) still find what they need. If a change of yours breaks one, say so in the pull request: that mod's players would crash.
+- `api`: nothing public in `iprevamped.api` was removed or changed since the last release (`scripts/apicheck.py` against that release's jar). Adding is fine. A change that has to break the API needs a commit marked breaking (`type!:` and a `BREAKING CHANGE:` footer) and a changelog entry saying what addons must change.
 - `version` and `tests`: `mod_version` fits the branch (above), and the unit tests passed.
 
 ## Code conventions

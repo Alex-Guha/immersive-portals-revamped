@@ -278,10 +278,19 @@ public class PortalWandInteraction {
         
         Portal portal = Portal.ENTITY_TYPE.create(McHelper.getServerWorld(firstSideDimension));
         Validate.notNull(portal);
+        // Immersive Aeronautics: a side drawn on a wall or floor lies in the blocks' faces and z-fights with them;
+        // it is moved a hair off them (not a side drawn on a ship: its corners are no longer on block faces)
+        boolean firstOnShip = drawnOnShips.stream().anyMatch(s -> !s.isSecondSide());
+        boolean secondOnShip = drawnOnShips.stream().anyMatch(IPShipPortalWand.DrawnSide::isSecondSide);
+        Vec3 firstSideOffset = firstOnShip ? Vec3.ZERO : IPWandFacePortals.offFaces(
+            McHelper.getServerWorld(firstSideDimension), firstSideLeftBottom, firstSideHorizontalAxis, firstSideVerticalAxis);
+        Vec3 secondSideOffset = secondOnShip ? Vec3.ZERO : IPWandFacePortals.offFaces(
+            McHelper.getServerWorld(secondSideDimension), secondSideLeftBottom, secondSideHorizontalAxis, secondSideVerticalAxis);
         portal.setOriginPos(
             firstSideLeftBottom
                 .add(firstSideHorizontalAxis.scale(0.5))
                 .add(firstSideVerticalAxis.scale(0.5))
+                .add(firstSideOffset)
         );
         portal.setWidth(firstSideWidth);
         portal.setHeight(firstSideHeight);
@@ -293,6 +302,7 @@ public class PortalWandInteraction {
             secondSideLeftBottom
                 .add(secondSideHorizontalAxis.scale(0.5))
                 .add(secondSideVerticalAxis.scale(0.5))
+                .add(secondSideOffset)
         );
 
         portal.setScaling(secondSideWidth / firstSideWidth);

@@ -6,7 +6,6 @@ package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaterniond;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.server.MinecraftServer;
@@ -39,6 +38,7 @@ final class IPStraddleSync {
     }
     /** Sessions closed by a hand-off since the last sync (the client keeps drawing them until the ship arrives). */
     private static final Set<IPStraddleSessions.Key> HANDED_OFF = new HashSet<>();
+    private static final Set<IPStraddleSessions.Key> PORTAL_GONE = new HashSet<>();
 
     private IPStraddleSync() {
     }
@@ -46,10 +46,16 @@ final class IPStraddleSync {
     static void reset() {
         KNOWN.clear();
         HANDED_OFF.clear();
+        PORTAL_GONE.clear();
     }
 
     static void markHandedOff(final IPStraddleSessions.Key key) {
         HANDED_OFF.add(key);
+    }
+
+    /** {@code key}'s portal is gone: clients end the session at once, with no retired far half. */
+    static void markPortalGone(final IPStraddleSessions.Key key) {
+        PORTAL_GONE.add(key);
     }
 
     static void tick(final MinecraftServer server) {
@@ -93,13 +99,14 @@ final class IPStraddleSync {
                 final boolean handedOff = HANDED_OFF.contains(entry.getKey())
                         || (entry.getValue().serial() < 0 && handedOffShips.contains(entry.getKey().ship()));
                 McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "end",
-                        entry.getKey().ship(), entry.getKey().portal(), handedOff);
+                        entry.getKey().ship(), entry.getKey().portal(), handedOff, PORTAL_GONE.contains(entry.getKey()));
                 return true;
             });
         }
 
         KNOWN.keySet().retainAll(online);
         HANDED_OFF.clear();
+        PORTAL_GONE.clear();
     }
 
     /** A ship drawn as straddling without a session ({@link IPStraddleCompanions}): told as a session at a fixed portal. */
@@ -136,29 +143,20 @@ final class IPStraddleSync {
     private static void sendMount(final ServerPlayer player, final IPStraddleSessions.Session session) {
         final IPShipPortalAnchors.Mount mount = session.mount;
         final Pose3dc source = mount.source() == null ? null : mount.source().logicalPose();
-        final Pose3dc dest = mount.destination() == null ? null : mount.destination().logicalPose();
-        final Vec3 plotOrigin = source == null ? session.origin : source.transformPositionInverse(session.origin);
         final Vec3 plotNormal = source == null ? session.normal : source.transformNormalInverse(session.normal);
         final Vec3 plotAxisW = source == null ? session.portal.getAxisW() : source.transformNormalInverse(session.portal.getAxisW());
         final Vec3 plotAxisH = source == null ? session.portal.getAxisH() : source.transformNormalInverse(session.portal.getAxisH());
-        final Vec3 far = session.map.mapPoint(session.origin);
-        final Vec3 kDest = dest == null ? far : dest.transformPositionInverse(far);
-        final Quaterniond kRotation = dest == null ? new Quaterniond() : new Quaterniond(dest.orientation()).conjugate();
-        kRotation.mul(session.map.rotation());
-        if (source != null) {
-            kRotation.mul(source.orientation());
-        }
-        kRotation.normalize();
+        final IPPortalSimilarity k = IPStraddleSessions.carrierMap(session);
+        final Quaterniondc kRotation = k.rotation();
         final ServerSubLevel sourceShip = mount.source() != null ? mount.source() : session.ship;
         final ServerSubLevel destShip = mount.destination() != null ? mount.destination() : session.ship;
         McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "mount",
                 session.key.ship(), session.key.portal(),
                 mount.source() != null, sourceShip.getUniqueId(), sourceShip.getLevel().dimension(),
                 mount.destination() != null, destShip.getUniqueId(), destShip.getLevel().dimension(),
-                plotOrigin, plotNormal, plotAxisW, plotAxisH,
-                kDest, new DQuaternion(kRotation.x, kRotation.y, kRotation.z, kRotation.w),
-                // the portal's scale without its carriers' (Create: Pocket Sized) scales, which the client takes as drawn
-                session.map.scale() * (source == null ? 1.0 : IPShipScale.of(source)) / (dest == null ? 1.0 : IPShipScale.of(dest)),
+                k.origin(), plotNormal, plotAxisW, plotAxisH,
+                k.dest(), new DQuaternion(kRotation.x(), kRotation.y(), kRotation.z(), kRotation.w()),
+                k.scale(),
                 // the opening's half sizes in the source carrier's units, which the client scales as it draws the carrier
                 session.portal.getWidth() * 0.5 / (source == null ? 1.0 : IPShipScale.of(source)),
                 session.portal.getHeight() * 0.5 / (source == null ? 1.0 : IPShipScale.of(source)));

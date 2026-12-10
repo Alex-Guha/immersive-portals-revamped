@@ -258,6 +258,11 @@ public class FrustumCuller {
             // Immersive Aeronautics: not a portal fading out at its draw distance, whose fade blends back what was
             // drawn behind it (IPPortalDrawDistance)
             portal -> IPPortalDrawDistance.visibility(portal) >= 1
+        ).filter(
+            // Immersive Aeronautics: not a portal that is not drawn (one closed for this player is an empty frame,
+            // IPPortalAccessClient): nothing would cover what it hides
+            portal -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new qouteall.imm_ptl.core.render.renderer.PortalRenderer.PortalRenderingPredicateEvent(portal)).canRender()
         ).min(
             Comparator.comparingDouble(portal -> portal.getDistanceToNearestPointInPortal(cameraPos))
         ).orElse(null);

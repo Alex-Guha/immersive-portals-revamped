@@ -103,7 +103,8 @@ public class BlockManipulationClient {
             double distanceToPortalPointing = hitPos.distanceTo(cameraPos);
             // Immersive Aeronautics: a bridge piece lies in front of its portal's plane, so the portal is never in
             // front of it; with the slack the portal took rays that hit a piece's side within 0.2 of the plane
-            if (distanceToPortalPointing < getCurrentTargetDistance() + (isBridgePieceHit() ? 0 : 0.2)) {
+            if (distanceToPortalPointing < getCurrentTargetDistance() + (isBridgePieceHit() ? 0 : 0.2)
+                && !isFlushBlockHit(portal)) {
                 client.hitResult = createMissedHitResult(cameraPos, hitPos);
                 targetDistance[0] = distanceToPortalPointing;
                 
@@ -154,13 +155,27 @@ public class BlockManipulationClient {
         return cameraPos.distanceTo(IPShipBlockInteraction.toWorld(client.level, client.hitResult.getLocation()));
     }
     
-    /** Immersive Aeronautics: the crosshair is on a Create part's lone bridge piece in a portal block. */
+    /**
+     * Immersive Aeronautics: the crosshair is on a Create part's lone bridge piece in a portal block, or on the portal
+     * block itself with a hopper in hand (IPPortalHopperAim).
+     */
     private static boolean isBridgePieceHit() {
         return client.hitResult instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
             && client.level.getBlockState(blockHit.getBlockPos()).getBlock() == PortalPlaceholderBlock.instance
-            && PortalPlaceholderBlock.bridgePiece(client.level, blockHit.getBlockPos()) != null;
+            && (PortalPlaceholderBlock.bridgePiece(client.level, blockHit.getBlockPos()) != null
+                || qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(client.player));
     }
     
+    /**
+     * Immersive Aeronautics: with a hopper or dropper in hand, the crosshair is on the face of a block that {@code portal}
+     * lies flush on (IPPortalHopperAim): it stays there, so the hopper goes in front of the portal facing in.
+     */
+    private static boolean isFlushBlockHit(Portal portal) {
+        return client.hitResult instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
+            && qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(client.player)
+            && qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities.covers(portal, blockHit.getBlockPos(), blockHit.getDirection());
+    }
+
     private static void updateTargetedBlockThroughPortal(
         Vec3 cameraPos,
         Vec3 viewVector,

@@ -530,6 +530,12 @@ public final class IPShipThroughPortalSync {
         return viewers;
     }
 
+    /** {@link #getPortalViewers} of the ship whose plot holds {@code plotPos}, or none when no ship does. */
+    static List<ServerPlayer> getPortalViewersOfShipAt(ServerLevel level, net.minecraft.core.BlockPos plotPos) {
+        dev.ryanhcode.sable.sublevel.SubLevel ship = dev.ryanhcode.sable.Sable.HELPER.getContaining(level, plotPos);
+        return ship == null ? List.of() : getPortalViewers(level.getServer(), ship.getUniqueId());
+    }
+
     /**
      * A straddling ship is about to be handed off from {@code level}: its trackers there get its last pose once more,
      * over the connection. Sable sends movement over its UDP path (in singleplayer a local event loop), which is not

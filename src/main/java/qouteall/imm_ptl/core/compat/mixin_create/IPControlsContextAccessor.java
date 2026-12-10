@@ -18,4 +18,7 @@ public interface IPControlsContextAccessor {
 
     @Accessor("entity")
     void ip_setEntity(AbstractContraptionEntity entity);
+
+    @Accessor("controlsLocalPos")
+    net.minecraft.core.BlockPos ip_getControlsPos();
 }

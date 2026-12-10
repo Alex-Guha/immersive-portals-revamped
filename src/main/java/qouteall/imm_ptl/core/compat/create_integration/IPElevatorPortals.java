@@ -73,8 +73,11 @@ public final class IPElevatorPortals {
     public record Member(ServerLevel level, ElevatorColumn.ColumnCoords coords, int dy, boolean home) {
     }
 
-    /** A column's linked group: the pulley's column and the column past each portal of its shaft, this one left out. */
-    public record Link(List<Member> others, long until) {
+    /**
+     * A column's linked group: the pulley's column and the column past each portal of its shaft, this one left out;
+     * {@code pulley} the pulley's place in {@code pulleyLevel}.
+     */
+    public record Link(List<Member> others, long until, ServerLevel pulleyLevel, BlockPos pulley) {
     }
 
     private static final Map<LevelAccessor, Map<ElevatorColumn.ColumnCoords, Link>> LINKS = new WeakHashMap<>();
@@ -186,7 +189,8 @@ public final class IPElevatorPortals {
             removeCopies(level, pos, "no shaft");
             return;
         }
-        link(level, ec.getGlobalColumn(), chain, now);
+        link(level, pos, ec.getGlobalColumn(), chain, now);
+        IPElevatorAccess.guardRide(level, pulley, home, ec, chain);
         // a far copy is made a little before the car reaches its plane, so that each client has it, and Flywheel its
         // visual, by the time the car is cut there (cut below its own plane, it shows nothing until then); the same
         // below, for a car coming up to the next portal's plane from past it
@@ -398,6 +402,12 @@ public final class IPElevatorPortals {
                                      final boolean clientMoved) {
         final Vec3 at = from.getPassengerPosition(rider, 1.0f); // in from's frame
         if (at == null) {
+            return false;
+        }
+        // a seated player handed to the copy in another dimension crosses into it: the access rules may keep them out
+        // (the car then takes them no further: IPElevatorAccess turns it back)
+        if (rider instanceof final net.minecraft.server.level.ServerPlayer player && player.level() != toLevel
+            && IPElevatorAccess.refusesRider(player, toLevel.dimension())) {
             return false;
         }
         // the seat's place on the other copy, in the world (a copy on a ship is in its plot)
@@ -694,6 +704,22 @@ public final class IPElevatorPortals {
         return copy;
     }
 
+    /** The pulley's car and its far copies past each portal of its shaft that are there now (the car first). */
+    static List<AbstractContraptionEntity> carAndCopies(final ServerLevel level, final ElevatorPulleyBlockEntity pulley) {
+        final List<AbstractContraptionEntity> all = new ArrayList<>(2);
+        if (pulley.movedContraption != null && !pulley.movedContraption.isRemoved()) {
+            all.add(pulley.movedContraption);
+        }
+        final int portals = ((IPElevatorPulley) pulley).ip$chain().size();
+        for (int i = 0; i < portals; i++) {
+            final ControlledContraptionEntity copy = copyOf(SERVER_COPIES, level.dimension(), pulley.getBlockPos(), i, ofServer(level));
+            if (copy != null) {
+                all.add(copy);
+            }
+        }
+        return all;
+    }
+
     /** Whether a server-side copy belongs to this server (not to one a singleplayer game ran before). */
     private static java.util.function.Predicate<Entity> ofServer(final ServerLevel level) {
         return copy -> copy.getServer() == level.getServer();
@@ -910,8 +936,8 @@ public final class IPElevatorPortals {
      * new link turns the redstone contacts of the far columns into elevator contacts, as Create does in the pulley's own
      * column when the elevator is assembled, and has every column's floor list compiled again.
      */
-    private static void link(final ServerLevel home, final ElevatorColumn.ColumnCoords homeColumn, final List<IPElevatorShaft> chain,
-                             final long now) {
+    private static void link(final ServerLevel home, final BlockPos pulley, final ElevatorColumn.ColumnCoords homeColumn,
+                             final List<IPElevatorShaft> chain, final long now) {
         // every column of the group, dy from the pulley's frame
         final List<Member> all = new ArrayList<>();
         all.add(new Member(home, homeColumn, 0, true));
@@ -934,7 +960,7 @@ public final class IPElevatorPortals {
             final Map<ElevatorColumn.ColumnCoords, Link> byCoords = LINKS.computeIfAbsent(self.level(), k -> new HashMap<>());
             final Link before = byCoords.get(self.coords());
             fresh |= before == null || before.until() < now || !before.others().equals(others);
-            byCoords.put(self.coords(), new Link(List.copyOf(others), now + LINK_TICKS));
+            byCoords.put(self.coords(), new Link(List.copyOf(others), now + LINK_TICKS, home, pulley.immutable()));
         }
         if (fresh) {
             mirroring = true;
@@ -1055,6 +1081,11 @@ public final class IPElevatorPortals {
      * home column; the far columns must follow it too, since each contact saves its column's target and restores it on
      * load (a far column left at an old far floor called the car back there after a reload).
      */
+    /** Whether a column is calling its linked columns (a call already let through, passed on). */
+    public static boolean isMirroring() {
+        return mirroring;
+    }
+
     public static void onTarget(final ElevatorColumn column, final int y) {
         final Link link = mirroring ? null : linkOf(column);
         if (link == null) {

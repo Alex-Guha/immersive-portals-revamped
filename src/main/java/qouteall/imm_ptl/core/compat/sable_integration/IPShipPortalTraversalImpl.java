@@ -150,6 +150,7 @@ public final class IPShipPortalTraversalImpl {
         guarded("riders' remounts", tick, () -> IPShipRiderCarry.tickPendingRemounts(server));
         guarded("the ragdoll guard", tick, IPShipRagdollGuard::tryRegister);
         guarded("ship-mounted portals", tick, () -> IPShipPortalAnchors.tick(server));
+        guarded("ship crews", tick, () -> IPShipCrew.tick(server, tick));
         guarded("through-portal sync", tick, () -> IPShipThroughPortalSync.tick(server, tick));
 
         if (SubLevelPhysicsSystem.IN_PHYSICS_STEP) {
@@ -261,11 +262,10 @@ public final class IPShipPortalTraversalImpl {
     private static void considerShip(MinecraftServer server, ServerLevel level, ServerSubLevel sub, long tick, Predicate<Portal> wanted) {
         UUID shipId = sub.getUniqueId();
         if (IPShipRagdollGuard.isRagdollSubLevel(sub)) {
-            return;
+            return; // a ragdoll is six jointed ships: it straddles and is handed off as a group, never one by one
         }
-        if (IPPymCompat.isHeldBuild(sub)) {
-            // a worn Pocket hat follows its wearer's head, and Pocket takes it along when the wearer changes dimension
-            if (!HELD_BUILDS_AT_PORTAL.contains(shipId)
+        if (IPShipPortalRules.ignoresEveryPortal(sub)) {
+            if (IPPymCompat.isHeldBuild(sub) && !HELD_BUILDS_AT_PORTAL.contains(shipId)
                     && !overlappingPortals(level, IPSableBridge.worldAabb(sub).inflate(1.0), ANY_PORTAL).isEmpty()) {
                 HELD_BUILDS_AT_PORTAL.add(shipId);
                 LOGGER.info("[IPShipPortal] ship {} at a portal is {} by Pym: left to Pocket, it neither crosses nor straddles",
@@ -287,7 +287,8 @@ public final class IPShipPortalTraversalImpl {
             return;
         }
 
-        List<Portal> candidates = overlappingPortals(level, hull, wanted);
+        List<Portal> candidates = overlappingPortals(level, hull,
+            portal -> IPShipPortalRules.decide(sub, portal) != IPShipPortalRules.Decision.IGNORE && wanted.test(portal));
         if (candidates.isEmpty()) {
             SUPPRESSED_UNTIL_CLEAR.remove(shipId);
             STUCK_SINCE.remove(shipId);
@@ -332,6 +333,12 @@ public final class IPShipPortalTraversalImpl {
      */
     private static void moveThroughPortal(ServerLevel level, ServerLevel destLevel, ServerSubLevel sub, Portal portal, long tick) {
         UUID shipId = sub.getUniqueId();
+        if (IPShipPortalRules.decide(sub, portal) == IPShipPortalRules.Decision.REFUSE) {
+            LOGGER.info("[IPShipPortal] ship {} is moving into {}, which does not let it through; crossing refused", shipId, portal);
+            LAST_MOVE_TICK.put(shipId, tick);
+            pushBackOutOfPortal(sub, portal);
+            return;
+        }
         // a ship carrying portals going through a portal shatters them first (docs/lessons/ship-mounted-portals.md)
         // a scaled portal resizes the ship by its scale, as IP does entities (Pym; docs/lessons/scaled-ships.md)
         double sizeFactor = !isUnscaled(portal) && portal.isTeleportChangesScale() ? portal.getScale() : 1.0;
@@ -423,7 +430,7 @@ public final class IPShipPortalTraversalImpl {
     private static List<AABB> portalBoxes(ServerLevel level, Vec3 center, AABB hull) {
         List<AABB> boxes = new ArrayList<>();
         for (Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, searchArea(center, hull), portal -> true)) {
-            if (isShipPortal(portal)) {
+            if (carries(portal)) {
                 boxes.add(portal.getBoundingBox().inflate(1.0));
             }
         }
@@ -581,13 +588,14 @@ public final class IPShipPortalTraversalImpl {
     }
 
     /**
-     * The teleportable, unscaled, intact portals whose bounding box intersects the hull. Breakable portals
-     * whose blocks are gone are broken instead of listed.
+     * The intact portals this crossing {@link #carries carries} ships through that are {@code wanted} and whose
+     * bounding box intersects the hull. Breakable portals whose blocks are gone are broken instead of listed.
      */
     private static List<Portal> overlappingPortals(ServerLevel level, AABB hull, Predicate<Portal> wanted) {
         List<Portal> result = new ArrayList<>();
         for (Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, hull, portal -> true)) {
-            if (isShipPortal(portal) && wanted.test(portal) && portal.getBoundingBox().intersects(hull)) {
+            if (carries(portal) && wanted.test(portal) && portal.getBoundingBox().intersects(hull)
+                    && IPPortalOpening.of(portal).meetsProjection(portal, hull)) {
                 if (portal instanceof BreakablePortalEntity breakable && !breakable.isIntactNow()) {
                     // its blocks are gone (e.g. assembled into this very ship): never carry a ship through a dead portal
                     LOGGER.info("[IPShipPortal] ignoring and breaking {}: its portal blocks are no longer in place", portal);
@@ -600,19 +608,13 @@ public final class IPShipPortalTraversalImpl {
         return result;
     }
 
-    /**
-     * A portal ships are carried through: teleportable, with a destination, not ship-mounted, and unscaled, or scaled
-     * when Pym can resize the ship to match (docs/lessons/scaled-ships.md).
-     */
-    private static boolean isShipPortal(Portal portal) {
-        // ships do not go through ship-mounted portals (docs/lessons/ship-mounted-portals.md)
-        return portal.getTeleportable() && portal.getDestDim() != null
-            && (isUnscaled(portal) || IPPymCompat.isLoaded())
-            && !IPShipPortalAnchors.isShipMounted(portal);
+    /** A portal that takes ships and that this crossing can carry a ship through ({@link IPShipPortalRules}). */
+    private static boolean carries(Portal portal) {
+        return IPShipPortalRules.takesShips(portal) && IPShipPortalRules.oneStepCarries(portal);
     }
 
     private static boolean isUnscaled(Portal portal) {
-        return Math.abs(portal.getScale() - 1.0) <= 1.0E-4;
+        return IPShipPortalRules.isUnscaled(portal);
     }
 
     /** {@code hull} grown or shrunk by {@code factor} about {@code centre}. */

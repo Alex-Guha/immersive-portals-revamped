@@ -285,6 +285,29 @@ public final class IPCreateTrainControls {
 
     /** Create's per-level driver contexts ({@code ControlsServerHandler.ControlsContext} is package-private). */
     @SuppressWarnings("unchecked")
+    /**
+     * Stops {@code player} driving, wherever their held keys are (a refused rider left behind by the train: otherwise
+     * they would drive it on past the portal within reach).
+     */
+    public static void stopDriver(final ServerPlayer player, @Nullable final CarriageContraptionEntity left) {
+        final Object removed = contexts(player.serverLevel()).remove(player.getUUID());
+        if (!(removed instanceof final IPControlsContextAccessor ctx)) {
+            return;
+        }
+        final AbstractContraptionEntity entity = ctx.ip_getEntity();
+        final net.minecraft.core.BlockPos controls = ctx.ip_getControlsPos();
+        // stopControlling finds the driver in the entity's own level, to send them the stop
+        final AbstractContraptionEntity inPlayersLevel = entity != null && entity.level() == player.level() ? entity : left;
+        if (inPlayersLevel != null && controls != null) {
+            inPlayersLevel.stopControlling(controls);
+        }
+        if (entity != null && entity != inPlayersLevel) {
+            entity.setControllingPlayer(null);
+        }
+        LOGGER.info(TAG + "{} stops driving carriage {}: they may not go where it goes", player.getScoreboardName(),
+            entity instanceof final CarriageContraptionEntity carriage ? carriageId(carriage) : "?");
+    }
+
     private static Map<UUID, Object> contexts(final ServerLevel level) {
         final WorldAttached<?> inputs = ControlsServerHandler.receivedInputs;
         return (Map<UUID, Object>) inputs.get(level);

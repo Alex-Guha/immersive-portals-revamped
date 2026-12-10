@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.portal.custom_portal_gen.form;
 
 import com.mojang.serialization.Codec;
@@ -69,6 +76,11 @@ public class OneWayForm extends PortalGenForm {
         );
         
         if (fromShape == null) {
+            return false;
+        }
+        
+        // Immersive Aeronautics: access rules and PortalCreationEvent, before the area is cleared
+        if (!cpg.mayCreate(fromWorld, fromShape.innerAreaBox.getCenter(), toWorld, triggeringEntity)) {
             return false;
         }
         

@@ -67,6 +67,11 @@ public abstract class NetherPortalLikeForm extends PortalGenForm {
             return false;
         }
         
+        // Immersive Aeronautics: access rules and PortalCreationEvent, before the area is cleared
+        if (!cpg.mayCreate(fromWorld, fromShape.innerAreaBox.getCenter(), toWorld, triggeringEntity)) {
+            return false;
+        }
+        
         // clear the area
         if (generateFrameIfNotFound) {
             for (BlockPos areaPos : fromShape.area) {

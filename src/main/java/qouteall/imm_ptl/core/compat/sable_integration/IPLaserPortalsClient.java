@@ -3,6 +3,9 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
+import iprevamped.api.IPPortalRayAPI;
+import iprevamped.api.IPStraddleRenderAPI;
+import iprevamped.api.PortalMap;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -15,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -30,10 +32,8 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IPIrisRenderTypes;
 import qouteall.imm_ptl.core.compat.mixin_create.IPLaserRendererInvoker;
-import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalIsometry;
 import qouteall.imm_ptl.core.compat.sable_straddle.client.IPPlaneClippingBufferSource;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
@@ -66,14 +66,8 @@ public final class IPLaserPortalsClient {
     private IPLaserPortalsClient() {
     }
 
-    /** @return the client world of {@code dimension} if IP has it loaded; never creates one */
-    @Nullable
-    static Level optionalWorld(final ResourceKey<Level> dimension) {
-        return ClientWorldLoader.getOptionalWorld(dimension);
-    }
-
     /** A laser cast on the client: draw its later legs while its beam goes through a portal. */
-    public static void track(final LaserBehaviour laser, @Nullable final IPLaserPortals.Trace trace) {
+    public static void track(final LaserBehaviour laser, @Nullable final IPPortalRayAPI.Trace trace) {
         if (trace == null) {
             THROUGH.remove(laser);
             return;
@@ -121,12 +115,27 @@ public final class IPLaserPortalsClient {
      */
     public static MultiBufferSource clipToFirstLeg(final AbstractLaserBlockEntity blockEntity, final LaserBehaviour laser,
                                                    final MultiBufferSource source) {
-        final IPLaserPortals.Trace trace = ((IPLaserPortals.Holder) laser).ip$portalTrace();
+        final IPPortalRayAPI.Trace trace = ((IPLaserPortals.Holder) laser).ip$portalTrace();
         final Matrix4f pose = blockEntityPose;
         if (trace == null || pose == null || blockEntity.getLevel() == null) {
             return source;
         }
-        final IPLaserPortals.Leg first = trace.legs().get(0);
+        final IPPortalRayAPI.Leg first = trace.legs().get(0);
+        if (first.level() == blockEntity.getLevel() && Minecraft.getInstance().level != blockEntity.getLevel()) {
+            // the block's ship drawn in another world (its far half in the destination): the beam's first leg is in the
+            // ship's own world, and the leg in this world is drawn already (drawLaterLegs); drawn here too, the two lay
+            // over each other and flickered
+            return new IPPlaneClippingBufferSource(source, new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(0.0f, 1.0e9f, 0.0f));
+        }
+        if (first.level() != blockEntity.getLevel()) {
+            // a beam from a far half starts in the destination: drawn there, where the far half is drawn (its pose is
+            // then the destination's, as the first leg's positions are), and nowhere else
+            final boolean inFirstLegWorld = Minecraft.getInstance().level == first.level()
+                    && Sable.HELPER.getContaining(blockEntity) instanceof final ClientSubLevel ship && IPStraddleRenderAPI.isProjected(ship);
+            if (!inFirstLegWorld) {
+                return new IPPlaneClippingBufferSource(source, new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(0.0f, 1.0e9f, 0.0f));
+            }
+        }
         final Portal exit = first.exit();
         if (exit == null) {
             return source;
@@ -134,6 +143,28 @@ public final class IPLaserPortalsClient {
         final Vec3 normal = keepToward(exit.getNormal(), first.from().subtract(first.to()));
         final Vector3f[] drawing = drawingPlane(blockEntity, pose, first.to(), normal);
         return new IPPlaneClippingBufferSource(source, drawing[0], drawing[1]);
+    }
+
+    /**
+     * The beam's length for a beam through portals: its path length, the legs' lengths summed (the last ends at the hit,
+     * or at the beam's range), less Simulated's 0.1 before a hit. Simulated measures from the laser's place to the hit
+     * with {@code Sable.HELPER.distanceSquaredWithSubLevels} in the world being drawn: drawing a ship's beam in another
+     * world (a far half, or a later leg past a portal) it found no ship there and measured from the raw plot position,
+     * some 29 million blocks, so the beam ran on through what it hit. {@code fallback} (Simulated's own) without a trace or
+     * with a virtual hit, which only Simulated places.
+     */
+    public static float pathLength(final LaserBehaviour laser, final float fallback) {
+        final IPPortalRayAPI.Trace trace = ((IPLaserPortals.Holder) laser).ip$portalTrace();
+        if (trace == null || !Vec3.ZERO.equals(laser.getVirtualHitPos())) {
+            return fallback;
+        }
+        double length = 0.0;
+        for (final IPPortalRayAPI.Leg leg : trace.legs()) {
+            length += leg.from().distanceTo(leg.to());
+        }
+        final net.minecraft.world.phys.HitResult closest = trace.closest();
+        final boolean hit = closest != null && closest.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+        return (float) Math.min(laser.getRange(), hit ? length - 0.1 : length);
     }
 
     /** Flushes a source from {@link #clipToFirstLeg} after drawing. */
@@ -162,12 +193,12 @@ public final class IPLaserPortalsClient {
                 THROUGH.remove(laser);
                 continue;
             }
-            final IPLaserPortals.Trace trace = ((IPLaserPortals.Holder) laser).ip$portalTrace();
+            final IPPortalRayAPI.Trace trace = ((IPLaserPortals.Holder) laser).ip$portalTrace();
             if (trace == null || !laser.shouldCast()) {
                 continue;
             }
             for (int i = 1; i < trace.legs().size(); i++) {
-                final IPLaserPortals.Leg leg = trace.legs().get(i);
+                final IPPortalRayAPI.Leg leg = trace.legs().get(i);
                 if (leg.level() == rendered) {
                     drew |= drawLeg((AbstractLaserBlockEntity) blockEntity, laser, trace, i, camera, partialTick, buffers);
                 }
@@ -180,7 +211,7 @@ public final class IPLaserPortalsClient {
 
     /** Draws leg {@code index} of a beam: the whole beam mapped into that leg's world, cut to the leg. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static boolean drawLeg(final AbstractLaserBlockEntity blockEntity, final LaserBehaviour laser, final IPLaserPortals.Trace trace,
+    private static boolean drawLeg(final AbstractLaserBlockEntity blockEntity, final LaserBehaviour laser, final IPPortalRayAPI.Trace trace,
                                    final int index, final Vec3 camera, final float partialTick, final MultiBufferSource buffers) {
         final BlockEntityRenderer<BlockEntity> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
         if (!(renderer instanceof final AbstractLaserRenderer laserRenderer)) {
@@ -191,8 +222,8 @@ public final class IPLaserPortalsClient {
             return false;
         }
 
-        final IPLaserPortals.Leg leg = trace.legs().get(index);
-        final IPLaserPortals.Leg previous = trace.legs().get(index - 1);
+        final IPPortalRayAPI.Leg leg = trace.legs().get(index);
+        final IPPortalRayAPI.Leg previous = trace.legs().get(index - 1);
         final Matrix4d matrix = new Matrix4d().translation(-camera.x, -camera.y, -camera.z).mul(matrixOf(leg.fromSource()));
         final BlockPos pos = blockEntity.getBlockPos();
         if (Sable.HELPER.getContaining(blockEntity) instanceof final ClientSubLevel ship) {
@@ -227,7 +258,7 @@ public final class IPLaserPortalsClient {
         final IPLaserRendererInvoker invoker = (IPLaserRendererInvoker) laserRenderer;
         pose.pushPose();
         invoker.ip$transformPose(blockEntity, laser, pose);
-        invoker.ip$createLaser(colors, pose, source, laser.getRange(), laserRenderer.getLaserLength(laser));
+        invoker.ip$createLaser(colors, pose, source, laser.getRange(), pathLength(laser, laserRenderer.getLaserLength(laser)));
         pose.popPose();
         // the outermost clip feeds the next one in
         for (int i = clips.size() - 1; i >= 0; i--) {
@@ -250,9 +281,9 @@ public final class IPLaserPortalsClient {
         return normal.dot(toward) >= 0.0 ? normal : normal.scale(-1.0);
     }
 
-    private static Matrix4d matrixOf(final IPPortalIsometry isometry) {
-        final Vec3 translation = isometry.translation();
-        return new Matrix4d().translation(translation.x, translation.y, translation.z).rotate(new Quaterniond(isometry.rotation()));
+    private static Matrix4d matrixOf(final PortalMap map) {
+        final Vec3 translation = map.mapPoint(Vec3.ZERO);
+        return new Matrix4d().translation(translation.x, translation.y, translation.z).rotate(new Quaterniond(map.rotation()));
     }
 
     /**

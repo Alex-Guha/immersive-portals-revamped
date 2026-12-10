@@ -19,7 +19,8 @@ import qouteall.imm_ptl.core.compat.create_integration.IPElevatorPortals;
 /**
  * The column of an elevator pulley and the columns past its shaft's portals act as one ({@link IPElevatorPortals#linkOf}):
  * each lists the others' floors in its own frame, shows the floor reached and the active state on all, tells the
- * others when names change, numbers their floors as one column, and keeps their targets the same.
+ * others when names change, numbers their floors as one column, and keeps their targets the same. A call that would
+ * carry a rider through a portal they are kept out of is refused ({@code IPElevatorAccess}).
  */
 @Mixin(value = ElevatorColumn.class, remap = false)
 public class MixinElevatorColumn_Portals {
@@ -51,6 +52,13 @@ public class MixinElevatorColumn_Portals {
     @Inject(method = "initNames", at = @At("HEAD"), cancellable = true)
     private void ip$numberBothColumns(Level level, CallbackInfo ci) {
         if (IPElevatorPortals.initNamesMerged((ElevatorColumn) (Object) this)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "target", at = @At("HEAD"), cancellable = true)
+    private void ip$refuseForRiders(int yLevel, CallbackInfo ci) {
+        if (qouteall.imm_ptl.core.compat.create_integration.IPElevatorAccess.refusesTarget((ElevatorColumn) (Object) this, yLevel)) {
             ci.cancel();
         }
     }

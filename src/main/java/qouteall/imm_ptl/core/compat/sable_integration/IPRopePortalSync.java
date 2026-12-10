@@ -3,16 +3,12 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
-import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import foundry.veil.api.network.VeilPacketManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -30,26 +26,7 @@ public final class IPRopePortalSync {
 
     /** {@code base} plus the players in other dimensions that see the rope holder at {@code pos} through a portal. */
     public static List<ServerPlayer> withPortalViewers(ServerLevel level, BlockPos pos, List<ServerPlayer> base) {
-        List<ServerPlayer> viewers;
-        if (IPSableCompatHelper.isPlotSpacePosition(pos.getX(), pos.getZ())) {
-            SubLevel ship = Sable.HELPER.getContaining(level, pos);
-            if (ship == null) {
-                return base;
-            }
-            viewers = IPShipThroughPortalSync.getPortalViewers(level.getServer(), ship.getUniqueId());
-        } else {
-            viewers = ImmPtlChunkTracking.getPlayersViewingChunk(level.dimension(), pos.getX() >> 4, pos.getZ() >> 4).toList();
-        }
-        List<ServerPlayer> result = null;
-        for (ServerPlayer viewer : viewers) {
-            if (viewer.level() != level && !base.contains(viewer)) {
-                if (result == null) {
-                    result = new ArrayList<>(base);
-                }
-                result.add(viewer);
-            }
-        }
-        return result == null ? base : result;
+        return IPShipViewersAPIImpl.withPortalViewers(level, pos, base);
     }
 
     /** A packet sink to one player for something in {@code level}, dimension-tagged when the player is elsewhere. */

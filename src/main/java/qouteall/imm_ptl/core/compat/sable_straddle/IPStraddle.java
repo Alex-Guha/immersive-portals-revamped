@@ -65,8 +65,8 @@ public final class IPStraddle {
      * (the opening grown by the aperture margin, as deep as the ship can reach). A world point of the ship's own level
      * in it is in {@link #dest()} at {@link #map()} of it, and nothing of the own level there touches the ship.
      *
-     * @param region the session's clip region: point, normal (towards the far side), width axis and half width,
-     *               height axis and half height, skin, depth
+     * @param region the session's clip regions, one or more (a round opening is cut by strips), each: point, normal
+     *               (towards the far side), width axis and half width, height axis and half height, skin, depth
      */
     public record FarSide(ServerLevel dest, IPPortalSimilarity map, double[] region) {
         /**
@@ -74,13 +74,16 @@ public final class IPStraddle {
          */
         public boolean contains(final double x, final double y, final double z) {
             final double[] r = this.region;
-            final double dx = x - r[0], dy = y - r[1], dz = z - r[2];
-            final double depth = dx * r[3] + dy * r[4] + dz * r[5];
-            if (depth <= 0.0 || depth > r[15]) {
-                return false;
+            for (int i = 0; i + ipaeronautics.rapier.RapierExt.CLIP_REGION_DOUBLES <= r.length; i += ipaeronautics.rapier.RapierExt.CLIP_REGION_DOUBLES) {
+                final double dx = x - r[i], dy = y - r[i + 1], dz = z - r[i + 2];
+                final double depth = dx * r[i + 3] + dy * r[i + 4] + dz * r[i + 5];
+                if (depth > 0.0 && depth <= r[i + 15]
+                        && Math.abs(dx * r[i + 6] + dy * r[i + 7] + dz * r[i + 8]) <= r[i + 9]
+                        && Math.abs(dx * r[i + 10] + dy * r[i + 11] + dz * r[i + 12]) <= r[i + 13]) {
+                    return true;
+                }
             }
-            return Math.abs(dx * r[6] + dy * r[7] + dz * r[8]) <= r[9]
-                    && Math.abs(dx * r[10] + dy * r[11] + dz * r[12]) <= r[13];
+            return false;
         }
     }
 

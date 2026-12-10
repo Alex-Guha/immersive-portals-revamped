@@ -1,7 +1,7 @@
 /*
  * Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
  */
-package qouteall.imm_ptl.core.compat.mixin_create;
+package qouteall.imm_ptl.core.mixin.client.portal_pieces;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -18,9 +18,9 @@ import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceWalk;
  * or a belt's look at a portal ({@link IPCreatePortalBeltLook}).
  */
 @Mixin(ClientLevel.class)
-public abstract class MixinClientLevel_PortalPipeStubs {
+public abstract class MixinClientLevel_PortalPieces {
     @Inject(method = "sendBlockUpdated", at = @At("HEAD"))
-    private void ip$pipeStubs(BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
+    private void ip$portalPieces(BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
         IPPortalPieceWalk.onBlockChanged((ClientLevel) (Object) this, pos, oldState, newState, flags);
     }
 }

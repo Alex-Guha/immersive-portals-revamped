@@ -20,7 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.compat.sable_integration.IPLaserPortalsClient;
 
 /**
- * A laser beam through a portal, in its block's own world: drawn whole (its length is the path length) and cut at the
+ * A laser beam through a portal, in its block's own world: drawn whole (its length is the path length, ours:
+ * {@link IPLaserPortalsClient#pathLength}) and cut at the
  * first portal; the rest is drawn in the worlds past the portals ({@link IPLaserPortalsClient}). In IP's portal passes
  * the renderer's whole output is cut at the portal plane, which IP's own clip does not reach in Simulated's shaders.
  */
@@ -55,7 +56,7 @@ public abstract class MixinAbstractLaserRenderer_Portals {
                                 final MultiBufferSource buffer, final float maxLength, final float length, final Operation<Void> original,
                                 @Local(argsOnly = true) final AbstractLaserBlockEntity blockEntity, @Local final LaserBehaviour laser) {
         final MultiBufferSource clipped = IPLaserPortalsClient.clipToFirstLeg(blockEntity, laser, buffer);
-        original.call(renderer, colors, pose, clipped, maxLength, length);
+        original.call(renderer, colors, pose, clipped, maxLength, IPLaserPortalsClient.pathLength(laser, length));
         IPLaserPortalsClient.flush(clipped);
     }
 }

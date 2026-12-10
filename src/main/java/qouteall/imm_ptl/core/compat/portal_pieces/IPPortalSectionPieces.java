@@ -22,7 +22,7 @@ import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
-import qouteall.imm_ptl.core.compat.mixin_create.IPLevelRendererSectionInvoker;
+import qouteall.imm_ptl.core.mixin.client.portal_pieces.IPLevelRendererSectionInvoker;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,6 +48,9 @@ public final class IPPortalSectionPieces<T> {
     public interface Draw<T> {
         void draw(AddSectionGeometryEvent.SectionRenderingContext context, BlockPos origin, T piece);
     }
+
+    // diagnostic (api.15, a bridge's near half missing after a relog): which sections are re-meshed for pieces, and
+    // which meshes get pieces; remove with the bridges' tints
 
     /** Every cull face and none: a piece draws all its faces. */
     public static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};

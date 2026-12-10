@@ -29,8 +29,8 @@ import qouteall.imm_ptl.core.portal.Portal;
  * a "Descending from the Aether" loop. Falling out of the Aether's bottom is the connector's job anyway, and IP does
  * it seamlessly and with the stack's offset, scale and rotation.
  * <p>
- * So a dimension change requested through {@code Entity.changeDimension} (NeoForge's travel event, which IP's own
- * crossings never fire) is cancelled while the entity is partly through a vertical connector of its world that can
+ * So a dimension change requested through {@code Entity.changeDimension} (NeoForge's travel event; IP's own
+ * crossings post it too, {@code IPPortalAccess}, and are let through) is cancelled while the entity is partly through a vertical connector of its world that can
  * teleport it: feet at or below a floor, head at or above a ceiling. Cancelled at the highest priority, so listeners
  * of the travel itself (the Aether's loading-screen text) do not see it either.
  */
@@ -50,6 +50,10 @@ public final class VerticalConnectorTravelGuard {
     }
 
     private static void onTravel(EntityTravelToDimensionEvent event) {
+        // our own crossing through the connector, posted by IPPortalAccess
+        if (qouteall.imm_ptl.core.compat.access.IPPortalAccess.isPostingOurs()) {
+            return;
+        }
         if (blocksTravel(event.getEntity(), event.getDimension())) {
             event.setCanceled(true);
         }

@@ -103,6 +103,27 @@ public class MixinCarriageDimensionalEntity_SeamlessRiderTeleport {
             player.setYRot((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
             player.setXRot((float) Math.toDegrees(Math.atan2(-look.y, Math.sqrt(look.x * look.x + look.z * look.z))));
         }
+        final net.minecraft.network.chat.Component refusal = qouteall.imm_ptl.core.compat.access.IPPortalAccess.refusal(player,
+            crossing != null ? crossing.portal() : null, level.dimension(), iprevamped.api.PortalCrossingEvent.Kind.TRAIN_RIDER);
+        if (refusal != null) {
+            // as vanilla's teleportTo when its travel event is cancelled: the rider stays where Create dismounted them
+            // (a train with a refused rider aboard usually stops at the portal first: IPCreateTrainAccess)
+            qouteall.imm_ptl.core.compat.access.IPPortalAccess.refused(player, level.dimension(),
+                crossing != null ? crossing.portal() : null, refusal);
+            if (leftCarriage != null && !leftCarriage.hasPassenger(player)) {
+                // the client would otherwise go on believing it is seated until the next tracker update
+                PacketRedirection.sendRedirectedMessage(
+                    player, leftCarriage.level().dimension(), new ClientboundSetPassengersPacket(leftCarriage));
+            }
+            // Create saved the seat to sit them down on the far copy; they are not going there, and would otherwise be
+            // put back on that seat whenever they next come near the carriage over there
+            if (leftCarriage != null && leftCarriage.getCarriage() != null) {
+                ((IPCarriageAccessor) leftCarriage.getCarriage()).ip_getSerialisedPassengers().values().removeIf(tag ->
+                    tag.hasUUID("PlayerPassenger") && tag.getUUID("PlayerPassenger").equals(player.getUUID()));
+            }
+            qouteall.imm_ptl.core.compat.create_integration.IPCreateTrainControls.stopDriver(player, leftCarriage);
+            return;
+        }
         if (!IPCreateRiderTeleport.teleport(player, leftCarriage, level, target.x, target.y, target.z)) {
             original.call(player, level, x, y, z, yaw, pitch);
             return;

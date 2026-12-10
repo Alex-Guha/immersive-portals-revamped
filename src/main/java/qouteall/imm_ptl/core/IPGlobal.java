@@ -90,6 +90,9 @@ public class IPGlobal {
     
     public static boolean saveMemoryInBufferPack = true;
     
+    // Immersive Aeronautics: vanilla hoppers and droppers reach the block across a portal block (IPPortalCapabilities)
+    public static boolean hoppersThroughPortals = true;
+
     public static boolean enableDatapackPortalGen = true;
     
     public static boolean enableCrossPortalView = true;

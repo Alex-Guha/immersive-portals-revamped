@@ -15,4 +15,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface IPCarriageAccessor {
     @Accessor("entities")
     Map<ResourceKey<Level>, Carriage.DimensionalCarriageEntity> ip_getEntities();
+
+    /** Seats of players taken off to be seated again on another copy: seat -> a tag with their UUID. */
+    @Accessor("serialisedPassengers")
+    Map<Integer, net.minecraft.nbt.CompoundTag> ip_getSerialisedPassengers();
 }

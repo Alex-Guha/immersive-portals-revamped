@@ -90,8 +90,12 @@ public abstract class MixinClipContext implements IERayTraceContext {
                     // (a ship-mounted portal): without this it took clicks meant for what is behind it, and broke
                     if (intersectingWithPortal
                         || qouteall.imm_ptl.core.compat.sable_integration.IPShipBlockInteraction.isShipPortalBlock(world, blockPos)) {
-                        // Immersive Aeronautics: except a Create part's lone bridge piece in it, which the crosshair hits
+                        // Immersive Aeronautics: except a Create part's lone bridge piece in it, which the crosshair hits,
+                        // and the portal block itself for a player with a hopper in hand (IPPortalHopperAim)
                         VoxelShape piece = PortalPlaceholderBlock.bridgePiece(world, blockPos);
+                        if (piece == null && qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(collisionContext)) {
+                            piece = blockState.getShape(world, blockPos, collisionContext);
+                        }
                         cir.setReturnValue(piece != null ? piece : Shapes.empty());
                     }
                 }

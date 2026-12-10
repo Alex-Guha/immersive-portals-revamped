@@ -12,6 +12,7 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -120,11 +121,56 @@ public final class IPShipPortalCommand {
                                 .then(Commands.literal("unpocket")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .executes(IPShipPortalCommand::unpocket)))
+                                .then(Commands.literal("apimount")
+                                        .then(Commands.argument("portals", EntityArgument.entities())
+                                                .then(Commands.argument("shipPos", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3(false))
+                                                        .executes(IPShipPortalCommand::apiMount))))
                                 .then(Commands.literal("disassemble")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .then(Commands.argument("goal", BlockPosArgument.blockPos())
                                                         .then(Commands.argument("quarterTurns", IntegerArgumentType.integer(0, 3))
                                                                 .executes(IPShipPortalCommand::disassemble))))))));
+    }
+
+    /**
+     * Test hook: mounts the near end of each given portal's cluster on the ship at world position {@code shipPos} through
+     * {@code iprevamped.api.IPShipPortalsAPI.mount}, with the plot pose another mod would work out (the portal's present
+     * pose in the ship's plot), against which the same mount by {@code shipportals mount} can be compared.
+     */
+    private static int apiMount(final CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        final ServerLevel level = context.getSource().getLevel();
+        final Vec3 at = net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(context, "shipPos");
+        ServerSubLevel found = null;
+        for (final SubLevel candidate : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(new AABB(at, at).inflate(0.01)))) {
+            if (candidate instanceof final ServerSubLevel server
+                    && Sable.HELPER.getContaining(level, candidate.logicalPose().transformPositionInverse(at)) == candidate) {
+                found = server;
+            }
+        }
+        if (found == null) {
+            context.getSource().sendFailure(Component.literal("No ship at " + at));
+            return 0;
+        }
+        final ServerSubLevel ship = found;
+        int done = 0;
+        for (final Entity entity : EntityArgument.getEntities(context, "portals")) {
+            if (!(entity instanceof final Portal portal)) {
+                continue;
+            }
+            final Pose3dc pose = ship.logicalPose();
+            final Vec3 plotPos = pose.transformPositionInverse(portal.getOriginPos());
+            final qouteall.q_misc_util.my_util.DQuaternion orientation = qouteall.imm_ptl.core.portal.PortalManipulation.getPortalOrientationQuaternion(
+                    pose.transformNormalInverse(portal.getAxisW()).normalize(), pose.transformNormalInverse(portal.getAxisH()).normalize());
+            final String refusal = iprevamped.api.IPShipPortalsAPI.mount(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR, ship, plotPos, orientation);
+            if (refusal != null) {
+                context.getSource().sendFailure(Component.literal("Portal " + portal.getUUID() + " not mounted by the API: " + refusal));
+                continue;
+            }
+            done++;
+            final UUID carrier = iprevamped.api.IPShipPortalsAPI.carrierOf(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR);
+            context.getSource().sendSuccess(() -> Component.literal("Portal " + portal.getUUID() + " mounted by the API on " + carrier), true);
+        }
+        return done;
     }
 
     /** Three corner arguments of {@code debug wand}, then {@code next} (or the command's end). */

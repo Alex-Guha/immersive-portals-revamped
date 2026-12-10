@@ -108,6 +108,8 @@ public class IPConfig {
     // null until onConfigChanged settles it: a config with shipMountedPortals keeps what it did, a new one is limited
     public IPGlobal.ShipPortalMode shipPortalMode = null;
     public int shipPortalRangeChunks = 64;
+    // Immersive Aeronautics: hoppers and droppers through portal blocks (docs/plans/api/portal-pieces.md, tier 0)
+    public boolean hoppersThroughPortals = true;
     // read from configs older than shipPortalMode, then dropped
     @Nullable
     public Boolean shipMountedPortals = null;
@@ -210,6 +212,7 @@ public class IPConfig {
         IPGlobal.easeCommandStickPermission = easeCommandStickPermission;
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
+        IPGlobal.hoppersThroughPortals = hoppersThroughPortals;
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;

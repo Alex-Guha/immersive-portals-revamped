@@ -1,0 +1,73 @@
+/*
+ * Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
+ */
+package iprevamped.api;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.ICancellableEvent;
+import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.portal.Portal;
+
+/**
+ * An entity is about to go through {@link #portal()}: cancel to keep it on this side. Posted on the NeoForge bus, server
+ * side, once per crossing, after {@link PortalAccessQueryEvent} found it open and before NeoForge's
+ * {@code EntityTravelToDimensionEvent} (which we post too, for crossings into another dimension). Also for portals within
+ * one dimension, which NeoForge's event cannot express.
+ * <p>
+ * Side effects are fine here. But a refusal here is known only at the crossing: a player's client has already started
+ * through, and is put back once (then the portal stays closed for them until they have been out of it for two
+ * seconds). A rule that can be known ahead belongs in {@link PortalAccessQueryEvent}, which spares players that.
+ */
+public final class PortalCrossingEvent extends Event implements ICancellableEvent {
+    /** What is crossing. More kinds may come in later versions. */
+    public enum Kind {
+        /** A player, on foot or riding something that crosses with them. */
+        PLAYER,
+        /** Any other entity, a dimension stack's planes included. */
+        ENTITY,
+        /** A player carried by a Create train, at their carriage's crossing. */
+        TRAIN_RIDER,
+        /**
+         * A player aboard a ship (seated, or standing on it), when the ship is about to start through the portal: a
+         * cancel keeps the whole ship on this side, flying on through the frame.
+         */
+        SHIP_RIDER
+    }
+
+    private final Entity entity;
+    private final Portal portal;
+    private final Kind kind;
+    @Nullable
+    private Component message;
+
+    /** Posted by us; mods listen to it and never post it. */
+    public PortalCrossingEvent(final Entity entity, final Portal portal, final Kind kind) {
+        this.entity = entity;
+        this.portal = portal;
+        this.kind = kind;
+    }
+
+    public Entity entity() {
+        return this.entity;
+    }
+
+    public Portal portal() {
+        return this.portal;
+    }
+
+    public Kind kind() {
+        return this.kind;
+    }
+
+    /** What a refused player is told, on the action bar; null for our generic message. */
+    public void setMessage(@Nullable final Component message) {
+        this.message = message;
+    }
+
+    @Nullable
+    public Component message() {
+        return this.message;
+    }
+}

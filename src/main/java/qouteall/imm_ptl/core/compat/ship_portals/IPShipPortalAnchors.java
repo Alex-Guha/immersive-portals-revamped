@@ -479,6 +479,7 @@ public final class IPShipPortalAnchors {
             return;
         }
         LOGGER.info("[IPShipPortal] shattering {}: {}", portal, reason);
+        IPShipPortalsAPIImpl.fireShattered(portal, reason);
         final List<Portal> members = new ArrayList<>();
         PortalExtension.forClusterPortals(portal, p -> {
             if (!members.contains(p)) {
@@ -969,7 +970,8 @@ public final class IPShipPortalAnchors {
             if (ext.flippedPortal != null) {
                 handled.add(ext.flippedPortal.getUUID());
             }
-            String refusal = whyNotCustomMount(portal);
+            String refusal = qouteall.imm_ptl.core.compat.IPPortalShipSettings.of(portal).mountable() ? whyNotCustomMount(portal)
+                    : "it is set not to be mounted on ships";
             final SubLevel carrier = refusal == null ? Sable.HELPER.getContaining(level, transform.apply(entry.getValue())) : null;
             if (refusal == null && carrier == null) {
                 refusal = "its blocks are being assembled into a plot without a ship";

@@ -213,8 +213,9 @@ public class O_O {
     }
 
     public static boolean allowTeleportingEntity(Entity entity, Portal portal) {
-        // ForgeHooks.onTravelToDimension() on Forge
-        return true;
+        // Immersive Aeronautics: NeoForge's travel event is posted at the crossing itself (IPPortalAccess), not here,
+        // where it would run every tick for collision and rendering; a portal it refused stays closed a while
+        return qouteall.imm_ptl.core.compat.access.IPPortalAccess.allows(entity, portal);
     }
     
     public static boolean isDevEnv() {

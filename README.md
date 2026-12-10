@@ -70,6 +70,10 @@ The jar is `build/libs/ip_aeronautics-<version>.jar`: the release version at a r
 - The build refuses physics libraries built from another version of `natives/` than the one checked out: run `scripts/build-natives.sh` again, or build with `-PallowStaleNatives` to package them anyway.
 - If the build reports a class from another mod as missing, run `scripts/extract-nested-deps.sh` again.
 
+## For addon developers
+
+Other mods can use ships straddling portals and mount portals of their own on ships through the API in [`iprevamped.api`](src/main/java/iprevamped/api/). [guides/API.md](guides/API.md) says how to build against it and what it has. It stays compatible between releases; anything else in the mod may change in any release.
+
 ## Contributing and reporting bugs
 
 Report bugs in the [Discord](https://discord.gg/R6jjbqnThA) or through [GitHub issues](../../issues/new/choose), and here rather than to Immersive Portals, Immersive Aeronautics or Sable. Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Changes in each release are in [changelog/](changelog/).

@@ -5,10 +5,14 @@ package qouteall.imm_ptl.core.compat.sable_integration;
 
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import iprevamped.api.IPShipCrossingAPI;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -34,8 +38,15 @@ import org.slf4j.Logger;
  * <p>
  * Read through Drive By Wire's public {@code WireNetworkManager} by reflection ({@code get(Level).save(tag)} lists the
  * wires, {@code createConnection} lays one), so we build without it.
+ * <p>
+ * Written against {@code iprevamped.api.IPShipCrossingAPI} alone, as another mod would: captured in
+ * {@link #beforeMove}, laid again in {@link #afterMoved} (or in {@link #moveFailed} where the ship went back), kept in
+ * between by ship UUID.
  */
-public final class IPShipWireCompat {
+public final class IPShipWireCompat implements IPShipCrossingAPI.Listener {
+    private static final IPShipWireCompat INSTANCE = new IPShipWireCompat();
+    /** Wires read before a ship moved, until its crossing is done. Server thread only. */
+    private static final Map<UUID, Captured> CAPTURED = new HashMap<>();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String MOD_ID = "drivebywire";
     private static final String MANAGER_CLASS = "edn.stratodonut.drivebywire.wire.WireNetworkManager";
@@ -69,8 +80,45 @@ public final class IPShipWireCompat {
     private IPShipWireCompat() {
     }
 
+    /** Listens for ship crossings when Drive By Wire is installed. */
+    public static void register() {
+        if (ModList.get().isLoaded(MOD_ID)) {
+            IPShipCrossingAPI.addListener(INSTANCE);
+        }
+    }
+
+    @Override
+    public void beforeMove(final IPShipCrossingAPI.ShipMove move) {
+        final Captured wires = capture(move.source(), move.ship());
+        if (wires.wires.isEmpty()) {
+            CAPTURED.remove(move.ship().getUniqueId());
+        } else {
+            CAPTURED.put(move.ship().getUniqueId(), wires);
+        }
+    }
+
+    @Override
+    public void afterMoved(final IPShipCrossingAPI.GroupMoved moved) {
+        for (final Map.Entry<UUID, BlockPos> arrived : moved.shifts().entrySet()) {
+            final Captured wires = CAPTURED.remove(arrived.getKey());
+            if (wires != null) {
+                restore(moved.destination(), arrived.getKey(), wires, arrived.getValue());
+            }
+        }
+        // a ship that did not arrive was restored by moveFailed, or never captured
+        moved.stayed().forEach(CAPTURED::remove);
+    }
+
+    @Override
+    public void moveFailed(final IPShipCrossingAPI.ShipMove move, @Nullable final ServerSubLevel restored, final BlockPos shift) {
+        final Captured wires = CAPTURED.remove(move.ship().getUniqueId());
+        if (wires != null && restored != null) {
+            restore(move.source(), restored.getUniqueId(), wires, shift);
+        }
+    }
+
     /** Reads the wires with an end on {@code sub} in {@code level}; call before the ship is removed from it. */
-    public static Captured capture(ServerLevel level, ServerSubLevel sub) {
+    static Captured capture(ServerLevel level, ServerSubLevel sub) {
         if (!ModList.get().isLoaded(MOD_ID) || !resolve()) {
             return Captured.NONE;
         }
@@ -101,7 +149,7 @@ public final class IPShipWireCompat {
      * Lays the captured wires in {@code level}, where the ship loaded with its blocks moved by {@code shift}. A wire to
      * a block off the ship is laid only when {@code level} is the one the ship left.
      */
-    public static void restore(ServerLevel level, ServerSubLevel sub, Captured captured, BlockPos shift) {
+    static void restore(ServerLevel level, UUID ship, Captured captured, BlockPos shift) {
         if (captured.wires.isEmpty()) {
             return;
         }
@@ -120,14 +168,14 @@ public final class IPShipWireCompat {
                     laid++;
                 } else {
                     LOGGER.info("[IPShipPortal] Drive By Wire: wire {} -> {} {} ({}) on ship {} not laid: {}", source.toShortString(),
-                        sink.toShortString(), wire.face(), wire.channel(), sub.getUniqueId(), result);
+                        sink.toShortString(), wire.face(), wire.channel(), ship, result);
                 }
             } catch (Throwable e) {
-                warnOnce("could not lay a wire of ship " + sub.getUniqueId(), e);
+                warnOnce("could not lay a wire of ship " + ship, e);
                 break;
             }
         }
-        LOGGER.info("[IPShipPortal] Drive By Wire: laid {} of {} wire(s) of ship {} in {}{}", laid, captured.wires.size(), sub.getUniqueId(),
+        LOGGER.info("[IPShipPortal] Drive By Wire: laid {} of {} wire(s) of ship {} in {}{}", laid, captured.wires.size(), ship,
             level.dimension().location(), dropped == 0 ? "" : "; " + dropped + " to blocks left in " + captured.from.dimension().location() + " dropped");
     }
 

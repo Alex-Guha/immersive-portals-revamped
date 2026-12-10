@@ -22,6 +22,7 @@ import org.joml.Vector3d;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.IPPortalShipSettings;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.nether_portal.BreakablePortalEntity;
 
@@ -113,19 +114,37 @@ final class IPPortalRims {
     private static final Map<UUID, Rim> RIMS = new HashMap<>();
     /** Ships let through a portal frame ({@code IPStraddleController}), by id: their bodies pass through rims too. */
     private static final Map<UUID, ServerSubLevel> LET_THROUGH = new HashMap<>();
-    /** Portals found to need no rim ({@link #noRimReason}), with the tick until which they are not checked again. */
-    private static final Map<UUID, Long> NO_RIM = new HashMap<>();
+    /**
+     * Portals found to need no rim ({@link #noRimReason}), with the tick until which they are not checked again and where
+     * they were then: one that moves is checked again at once (a portal gun's portal fired from a wall into open air).
+     */
+    private static final Map<UUID, NoRim> NO_RIM = new HashMap<>();
+
+    private record NoRim(long until, Vec3 origin, Vec3 axisW, Vec3 axisH, double width, double height) {
+        static NoRim of(final Portal portal, final long until) {
+            return new NoRim(until, portal.getOriginPos(), portal.getAxisW(), portal.getAxisH(), portal.getWidth(), portal.getHeight());
+        }
+
+        boolean stillAt(final Portal portal) {
+            return this.origin.equals(portal.getOriginPos()) && this.axisW.equals(portal.getAxisW())
+                    && this.axisH.equals(portal.getAxisH()) && this.width == portal.getWidth() && this.height == portal.getHeight();
+        }
+    }
 
     private IPPortalRims() {
     }
 
     /**
-     * Whether {@code portal} gets a rim: no frame blocks, a plain portal entity (not a global one), and a portal ships
-     * straddle ({@link IPStraddleController#isShipPortal}).
+     * Whether {@code portal} gets a rim: no frame blocks, a plain portal entity (not a global one), a portal ships
+     * straddle ({@link IPStraddleController#carries}), and not set to have none (its mod's or a command's setting).
      */
     static boolean wants(final Portal portal) {
         return ENABLED && !(portal instanceof BreakablePortalEntity) && !portal.getIsGlobal()
-                && IPStraddleController.isShipPortal(portal);
+                && IPStraddleController.carries(portal) && rimSetting(portal) != IPPortalShipSettings.Rim.NEVER;
+    }
+
+    private static IPPortalShipSettings.Rim rimSetting(final Portal portal) {
+        return IPPortalShipSettings.of(portal).rim();
     }
 
     /**
@@ -141,8 +160,9 @@ final class IPPortalRims {
             existing.neededTick = tick;
             return;
         }
-        final Long noRimUntil = NO_RIM.get(portal.getUUID());
-        if (sharesOpening(portal) || (noRimUntil != null && tick < noRimUntil)) {
+        final NoRim noRimYet = NO_RIM.get(portal.getUUID());
+        if (sharesOpening(portal) || (noRimYet != null && tick < noRimYet.until() && noRimYet.stillAt(portal)
+                && rimSetting(portal) != IPPortalShipSettings.Rim.ALWAYS)) {
             return;
         }
         final IPShipPortalAnchors.Mount mount = IPShipPortalAnchors.mountFor(portal);
@@ -152,7 +172,7 @@ final class IPPortalRims {
         final ServerSubLevel carrier = mount == null ? null : mount.source();
         final String noRim = noRimReason(level, portal, carrier);
         if (noRim != null) {
-            NO_RIM.put(portal.getUUID(), tick + KEEP_TICKS);
+            NO_RIM.put(portal.getUUID(), NoRim.of(portal, tick + KEEP_TICKS));
             LOGGER.debug("[IPStraddle] no rim for portal {}: {}", portal.getUUID(), noRim);
             return;
         }
@@ -187,7 +207,7 @@ final class IPPortalRims {
      * rims of removed portals and of portals no ship came near for {@value #KEEP_TICKS} ticks.
      */
     static void tick(final long tick) {
-        NO_RIM.values().removeIf(until -> tick >= until);
+        NO_RIM.values().removeIf(noRim -> tick >= noRim.until());
         final Iterator<Rim> it = RIMS.values().iterator();
         while (it.hasNext()) {
             final Rim rim = it.next();
@@ -206,6 +226,16 @@ final class IPPortalRims {
             // an anchored rim follows its carrier in the engine
             if (rim.carrier == null && (!rim.portal.getOriginPos().equals(rim.origin) || !rim.portal.getAxisW().equals(rim.axisW)
                     || !rim.portal.getAxisH().equals(rim.axisH))) {
+                // a portal that moved into a wall or floor (a portal gun fired again, a door sliding shut into its
+                // frame) needs no rim there: it would stand out of the terrain as a curb
+                final String noRim = noRimReason(rim.level, rim.portal, null);
+                if (noRim != null) {
+                    RapierExt.removePortalRim(rim.scene, rim.id);
+                    it.remove();
+                    NO_RIM.put(rim.portal.getUUID(), NoRim.of(rim.portal, tick + KEEP_TICKS));
+                    LOGGER.info("[IPStraddle] rim of portal {} removed: it moved, and {}", rim.portal.getUUID(), noRim);
+                    continue;
+                }
                 place(rim);
             }
         }
@@ -301,6 +331,14 @@ final class IPPortalRims {
      */
     @Nullable
     private static String noRimReason(final ServerLevel level, final Portal portal, @Nullable final ServerSubLevel carrier) {
+        if (!qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening.of(portal).isRectangle()) {
+            // the rim is four bars around the width x height rectangle (RapierExt.createPortalRim): around a round
+            // opening it would stand off its edge everywhere but at four points
+            return "its opening is not a rectangle";
+        }
+        if (rimSetting(portal) == IPPortalShipSettings.Rim.ALWAYS) {
+            return null; // its mod says it has no frame, whatever is around it
+        }
         Vec3 origin = portal.getOriginPos();
         Vec3 normal = portal.getNormal().normalize();
         Vec3 axisW = portal.getAxisW().normalize();

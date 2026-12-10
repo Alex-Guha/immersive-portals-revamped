@@ -149,6 +149,10 @@ public class ServerTeleportationManager {
         if (motion > 20) {
             return;
         }
+        // Immersive Aeronautics: NeoForge's travel event, as vanilla's changeDimension posts it
+        if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(entity, portal)) {
+            return;
+        }
         ServerTaskList.of(portal.getServer()).addTask(() -> {
             try {
                 teleportRegularEntity(entity, portal);
@@ -200,6 +204,13 @@ public class ServerTeleportationManager {
         String failReason = validatePlayerTeleportationAndGetReason(
             player, dimensionBefore, oldFeetPos, portal
         );
+        // Immersive Aeronautics: NeoForge's travel event, as vanilla's changeDimension posts it, once the crossing is
+        // otherwise valid; a refusal is no error (IPPortalAccess has told the player and logged it)
+        boolean refusedByListener = false;
+        if (failReason == null && !qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(player, portal)) {
+            failReason = "refused by a travel event listener";
+            refusedByListener = true;
+        }
         if (failReason == null) {
             if (isTeleporting(player)) {
                 LOGGER.info("{} is teleporting frequently", player);
@@ -230,11 +241,13 @@ public class ServerTeleportationManager {
             
         }
         else {
-            LOGGER.error(
-                "Player {} {} {} cannot teleport through portal {}\nReason: {}",
-                player, player.level().dimension().location(), player.position(),
-                portal, failReason
-            );
+            if (!refusedByListener) {
+                LOGGER.error(
+                    "Player {} {} {} cannot teleport through portal {}\nReason: {}",
+                    player, player.level().dimension().location(), player.position(),
+                    portal, failReason
+                );
+            }
             teleportEntityGeneral(player, player.position(), ((ServerLevel) player.level()));
             ScaleUtils.setBaseScale(player, ScaleUtils.getBaseScale(player));
             GravityChangerInterface.invoker.setBaseGravityDirectionServer(
@@ -552,6 +565,11 @@ public class ServerTeleportationManager {
 
         //update advancements
         ((IEServerPlayerEntity) player).portal_worldChanged(fromWorld, oldPos);
+
+        // Immersive Aeronautics: as vanilla's changeDimension ends; mods resync their data to the client on it, and the
+        // Aether puts back on it the Aerbunny it took off the player on the travel event
+        net.neoforged.neoforge.event.EventHooks.firePlayerChangedDimensionEvent(
+            player, fromWorld.dimension(), toWorld.dimension());
     }
     
     private void manageGlobalPortalTeleportation() {

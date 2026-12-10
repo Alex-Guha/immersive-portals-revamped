@@ -146,7 +146,7 @@ public final class IPShipTeleportJournal {
                         tryDelete(file);
                     } else {
                         LOGGER.info("[IPShipPortal] journal: recovering lost ship {} into {}", subUuid, dstDim);
-                        IPSableBridge.Loaded loaded = IPSableBridge.reloadInDestination(srcMinY, dstLevel, dstContainer, data);
+                        IPSableBridge.Loaded loaded = IPSableBridge.reloadInDestination(srcMinY, srcDim, dstLevel, dstContainer, data, false);
                         if (loaded == null) {
                             LOGGER.warn("[IPShipPortal] journal: recovery load failed for {}; leaving entry for next start", subUuid);
                         } else {
