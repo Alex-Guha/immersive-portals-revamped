@@ -3,8 +3,8 @@
 # branches made from it, once beta has a green run). On every push of a branch (the
 # newest commit of each branch; a newer push cancels a run still going) that changes more than text (README,
 # changelog, licensing, contributing notes, issue templates), and by hand (Actions, "Run workflow", with optional
-# suites or a test pattern). Only the Build workflow writes Gradle's cache: each job here writing its own copy of
-# about 2 GB filled the repository's 10 GB, so GitHub evicted older caches (the natives', the nested jars').
+# suites or a test pattern, or fresh: compared with nothing, to start a new baseline after a deliberate change).
+# Only the Build workflow writes Gradle's cache: each job here writing its own copy of about 2 GB filled the repository's 10 GB, so GitHub evicted older caches (the natives', the nested jars').
 #
 # The test scenarios, the world and the scripts that drive them are the maintainer's and private: they come from the
 # maintainer's notes repository with the NOTES_TOKEN secret (read-only), so this runs only in this repository, never on
@@ -27,6 +27,10 @@ on:
       only:
         description: Only the tests matching this regular expression
         default: ''
+      fresh:
+        description: Compare with no earlier run, so this run passes and becomes the baseline (after a deliberate change of behaviour, once its failures are checked)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -122,6 +126,11 @@ jobs:
           # the newest green run on that line (main when beta has none yet) whose full results are still kept: a
           # narrowed run (suites, only) keeps its results under another name, so it never becomes the baseline
           run=
+          if [ "${{ inputs.fresh }}" = true ]; then
+            echo "line: $line; baseline: none (fresh, by hand)"
+            echo "line=$line" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           for branch in $line main; do
             for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow suite.yml --branch "$branch" --status success \
                 --limit 30 --json databaseId --jq '.[].databaseId'); do
