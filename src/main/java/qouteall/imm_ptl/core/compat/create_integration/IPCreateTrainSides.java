@@ -29,6 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.mixin_create.IPCarriageAccessor;
 
 /**
@@ -95,7 +96,8 @@ public final class IPCreateTrainSides {
     }
 
     public static boolean isSide(@Nullable final ResourceKey<Level> key) {
-        return key != null && key.location().getNamespace().equals(NAMESPACE) && key.location().getPath().startsWith(PREFIX);
+        return key != null && (key.location().getNamespace().equals(NAMESPACE) || key.location().getNamespace().equals(IPSavedNames.NEXT_ID))
+            && key.location().getPath().startsWith(PREFIX);
     }
 
     /** The real dimension of a side key; any other key as it is. */
@@ -135,6 +137,31 @@ public final class IPCreateTrainSides {
         return best == null ? null : sideKey(best);
     }
 
+    /**
+     * Side records 3.x saved under its own id (a carriage saved standing across a portal) take ours, so the crossing
+     * worked out after loading finds them rather than Create discarding them as records no wheel point holds.
+     */
+    private static void adoptNextSides(final Carriage carriage) {
+        final Map<ResourceKey<Level>, Carriage.DimensionalCarriageEntity> entities = entities(carriage);
+        List<ResourceKey<Level>> next = null;
+        for (final ResourceKey<Level> key : entities.keySet()) {
+            if (key.location().getNamespace().equals(IPSavedNames.NEXT_ID) && key.location().getPath().startsWith(PREFIX)) {
+                if (next == null) {
+                    next = new ArrayList<>();
+                }
+                next.add(key);
+            }
+        }
+        if (next == null) {
+            return;
+        }
+        for (final ResourceKey<Level> key : next) {
+            final ResourceKey<Level> ours = ResourceKey.create(Registries.DIMENSION,
+                ResourceLocation.fromNamespaceAndPath(NAMESPACE, key.location().getPath()));
+            entities.putIfAbsent(ours, entities.remove(key));
+        }
+    }
+
     private static String[] parts(final ResourceKey<Level> key) {
         return key.location().getPath().substring(PREFIX.length()).split("/", 6);
     }
@@ -160,6 +187,7 @@ public final class IPCreateTrainSides {
      * carriage's crossing and each wheel point's side, and moves records between keys as a crossing starts or ends.
      */
     public static void prepare(final Carriage carriage) {
+        adoptNextSides(carriage);
         final State state = state(carriage);
         final Crossing previous = state.crossing;
         if (previous == null && !IPCreatePortalEdges.any()) {
@@ -200,6 +228,7 @@ public final class IPCreateTrainSides {
      * ours) are then kept until it can.
      */
     public static boolean canManageEntities(final Carriage carriage) {
+        adoptNextSides(carriage);
         if (carriage.train != null && carriage.train.graph != null) {
             return true;
         }

@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 
 /**
  * Which entities are seat proxies ({@link IPStraddleSeats}), per side. Free of Sable classes: IP's teleport guards ask it
@@ -16,11 +17,18 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class IPSeatProxies {
     /** Marks a proxy entity in the world, so one saved with its chunk is dropped on load. */
     public static final String TAG = "ip_aeronautics_seat_proxy";
+    /** The mark 3.x gives its proxies: a proxy it saved is dropped too. */
+    private static final String NEXT_TAG = IPSavedNames.NEXT_ID + "_seat_proxy";
 
     private static final Set<UUID> SERVER = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> CLIENT = ConcurrentHashMap.newKeySet();
 
     private IPSeatProxies() {
+    }
+
+    /** Whether {@code entity} is marked as a proxy (a proxy saved with its chunk), under our id or 3.x's. */
+    public static boolean isMarked(final Entity entity) {
+        return entity.getTags().contains(TAG) || entity.getTags().contains(NEXT_TAG);
     }
 
     public static boolean isProxy(final Entity entity) {

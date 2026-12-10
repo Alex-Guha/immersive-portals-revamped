@@ -124,6 +124,7 @@ public final class IPPehkuiScaling {
             return;
         }
         CompoundTag data = entity.getPersistentData();
+        data.remove(IPSavedNames.NEXT_ID + ":portal_scaling");
         if (scale == 1.0) {
             data.remove(MIRROR_TAG);
         }
@@ -150,6 +151,7 @@ public final class IPPehkuiScaling {
         }
         else if (entity instanceof Player) {
             CompoundTag data = entity.getPersistentData();
+            IPSavedNames.adoptKey(data, ":portal_scaling");
             if (data.contains(MIRROR_TAG, Tag.TAG_DOUBLE)) {
                 double scale = data.getDouble(MIRROR_TAG);
                 data.remove(MIRROR_TAG);

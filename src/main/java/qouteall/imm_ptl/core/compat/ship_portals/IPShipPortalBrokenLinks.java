@@ -16,19 +16,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 
 /**
  * Portals of shattered clusters that could not break with the rest: not loaded, or on a ship that is not. They finish
  * when they can ({@link IPShipPortalAnchors}, end of the server tick). Saved, so a restart in between loses nothing.
  */
 final class IPShipPortalBrokenLinks extends SavedData {
-    private static final String FILE_ID = "ip_aeronautics_broken_links";
 
     private final Set<UUID> portals = new HashSet<>();
 
     static IPShipPortalBrokenLinks of(final MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(IPShipPortalBrokenLinks::new, IPShipPortalBrokenLinks::load, null), FILE_ID);
+        return IPSavedNames.savedData(server,
+                new SavedData.Factory<>(IPShipPortalBrokenLinks::new, IPShipPortalBrokenLinks::load, null), "broken_links");
     }
 
     private static IPShipPortalBrokenLinks load(final CompoundTag tag, final HolderLookup.Provider registries) {
@@ -37,6 +37,13 @@ final class IPShipPortalBrokenLinks extends SavedData {
             links.portals.add(NbtUtils.loadUUID(portal));
         }
         return links;
+    }
+
+    /** Writes the file, then removes 3.x's copy of it, if any ({@link IPSavedNames#savedData}). */
+    @Override
+    public void save(final java.io.File file, final HolderLookup.Provider registries) {
+        super.save(file, registries);
+        IPSavedNames.dropNextData(file);
     }
 
     @Override

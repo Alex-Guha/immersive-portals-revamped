@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.ship_portals;
 
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import com.mojang.logging.LogUtils;
 import de.nick1st.imm_ptl.events.ServerPortalTickEvent;
@@ -410,7 +411,8 @@ public final class IPShipPortalAnchors {
      * one is in front of the face beside it and falls straight back.
      */
     public static void rectifyWhenLinked(final Portal portal) {
-        if (!portal.getPersistentData().getBoolean(RECTIFY_WHEN_LINKED)) {
+        if (!IPSavedNames.adoptKey(portal.getPersistentData(), ":rectifyWhenLinked")
+            || !portal.getPersistentData().getBoolean(RECTIFY_WHEN_LINKED)) {
             return;
         }
         final PortalExtension links = PortalExtension.get(portal);

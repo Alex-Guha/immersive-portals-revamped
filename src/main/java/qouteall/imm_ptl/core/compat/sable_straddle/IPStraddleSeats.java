@@ -24,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipCreateCompat;
@@ -137,7 +138,7 @@ public final class IPStraddleSeats {
             // a proxy saved with its chunk (server stopped mid-crossing) is dropped when it loads again
             NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> {
                 final Entity entity = event.getEntity();
-                if (!event.getLevel().isClientSide() && entity.getTags().contains(IPSeatProxies.TAG)
+                if (!event.getLevel().isClientSide() && IPSeatProxies.isMarked(entity)
                     && !IPSeatProxies.isServerProxy(entity.getUUID())) {
                     event.setCanceled(true);
                 }

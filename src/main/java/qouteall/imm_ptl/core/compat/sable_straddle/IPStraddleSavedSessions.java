@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 
 /**
  * Which portals each ship straddles, kept across a restart and across the ship unloading, so a ship that loads still
@@ -28,15 +29,14 @@ import java.util.UUID;
  * own world there, the ship fell through the ground.
  */
 final class IPStraddleSavedSessions extends SavedData {
-    private static final String FILE_ID = "ip_aeronautics_straddle_sessions";
     /** Ships kept at most; the oldest go first (a ship removed while unloaded never comes back to clear its entry). */
     private static final int MAX_SHIPS = 512;
 
     private final Map<UUID, List<UUID>> portalsByShip = new LinkedHashMap<>();
 
     static IPStraddleSavedSessions of(final MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(IPStraddleSavedSessions::new, IPStraddleSavedSessions::load, null), FILE_ID);
+        return IPSavedNames.savedData(server,
+                new SavedData.Factory<>(IPStraddleSavedSessions::new, IPStraddleSavedSessions::load, null), "straddle_sessions");
     }
 
     private static IPStraddleSavedSessions load(final CompoundTag tag, final HolderLookup.Provider registries) {
@@ -52,6 +52,13 @@ final class IPStraddleSavedSessions extends SavedData {
             }
         }
         return saved;
+    }
+
+    /** Writes the file, then removes 3.x's copy of it, if any ({@link IPSavedNames#savedData}). */
+    @Override
+    public void save(final java.io.File file, final HolderLookup.Provider registries) {
+        super.save(file, registries);
+        IPSavedNames.dropNextData(file);
     }
 
     @Override

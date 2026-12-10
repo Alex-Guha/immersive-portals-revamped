@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalShipFrames;
@@ -216,7 +217,7 @@ public final class IPCreatePortalTracks {
         if (!(state.getBlock() instanceof final TrackBlock block) || !state.getValue(TrackBlock.HAS_BE)
             || !state.getValue(TrackBlock.SHAPE).isPortal()
             || !(level.getBlockEntity(pos) instanceof final TrackBlockEntity track) || track.boundLocation == null
-            || !track.getPersistentData().getBoolean(OWN)) {
+            || !isOwnTrack(track)) {
             return;
         }
         mendLink(level, pos, track);
@@ -293,6 +294,7 @@ public final class IPCreatePortalTracks {
         unlinkPartner(level, pos, track);
         clear(track);
         track.getPersistentData().remove(OWN);
+        track.getPersistentData().remove(IPSavedNames.NEXT_ID + ":own_portal_track");
         LOGGER.info(TAG + "the portal at the track at {} in {} is gone: an ordinary track again", pos, level.dimension().location());
         return straight(state);
     }
@@ -385,7 +387,12 @@ public final class IPCreatePortalTracks {
     }
 
     private static boolean isOwn(final ServerLevel level, final BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof final TrackBlockEntity track && track.getPersistentData().getBoolean(OWN);
+        return level.getBlockEntity(pos) instanceof final TrackBlockEntity track && isOwnTrack(track);
+    }
+
+    /** Whether the track is one of ours (the mark 3.x saved under its own id taken over). */
+    private static boolean isOwnTrack(final TrackBlockEntity track) {
+        return IPSavedNames.adoptKey(track.getPersistentData(), ":own_portal_track") && track.getPersistentData().getBoolean(OWN);
     }
 
     private static void unlinkPartner(final ServerLevel level, final BlockPos pos, final TrackBlockEntity track) {

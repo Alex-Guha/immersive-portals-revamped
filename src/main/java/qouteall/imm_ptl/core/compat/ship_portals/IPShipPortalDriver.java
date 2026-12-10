@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.ship_portals;
 
+import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -52,6 +53,9 @@ public final class IPShipPortalDriver implements PortalAnimationDriver, IPShipMo
 
     public static void init() {
         PortalAnimationDriver.registerDeserializer(ID, IPShipPortalDriver::fromTag);
+        // 3.x saves its drivers under its own mod id
+        PortalAnimationDriver.registerDeserializer(ResourceLocation.fromNamespaceAndPath(IPSavedNames.NEXT_ID, "ship_anchor"),
+            IPShipPortalDriver::fromTag);
     }
 
     public final ResourceKey<Level> dimension;
