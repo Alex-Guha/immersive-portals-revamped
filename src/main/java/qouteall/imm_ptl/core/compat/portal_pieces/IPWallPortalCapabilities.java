@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;

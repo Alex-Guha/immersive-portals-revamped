@@ -10,7 +10,7 @@ import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelData;
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalPocketCases;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalPocketCases;
 
 /**
  * Create: Pocket Sized packing a ship into a case: the ship's portals shatter just before Pocket saves its plot (after

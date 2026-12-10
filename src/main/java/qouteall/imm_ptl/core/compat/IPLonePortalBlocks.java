@@ -24,7 +24,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 import qouteall.imm_ptl.core.portal.nether_portal.BlockPortalShape;

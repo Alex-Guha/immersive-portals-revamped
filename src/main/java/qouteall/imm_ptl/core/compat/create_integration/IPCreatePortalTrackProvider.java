@@ -134,7 +134,7 @@ public final class IPCreatePortalTrackProvider implements PortalTrackProvider {
         IPPortalFaces.Face face = IPPortalFaces.face(frame, inboundTrack.getPos(), inboundTrack.getFace());
         for (Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, face.search(),
             p -> p.getTeleportable() && !(p instanceof qouteall.imm_ptl.core.portal.Mirror)
-                && qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.isShipMounted(p))) {
+                && qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.isShipMounted(p))) {
             IPPortalFaces.Opening opening = IPPortalFaces.opening(portal, frame, face);
             if (opening != null && opening.farLevel() instanceof ServerLevel farLevel) {
                 ExitSpot spot = IPPortalFaces.far(opening, (farFrame, pos, out, gap, plane) ->
@@ -157,7 +157,7 @@ public final class IPCreatePortalTrackProvider implements PortalTrackProvider {
             level, new AABB(pos).inflate(2.0),
             // Create's portal tracks cannot move: never on a ship-mounted portal; and one track block to one
             p -> p.getTeleportable() && !(p instanceof qouteall.imm_ptl.core.portal.Mirror)
-                && !qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.isShipMounted(p)
+                && !qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.isShipMounted(p)
                 && IPCreatePortalTracks.trainsCross(p, 1.0)
         );
         Portal best = null;

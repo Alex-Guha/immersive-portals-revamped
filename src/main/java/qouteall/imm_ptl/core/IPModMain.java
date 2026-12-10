@@ -134,7 +134,7 @@ public class IPModMain {
 
         // Immersive Aeronautics: portals mounted on Sable ships (their animation driver is read on both sides)
         if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
-            qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors.init();
+            qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors.init();
             qouteall.imm_ptl.core.compat.sable_integration.IPShipPortalTraversal.init();
             // Drive By Wire's wires on ships, carried through crossings by the public crossing hooks
             qouteall.imm_ptl.core.compat.sable_integration.IPShipWireCompat.register();
@@ -175,7 +175,7 @@ public class IPModMain {
             // Immersive Aeronautics: ship straddling switch (Sable classes only load with Sable present)
             if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
                 qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCommand.register(event.getDispatcher());
-                qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalCommand.register(event.getDispatcher());
+                qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalCommand.register(event.getDispatcher());
             }
         });
 

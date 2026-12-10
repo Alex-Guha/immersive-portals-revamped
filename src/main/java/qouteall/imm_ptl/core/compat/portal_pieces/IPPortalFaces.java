@@ -13,7 +13,7 @@ import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 

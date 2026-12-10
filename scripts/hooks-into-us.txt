@@ -14,42 +14,7 @@
 watch create-cosmonatics HuCMavv8 26.08.307
 watch create-aeronautics-gadgets-and-gizmos CODdfp5P 2.1.3
 
-# Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
-# its Session's fields and IPStraddleRender
-mod create-simurail GfiO23Qd 0.1.6+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
-
-# Create: Teleporters: required @Pseudo mixins into IPShipPortals and IPShipPortalAnchors, and the members its
-# AeronauticsPortalIntegration reaches by reflection, listed below
-mod create-teleporters TuG81a9A 3.0.2 createteleporters.mixins.json net/createteleporters/mixin
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals#isEnabled
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver#<init>
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver#deltaFor
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver#carrier
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver#plotOrigin
-qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver#dimension
-qouteall.imm_ptl.core.portal.animation.DeltaUnilateralPortalState#offset
-qouteall.imm_ptl.core.portal.animation.DeltaUnilateralPortalState#rotation
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#<init>
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#dimension
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#width
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#height
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#position
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#getAxisW
-qouteall.imm_ptl.core.portal.animation.UnilateralPortalState#getAxisH
-qouteall.imm_ptl.core.portal.animation.PortalAnimation#thisSideAnimations
-qouteall.imm_ptl.core.portal.animation.PortalAnimation#otherSideAnimations
-qouteall.imm_ptl.core.portal.animation.PortalAnimation#thisSideReferenceState
-qouteall.imm_ptl.core.portal.animation.PortalAnimation#otherSideReferenceState
-qouteall.imm_ptl.core.portal.PortalManipulation#getPortalOrientationQuaternion
-qouteall.imm_ptl.core.portal.Portal#animation
-qouteall.imm_ptl.core.portal.Portal#portalTag
-qouteall.imm_ptl.core.portal.Portal#getAnimationHolder
-qouteall.imm_ptl.core.portal.Portal#getThisSideState
-qouteall.imm_ptl.core.portal.Portal#getOtherSideState
-qouteall.imm_ptl.core.portal.Portal#rectifyClusterPortals
-qouteall.imm_ptl.core.portal.Portal#reloadAndSyncClusterToClientNextTick
-qouteall.imm_ptl.core.portal.Portal#reloadAndSyncToClient
-qouteall.imm_ptl.core.portal.Portal#getTeleportable
-qouteall.imm_ptl.core.portal.Portal#setTeleportable
-qouteall.imm_ptl.core.portal.Portal#setIsVisible
-qouteall.q_misc_util.my_util.DQuaternion#<init>
+# Create: Simurail and Create: Teleporters hooked our internals up to Simurail 0.1.6 and Create Teleporters 3.0.2, which
+# 3.x marks discouraged (neoforge.mods.toml): Simurail's portal support is keyed on the mod id 2.x had, so it is off here,
+# and Create Teleporters' mixins and reflection key on 2.x's class names (compat.ship_portals, since moved), so they are
+# skipped. Their versions made for 3.x come back here once released.

@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.IPPerServerInfo;
 import qouteall.imm_ptl.core.McHelper;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalWand;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalWand;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalExtension;

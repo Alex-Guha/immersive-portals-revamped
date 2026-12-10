@@ -5,7 +5,7 @@ package qouteall.imm_ptl.core.compat.sable_integration;
 
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**

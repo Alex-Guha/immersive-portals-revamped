@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import qouteall.imm_ptl.core.compat.IPPortalLookup;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.nether_portal.BreakablePortalEntity;
 

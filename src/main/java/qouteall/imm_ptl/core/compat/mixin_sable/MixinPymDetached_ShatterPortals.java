@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalPocketCases;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalPocketCases;
 
 /**
  * Pym (Create: Pocket Sized 0.32) taking a ship out of the world as a build, onto a hat or a hat stand

@@ -4,7 +4,7 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import net.minecraft.world.phys.Vec3;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;

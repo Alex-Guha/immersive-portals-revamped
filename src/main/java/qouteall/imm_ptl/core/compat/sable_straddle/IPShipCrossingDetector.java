@@ -6,7 +6,7 @@ package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
 
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import org.joml.Vector3d;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;

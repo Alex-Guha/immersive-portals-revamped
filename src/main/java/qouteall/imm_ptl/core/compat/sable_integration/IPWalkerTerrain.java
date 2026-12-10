@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import qouteall.imm_ptl.core.compat.IPPortalLookup;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**

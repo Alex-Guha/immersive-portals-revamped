@@ -6,8 +6,8 @@ package iprevamped.api;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalsAPIImpl;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalsAPIImpl;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.q_misc_util.my_util.DQuaternion;
 

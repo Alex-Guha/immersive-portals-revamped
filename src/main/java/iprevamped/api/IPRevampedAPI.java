@@ -6,7 +6,7 @@ package iprevamped.api;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
 
 /**
  * The version of this API and which of Immersive Portals Revamped's ship features are on. Start here when another mod

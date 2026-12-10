@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalPocketCases;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalPocketCases;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.function.Function;

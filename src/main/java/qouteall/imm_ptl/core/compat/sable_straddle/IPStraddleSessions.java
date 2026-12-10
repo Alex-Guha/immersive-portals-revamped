@@ -5,7 +5,7 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;

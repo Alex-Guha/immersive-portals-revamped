@@ -1,7 +1,7 @@
 /*
  * Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
  */
-package qouteall.imm_ptl.core.compat.ship_portals;
+package qouteall.imm_ptl.core.compat.mounted_portals;
 
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;

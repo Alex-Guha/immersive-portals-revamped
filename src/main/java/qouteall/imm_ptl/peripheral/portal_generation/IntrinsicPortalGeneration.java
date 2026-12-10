@@ -134,7 +134,7 @@ public class IntrinsicPortalGeneration {
         }
 
         // Immersive Aeronautics: no portal from a Sable ship's plot coordinates
-        if (!qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.mayGenerateFrom(world, firePos, null)) {
+        if (!qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.mayGenerateFrom(world, firePos, null)) {
             return false;
         }
 

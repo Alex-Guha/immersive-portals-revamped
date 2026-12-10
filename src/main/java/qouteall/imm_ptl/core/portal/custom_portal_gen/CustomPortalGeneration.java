@@ -173,7 +173,7 @@ public class CustomPortalGeneration {
         ServerLevel fromWorld, ServerLevel toWorld
     ) {
         // Immersive Aeronautics: a frame on a Sable ship maps from the ship's world position
-        from = qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.positionForMapping(fromWorld, from);
+        from = qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.positionForMapping(fromWorld, from);
         BlockPos newPosition = Helper.divide(Helper.scale(from, spaceRatioTo), spaceRatioFrom);
         
         boolean withinBounds = toWorld.getWorldBorder().isWithinBounds(newPosition);
@@ -259,7 +259,7 @@ public class CustomPortalGeneration {
         }
 
         // Immersive Aeronautics: no portal generation from a Sable ship's plot coordinates
-        if (!qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.mayGenerateFrom(world, startPos, this)) {
+        if (!qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.mayGenerateFrom(world, startPos, this)) {
             return false;
         }
 

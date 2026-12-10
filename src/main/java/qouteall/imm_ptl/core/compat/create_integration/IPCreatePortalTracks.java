@@ -312,7 +312,7 @@ public final class IPCreatePortalTracks {
 
     /** {@link #trainsCross(Portal, double)} from the portal's own side. */
     public static boolean trainsCross(final Portal portal) {
-        return trainsCross(portal, qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.sideScale(portal, true));
+        return trainsCross(portal, qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.sideScale(portal, true));
     }
 
     /** Cells walked around a portal's side when its scale changes; a portal larger than this keeps its pairs as they are. */
@@ -330,7 +330,7 @@ public final class IPCreatePortalTracks {
         }
         final boolean cross = trainsCross(portal);
         final AABB around = portal.getBoundingBox().inflate(1.5);
-        final java.util.UUID carrier = qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals.ownSideCarrier(portal);
+        final java.util.UUID carrier = qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.ownSideCarrier(portal);
         AABB cells = around;
         if (carrier != null) {
             final IPPortalFrame frame = IPPortalFaces.SABLE ? IPPortalShipFrames.frameOf(level, carrier) : null;

@@ -5,7 +5,7 @@
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;

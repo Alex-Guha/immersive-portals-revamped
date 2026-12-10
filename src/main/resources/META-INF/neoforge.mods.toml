@@ -201,6 +201,25 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
+# Simurail and Create Teleporters up to these versions hooked the internals of 2.x, keyed on its mod id (Simurail) or
+# its class names (Create Teleporters, compat.ship_portals before it moved): on 3.x their portal features are off, the
+# rest of each mod works. Players are told at load which features they lose until the addon has a version for 3.x.
+[[dependencies.immersive_portals_revamped]]
+modId="simurail"
+type="discouraged"
+reason="Simurail 0.1.6 and older were made for Immersive Portals Revamped 2.x: with 3.x, trains do not go through portals. Update Simurail once a version for Immersive Portals Revamped 3.0 is out, or keep Immersive Portals Revamped 2.x for trains through portals."
+versionRange="(,0.1.6+mc1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.immersive_portals_revamped]]
+modId="createteleporters"
+type="discouraged"
+reason="Create Teleporters 3.0.2 and older were made for Immersive Portals Revamped 2.x: with 3.x, teleporters built on ships do not work. Update Create Teleporters once a version for Immersive Portals Revamped 3.0 is out, or keep Immersive Portals Revamped 2.x for teleporters on ships."
+versionRange="(,3.0.2]"
+ordering="NONE"
+side="BOTH"
+
 # The versions tested. A mod outside them still loads, but what we hook in it can stop working with nothing to show for
 # it (most compat injectors are require = 0), so players are told at load. The range names the versions warned about.
 # Sodium and Iris report "0.8.13+mc1.21.1": for a range that sorts after 0.8.13, so their ranges start at the next minor.

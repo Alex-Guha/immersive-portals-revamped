@@ -266,7 +266,7 @@ public class NetherPortalGeneration {
             fromWorld.dimension().location(), startingPos.getX(), startingPos.getY(), startingPos.getZ()
         ));
         // Immersive Aeronautics: no portal on a Create: Pocket Sized hat or hat stand build
-        if (qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalPocketCases.refusesPortalAt(fromWorld, startingPos)) {
+        if (qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalPocketCases.refusesPortalAt(fromWorld, startingPos)) {
             return false;
         }
         return true;

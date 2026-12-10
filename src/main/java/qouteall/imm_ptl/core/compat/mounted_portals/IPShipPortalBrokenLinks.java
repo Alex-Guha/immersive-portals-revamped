@@ -1,7 +1,7 @@
 /*
  * Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
  */
-package qouteall.imm_ptl.core.compat.ship_portals;
+package qouteall.imm_ptl.core.compat.mounted_portals;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;

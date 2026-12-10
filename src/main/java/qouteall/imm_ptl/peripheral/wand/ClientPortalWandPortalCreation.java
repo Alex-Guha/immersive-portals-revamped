@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
-import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalWandClient;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalWandClient;
 import qouteall.imm_ptl.core.mc_utils.WireRenderingHelper;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.animation.TimingFunction;
