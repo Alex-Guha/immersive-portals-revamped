@@ -142,8 +142,8 @@ public final class IPShipJoints {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug dock}): docks the first two docking connectors found on the ships
-     * of {@code level}, as their magnets do.
+     * Test hook ({@code /immersive_portals_revamped straddle debug dock}): docks the first two docking connectors found
+     * on the ships of {@code level}, as their magnets do.
      *
      * @return whether two were found
      */
@@ -171,8 +171,8 @@ public final class IPShipJoints {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug swivel}): assembles every unassembled swivel bearing on the
-     * ships of {@code level} next tick, as an empty-handed click does.
+     * Test hook ({@code /immersive_portals_revamped straddle debug swivel}): assembles every unassembled swivel bearing
+     * on the ships of {@code level} next tick, as an empty-handed click does.
      *
      * @return the number of bearings
      */

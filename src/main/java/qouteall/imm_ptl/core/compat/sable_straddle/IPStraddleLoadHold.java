@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * A ship that loads still through a portal is held where it was saved until every portal it was saved through has its
@@ -38,7 +39,7 @@ final class IPStraddleLoadHold {
     /** Ticks the destination must have been ready before the ship goes: its sections enter physics in that time. */
     private static final int READY_TICKS = 2;
     /** Loads the destination around a held ship's far half; lapses by itself shortly after the hold ends. */
-    private static final TicketType<UUID> TICKET = TicketType.create("ip_aeronautics_straddle_load", UUID::compareTo, 40);
+    private static final TicketType<UUID> TICKET = TicketType.create(IPRevampedIds.MOD_ID + "_straddle_load", UUID::compareTo, 40);
 
     private static final class Hold {
         final Pose3d pose;

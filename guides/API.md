@@ -21,16 +21,16 @@ dependencies {
 
 Our mod runs without Sable, and so does the API: a call that takes no Sable type (`IPShipCrossingAPI.addListener`, `IPShipPortalsAPI.carrierOf`, `IPStraddleRenderAPI.isDrawn(BlockEntity)`, the access and ray APIs) answers as for a world with no ships, so you need no Sable check of your own around those. Keep Sable's own types out of any class of yours that loads without it.
 
-Declare us as optional in `neoforge.mods.toml` (mod id `ip_aeronautics`), with the first release that has the API (see [changelog/](../changelog/)) as the lower bound:
+Declare us as optional in `neoforge.mods.toml` (mod id `immersive_portals_revamped` since 3.0; up to 2.x it was `ip_aeronautics`, which has no API), with the first release that has the API (see [changelog/](../changelog/)) as the lower bound:
 
 ```toml
 [[dependencies.yourmod]]
-modId = "ip_aeronautics"
+modId = "immersive_portals_revamped"
 type = "optional"
 versionRange = "[<first release with the API>,)"
 ```
 
-Touch our classes only from a class of your own that is loaded when `ModList.get().isLoaded("ip_aeronautics")`. For anything added after your lower bound, check `IPRevampedAPI.version()`.
+Touch our classes only from a class of your own that is loaded when `ModList.get().isLoaded("immersive_portals_revamped")`. For anything added after your lower bound, check `IPRevampedAPI.version()`.
 
 ## What there is
 
@@ -98,7 +98,7 @@ IPShipPortalsAPI.addShatterListener((portal, reason) -> { /* your portal is gone
 
 `plotPos` and the axes are in the ship's plot (where its blocks are). `End.FAR` mounts the end the portal leads to. `mount` returns null when the portal is mounted, or the reason it couldn't be. `unmount`, `carrierOf` and `isShipMounted` do what they say.
 
-**`IPShipPortalSettings`**: what your portal is to ships, saved with the portal: `setShips` (`ALLOW`, `IGNORE`: ships pass as if it weren't there, `REFUSE`: they can rest half through but not cross), `setRim` (the invisible frame of portals in open air: `AUTO`, `ALWAYS`, `NEVER`) and `setMountable(false)` (stays off ships when the blocks under it are assembled). `shipsUsing(portal, asExit)` lists the ships part way through it, for a mod that waits before closing a portal. Commands can set the same: `/portal set_portal_nbt {ip_aeronautics:{ships:"refuse"}}`.
+**`IPShipPortalSettings`**: what your portal is to ships, saved with the portal: `setShips` (`ALLOW`, `IGNORE`: ships pass as if it weren't there, `REFUSE`: they can rest half through but not cross), `setRim` (the invisible frame of portals in open air: `AUTO`, `ALWAYS`, `NEVER`) and `setMountable(false)` (stays off ships when the blocks under it are assembled). `shipsUsing(portal, asExit)` lists the ships part way through it, for a mod that waits before closing a portal. Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}`.
 
 **`IPPortalAccessAPI`**: keep entities out of portals and dimensions, for progress-gated packs and mods. Two NeoForge events (server side):
 
@@ -116,11 +116,11 @@ NeoForge.EVENT_BUS.addListener(PortalAccessQueryEvent.class, event -> {
 
 No code needed either. A portal block (nether-style portals) has, on each face its plane faces, every sided block capability of the block across the portal, on that block's face towards the portal: a pipe, cable or hopper next to a portal block reaches the block on the other side, whatever it moves (items, fluids, energy, your own capability). Nothing is buffered in the portal. Capabilities are invalidated when the other side changes, so a `BlockCapabilityCache` stays right.
 
-The look comes from your block's own model: where it draws an arm towards the portal block (a pipe's arm, a hopper's spout: geometry touching that face, clear of its edges, at most half a block long), the arm is repeated on through the portal. A block without a block entity takes part only in the block tag `ip_aeronautics:bridges`; one in `ip_aeronautics:no_bridge` never connects through portal blocks. Not yet: frameless portals (no portal blocks) and portals or blocks on ships.
+The look comes from your block's own model: where it draws an arm towards the portal block (a pipe's arm, a hopper's spout: geometry touching that face, clear of its edges, at most half a block long), the arm is repeated on through the portal. A block without a block entity takes part only in the block tag `immersive_portals_revamped:bridges`; one in `immersive_portals_revamped:no_bridge` never connects through portal blocks. Not yet: frameless portals (no portal blocks) and portals or blocks on ships.
 
 ## For modpacks: access rules
 
-No code needed: a datapack file `data/<namespace>/ip_aeronautics/access/<name>.json` closes a dimension, a dimension stack's floor or ceiling, or one portal generation until a requirement holds:
+No code needed: a datapack file `data/<namespace>/immersive_portals_revamped/access/<name>.json` closes a dimension, a dimension stack's floor or ceiling, or one portal generation until a requirement holds:
 
 ```json
 {
@@ -138,7 +138,7 @@ No code needed: a datapack file `data/<namespace>/ip_aeronautics/access/<name>.j
 
 A ship goes through only if every player seated on it or standing on it may; otherwise the portal is not there for it. A closed stack floor is solid for whoever it is closed for, and a ship refused there floats at it.
 
-Commands (permission 2, so quest rewards and functions can use them): `/ip_aeronautics access flag set|clear|list <name>`, `access rules` (loaded rules and files that failed), `access check <player>` (what is closed for them and what is missing). To open something for everyone on an event, give a custom advancement `"rewards": {"function": ...}` running `access flag set`.
+Commands (permission 2, so quest rewards and functions can use them): `/immersive_portals_revamped access flag set|clear|list <name>`, `access rules` (loaded rules and files that failed), `access check <player>` (what is closed for them and what is missing). To open something for everyone on an event, give a custom advancement `"rewards": {"function": ...}` running `access flag set`.
 
 ## Questions
 

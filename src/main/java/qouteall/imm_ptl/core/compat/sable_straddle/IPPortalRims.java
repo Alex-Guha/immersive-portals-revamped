@@ -20,6 +20,7 @@ import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortals;
 import qouteall.imm_ptl.core.compat.IPPortalShipSettings;
@@ -67,8 +68,8 @@ final class IPPortalRims {
     private static final double HALF_THICKNESS = 0.5;
     /** A rim no ship came near for this many ticks is removed. */
     private static final long KEEP_TICKS = 100;
-    /** Test switch: {@code -Dip_aeronautics.portalRims=false} creates no rims. */
-    private static final boolean ENABLED = !"false".equalsIgnoreCase(System.getProperty("ip_aeronautics.portalRims"));
+    /** Test switch: {@code -Dimmersive_portals_revamped.portalRims=false} creates no rims. */
+    private static final boolean ENABLED = !"false".equalsIgnoreCase(IPRevampedIds.property("portalRims"));
 
     private static final class Rim {
         final Portal portal;

@@ -48,6 +48,7 @@ import net.neoforged.fml.ModList;
 import org.joml.Vector3d;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.commands.PortalCommand;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalExtension;
@@ -63,10 +64,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * {@code /ip_aeronautics shipportals on|off|limited [range]|status}, {@code mount|unmount [portals]} (custom portals: the one the player
- * looks at, or the given portal entities) and the test hooks
- * {@code /ip_aeronautics shipportals debug light <pos>}, {@code debug wand <a> <b> <c> <dimension> <d> <e> <f>} and
- * {@code debug disassemble <pos> <goal> <quarterTurns>}
+ * {@code /immersive_portals_revamped shipportals on|off|limited [range]|status}, {@code mount|unmount [portals]}
+ * (custom portals: the one the player looks at, or the given portal entities) and the test hooks
+ * {@code /immersive_portals_revamped shipportals debug light <pos>}, {@code debug wand <a> <b> <c> <dimension> <d> <e>
+ * <f>} and {@code debug disassemble <pos> <goal> <quarterTurns>}
  * (operators only). Registered only with Sable present.
  */
 public final class IPShipPortalCommand {
@@ -74,7 +75,7 @@ public final class IPShipPortalCommand {
     }
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("ip_aeronautics")
+        dispatcher.register(Commands.literal(IPRevampedIds.MOD_ID)
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("shipportals")
                         .then(Commands.literal("on").executes(context -> setMode(context, IPGlobal.ShipPortalMode.unlimited)))

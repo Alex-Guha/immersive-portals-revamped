@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalShipFrames;
@@ -55,7 +56,7 @@ public final class IPCreatePortalTracks {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TAG = "[IPCreatePortalTracks] ";
     /** A bridge piece of ours (a portal track whose ends were laid by a player), linked or waiting. */
-    private static final String OWN = "ip_aeronautics:own_portal_track";
+    private static final String OWN = IPRevampedIds.MOD_ID + ":own_portal_track";
 
     /** An end of a pair being moved by Sable: where it goes, and the end it is bound to. */
     private record Moving(ServerLevel to, BlockPos toPos, ResourceKey<Level> boundDimension, BlockPos boundPos) {
@@ -216,7 +217,7 @@ public final class IPCreatePortalTracks {
         if (!(state.getBlock() instanceof final TrackBlock block) || !state.getValue(TrackBlock.HAS_BE)
             || !state.getValue(TrackBlock.SHAPE).isPortal()
             || !(level.getBlockEntity(pos) instanceof final TrackBlockEntity track) || track.boundLocation == null
-            || !track.getPersistentData().getBoolean(OWN)) {
+            || !isOwnTrack(track)) {
             return;
         }
         mendLink(level, pos, track);
@@ -293,6 +294,7 @@ public final class IPCreatePortalTracks {
         unlinkPartner(level, pos, track);
         clear(track);
         track.getPersistentData().remove(OWN);
+        track.getPersistentData().remove(IPRevampedIds.OLD_ID + ":own_portal_track");
         LOGGER.info(TAG + "the portal at the track at {} in {} is gone: an ordinary track again", pos, level.dimension().location());
         return straight(state);
     }
@@ -385,7 +387,12 @@ public final class IPCreatePortalTracks {
     }
 
     private static boolean isOwn(final ServerLevel level, final BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof final TrackBlockEntity track && track.getPersistentData().getBoolean(OWN);
+        return level.getBlockEntity(pos) instanceof final TrackBlockEntity track && isOwnTrack(track);
+    }
+
+    /** Whether the track is one of ours (the mark 2.x saved under its own id taken over). */
+    private static boolean isOwnTrack(final TrackBlockEntity track) {
+        return IPRevampedIds.adoptKey(track.getPersistentData(), ":own_portal_track") && track.getPersistentData().getBoolean(OWN);
     }
 
     private static void unlinkPartner(final ServerLevel level, final BlockPos pos, final TrackBlockEntity track) {

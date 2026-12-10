@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
 import com.mojang.logging.LogUtils;
@@ -59,11 +60,11 @@ import qouteall.imm_ptl.core.portal.Portal;
  * A side of the portal may be on a ship ({@link IPCreateTrainPortal}): that copy stands in the ship's plot, and all of
  * the above holds there in plot coordinates, since track and portal are rigid against each other.
  * <p>
- * {@code -Dip_aeronautics.stockTrains=true} turns all of this off (Create's glass and whole-block cut).
+ * {@code -Dimmersive_portals_revamped.stockTrains=true} turns all of this off (Create's glass and whole-block cut).
  */
 public final class IPCreateCarriageCrossing {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final boolean STOCK = Boolean.getBoolean("ip_aeronautics.stockTrains");
+    public static final boolean STOCK = IPRevampedIds.flag("stockTrains");
     /** A larger gap means the portal found is not the one the track crosses. */
     private static final double MAX_GAP = 4.0;
     /** The gap of an IP nether portal with the far track right next to it: two half blocks. */

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
 import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
 
@@ -22,22 +23,26 @@ import java.util.List;
  * <p>
  * {@link #isAvailable()} (D4) is true when our physics backend runs every level and straddling is switched on. Then
  * {@link #tick} replaces the one-step crossing scan; otherwise that scan runs exactly as before. On by default
- * (since 1.12.0); {@code /ip_aeronautics straddle off} or {@code -Dip_aeronautics.straddle=false} turns it off.
+ * (since 1.12.0); {@code /immersive_portals_revamped straddle off} or
+ * {@code -Dimmersive_portals_revamped.straddle=false} turns it off.
  */
 public final class IPStraddle {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final String ENABLE_PROPERTY = "ip_aeronautics.straddle";
+    public static final String ENABLE_PROPERTY = IPRevampedIds.MOD_ID + ".straddle";
 
-    /** On by default; {@code -Dip_aeronautics.straddle=false} or {@code /ip_aeronautics straddle off} turns it off. */
-    private static volatile boolean enabled = !"false".equalsIgnoreCase(System.getProperty(ENABLE_PROPERTY));
+    /**
+     * On by default; {@code -Dimmersive_portals_revamped.straddle=false} or {@code /immersive_portals_revamped straddle
+     * off} turns it off.
+     */
+    private static volatile boolean enabled = !"false".equalsIgnoreCase(IPRevampedIds.property("straddle"));
     private static volatile boolean debugOutline;
 
     /**
-     * Test switch ({@code -Dip_aeronautics.debug.scaledImages=true}, headless tests only): ships straddle fixed scaled
-     * portals with scaled images without Create: Pocket Sized, and the hand-off does not resize the ship
+     * Test switch ({@code -Dimmersive_portals_revamped.debug.scaledImages=true}, headless tests only): ships straddle
+     * fixed scaled portals with scaled images without Create: Pocket Sized, and the hand-off does not resize the ship
      * (docs/lessons/scaled-ships.md).
      */
-    public static final boolean SCALED_IMAGES_TEST = Boolean.getBoolean("ip_aeronautics.debug.scaledImages");
+    public static final boolean SCALED_IMAGES_TEST = IPRevampedIds.flag("debug.scaledImages");
 
     private IPStraddle() {
     }
@@ -165,7 +170,7 @@ public final class IPStraddle {
         if (!IPPhysicsBackend.isOwnBackendActive()) {
             LOGGER.info("[IPStraddle] ships cannot straddle portals: the ipa_rapier physics backend is not active");
         } else {
-            LOGGER.info("[IPStraddle] ships straddling portals: {} (/ip_aeronautics straddle on|off)", enabled ? "on" : "off");
+            LOGGER.info("[IPStraddle] ships straddling portals: {} (/immersive_portals_revamped straddle on|off)", enabled ? "on" : "off");
         }
     }
 

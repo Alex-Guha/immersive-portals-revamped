@@ -12,7 +12,7 @@ issueTrackerURL="${issue_tracker_url}"
 # depend on. First, so launchers show it for the jar. The only one of our ids in NeoForge's Mods list
 # (MixinModListScreen), with the config screen (IPRevampedClientEntry).
 [[mods]] #mandatory
-modId="ip_aeronautics" #mandatory
+modId="immersive_portals_revamped" #mandatory
 version="${mod_version}" #mandatory
 displayName="${mod_name}" #mandatory
 logoFile="icon.png" #optional
@@ -158,7 +158,7 @@ side="BOTH"
 # Create Transferables carries Create shafts and fluid pipes through portals, which we do natively (pipes since 2.4.14,
 # shafts since 2.4.19): with both installed, both act on the same blocks. NeoForge refuses to launch with the pair and
 # shows the reason.
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="transferables"
 type="incompatible"
 reason="Immersive Portals Revamped already carries Create shafts and fluid pipes through portals. Remove Create Transferables."
@@ -170,7 +170,7 @@ side="BOTH"
 # and it gains nothing. Everything that reaches across dimensions assumes one main thread: on a dimension thread another
 # level's block entities read as null (Create pipes through portals carry nothing) and the fused physics step logs an
 # error per dimension per tick (docs/lessons/mod-compat.md).
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="dimthread"
 type="incompatible"
 reason="Dimensional Threading stops Create pipes working through portals and fills the log with errors, and it gives no speed-up here, as dimensions still tick one at a time. Remove Dimensional Threading."
@@ -181,7 +181,7 @@ side="BOTH"
 # Sable 64-bit Physics Patch loads its own build of Sable's physics library in place of Sable's, as we load ours
 # (IPPhysicsBackend). Only one library can run: with theirs, ours steps aside and ships can no longer straddle portals,
 # and their library has none of the functions our portal physics calls.
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="sable64bit"
 type="incompatible"
 reason="Sable 64-bit Physics Patch replaces the physics library of Sable, as Immersive Portals Revamped does, and only one of them can run: with it, ships cannot be partly through a portal. Remove Sable 64-bit Physics Patch."
@@ -193,7 +193,7 @@ side="BOTH"
 # imm_ptl is loaded, which our alias ids report, and its injectors are required: one targets an IP method whose signature
 # we changed, so the client crashes on joining a world. Its other mixins hook IP code we rewrote and duplicate our own ship
 # support, so matching that signature would not make the two work together.
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="micsable"
 type="incompatible"
 reason="Make it Compatible: Sable carries its own Sable patch for Immersive Portals, which does not fit Immersive Portals Revamped and crashes the game on joining a world. Immersive Portals Revamped already supports Sable ships. Remove Make it Compatible: Sable."
@@ -204,7 +204,7 @@ side="BOTH"
 # The versions tested. A mod outside them still loads, but what we hook in it can stop working with nothing to show for
 # it (most compat injectors are require = 0), so players are told at load. The range names the versions warned about.
 # Sodium and Iris report "0.8.13+mc1.21.1": for a range that sorts after 0.8.13, so their ranges start at the next minor.
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="sable"
 type="discouraged"
 reason="Ships straddle portals only on Sable 2.0.6. On this version ships cross portals in one step instead."
@@ -212,7 +212,7 @@ versionRange="(,2.0.6),(2.0.6,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="create"
 type="discouraged"
 reason="Immersive Portals Revamped was tested with Create 6.0.10. Trains, belts, shafts and pipes through portals may not work on this version."
@@ -220,7 +220,7 @@ versionRange="(6.0.10,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="simulated"
 type="discouraged"
 reason="Immersive Portals Revamped was tested with Create Aeronautics 1.3.3. Ropes, joints and handles through portals may not work on this version."
@@ -228,7 +228,7 @@ versionRange="(1.3.3,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="distanthorizons"
 type="discouraged"
 reason="Immersive Portals Revamped was tested with Distant Horizons 3.3.3 to 3.4.0. LODs in portal views may not work on this version."
@@ -240,7 +240,7 @@ side="CLIENT"
 # Our Vista mixins name classes and members that older Vista lacks (PerspectiveTexture, SableCompat, the camera chunk
 # manager's search): with Vista below 6 the game dropped every resource pack at the title screen and crashed on joining
 # a world. NeoForge refuses to launch with an older Vista and shows the reason.
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="vista"
 type="optional"
 reason="Immersive Portals Revamped needs Vista 6.0.0 or newer. Update Vista."
@@ -248,7 +248,7 @@ versionRange="[1.21.1-6.0.0,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="sodium"
 type="discouraged"
 reason="Immersive Portals Revamped was tested with Sodium 0.8.13. Portal views may not work on this version."
@@ -256,7 +256,7 @@ versionRange="[0.9,)"
 ordering="NONE"
 side="CLIENT"
 
-[[dependencies.ip_aeronautics]]
+[[dependencies.immersive_portals_revamped]]
 modId="iris"
 type="discouraged"
 reason="Immersive Portals Revamped was tested with Iris 1.8.14. Portal views with shader packs may not work on this version."
@@ -271,5 +271,5 @@ side="CLIENT"
 #openGLVersion="[3.2,)"
 
 # The git tree the jar was built from (build.gradle), logged at startup (IPModMain)
-[modproperties.ip_aeronautics]
+[modproperties.immersive_portals_revamped]
 source_tree="${source_tree}"

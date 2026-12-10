@@ -21,16 +21,17 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
- * Test switch {@code -Dip_aeronautics.debug.handoffTrace=true}: logs, every tick, the pose and velocity of every ship
- * with an open straddle session and of every ship for {@value #TICKS_AFTER_HANDOFF} ticks after its hand-off, with the
- * state of its Create machinery (kinetic speeds, Aeronautics propeller spin). For headless tests of what a crossing does
- * to a ship (docs/lessons/straddle-sessions.md).
+ * Test switch {@code -Dimmersive_portals_revamped.debug.handoffTrace=true}: logs, every tick, the pose and velocity of
+ * every ship with an open straddle session and of every ship for {@value #TICKS_AFTER_HANDOFF} ticks after its
+ * hand-off, with the state of its Create machinery (kinetic speeds, Aeronautics propeller spin). For headless tests of
+ * what a crossing does to a ship (docs/lessons/straddle-sessions.md).
  */
 final class IPStraddleDebugTrace {
     private static final Logger LOGGER = LogUtils.getLogger();
-    static final boolean ENABLED = Boolean.getBoolean("ip_aeronautics.debug.handoffTrace");
+    static final boolean ENABLED = IPRevampedIds.flag("debug.handoffTrace");
     private static final long TICKS_AFTER_HANDOFF = 20;
     private static final boolean CREATE_LOADED = ModList.get().isLoaded("create");
     private static final boolean AERONAUTICS_LOADED = ModList.get().isLoaded("aeronautics");

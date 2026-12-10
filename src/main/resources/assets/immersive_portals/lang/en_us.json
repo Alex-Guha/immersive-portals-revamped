@@ -350,14 +350,14 @@
   "iportal.initial_screen.prev": "Previous",
   "iportal.initial_screen.i_know": "I know",
 
-  "ip_aeronautics.access.travel_refused": "Something keeps you out of %s.",
-  "ip_aeronautics.access.closed": "Something keeps you out of %s.",
-  "ip_aeronautics.access.ship_refused": "Something keeps %s out of %s, so the ship stays on this side.",
-  "ip_aeronautics.access.elevator_refused": "Something keeps %s out of %s, so the elevator stays here.",
-  "ip_aeronautics.access.elevator_turned": "Something keeps %s out of %s, so the elevator turns back.",
-  "ip_aeronautics.dimension.minecraft.overworld": "the Overworld",
-  "ip_aeronautics.dimension.minecraft.the_nether": "the Nether",
-  "ip_aeronautics.dimension.minecraft.the_end": "the End",
+  "immersive_portals_revamped.access.travel_refused": "Something keeps you out of %s.",
+  "immersive_portals_revamped.access.closed": "Something keeps you out of %s.",
+  "immersive_portals_revamped.access.ship_refused": "Something keeps %s out of %s, so the ship stays on this side.",
+  "immersive_portals_revamped.access.elevator_refused": "Something keeps %s out of %s, so the elevator stays here.",
+  "immersive_portals_revamped.access.elevator_turned": "Something keeps %s out of %s, so the elevator turns back.",
+  "immersive_portals_revamped.dimension.minecraft.overworld": "the Overworld",
+  "immersive_portals_revamped.dimension.minecraft.the_nether": "the Nether",
+  "immersive_portals_revamped.dimension.minecraft.the_end": "the End",
 
   "imm_ptl.put_this_in_the_end_to_avoid_editing_trailing_comma": ""
 }

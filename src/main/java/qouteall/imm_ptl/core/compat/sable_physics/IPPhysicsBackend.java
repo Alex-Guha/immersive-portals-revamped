@@ -11,6 +11,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.IPMixinReport;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
 
 import java.io.FileNotFoundException;
@@ -35,8 +36,8 @@ import java.util.stream.Collectors;
 public final class IPPhysicsBackend {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** {@code -Dip_aeronautics.stockPhysics=true} lets Sable load its own physics library. */
-    public static final String KILL_SWITCH_PROPERTY = "ip_aeronautics.stockPhysics";
+    /** {@code -Dimmersive_portals_revamped.stockPhysics=true} lets Sable load its own physics library. */
+    public static final String KILL_SWITCH_PROPERTY = IPRevampedIds.MOD_ID + ".stockPhysics";
 
     private static final String LIB_NAME = "ipa_rapier";
 
@@ -95,7 +96,7 @@ public final class IPPhysicsBackend {
         }
         decided = true;
 
-        if (Boolean.getBoolean(KILL_SWITCH_PROPERTY)) {
+        if (IPRevampedIds.flag("stockPhysics")) {
             LOGGER.info("[IPPhysics] -D{}=true: using Sable's stock physics", KILL_SWITCH_PROPERTY);
             return false;
         }
@@ -190,7 +191,7 @@ public final class IPPhysicsBackend {
     }
 
     /**
-     * Copies the library out of our jar to {@code <game dir>/.ip_aeronautics/natives/}.
+     * Copies the library out of our jar to {@code <game dir>/.immersive_portals_revamped/natives/}.
      */
     private static Path extract(final String nativeName) throws Exception {
         final byte[] bytes;
@@ -201,7 +202,7 @@ public final class IPPhysicsBackend {
             bytes = is.readAllBytes();
         }
 
-        final Path dir = FMLPaths.GAMEDIR.get().resolve(".ip_aeronautics").resolve("natives").normalize();
+        final Path dir = FMLPaths.GAMEDIR.get().resolve("." + IPRevampedIds.MOD_ID).resolve("natives").normalize();
         Files.createDirectories(dir);
         final Path file = dir.resolve(nativeName);
         // A library another game instance has loaded cannot be replaced on Windows; reuse it when it is identical.

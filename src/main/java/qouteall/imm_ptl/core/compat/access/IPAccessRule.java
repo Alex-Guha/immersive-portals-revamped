@@ -22,9 +22,9 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 /**
- * One access rule file, {@code data/<ns>/ip_aeronautics/access/<name>.json}: a target (a dimension, a dimension stack's
- * floor or ceiling, or a portal generation), the gates it closes ({@code enter}, {@code create}), the requirement that
- * opens it, who it applies to, the message, and whether creative and spectator players pass.
+ * One access rule file, {@code data/<ns>/immersive_portals_revamped/access/<name>.json}: a target (a dimension, a
+ * dimension stack's floor or ceiling, or a portal generation), the gates it closes ({@code enter}, {@code create}), the
+ * requirement that opens it, who it applies to, the message, and whether creative and spectator players pass.
  */
 record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level> dimension, boolean floor,
                     @Nullable String generation, boolean gatesEnter, boolean gatesCreate,

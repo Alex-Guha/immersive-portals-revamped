@@ -345,7 +345,7 @@ public final class IPPymCompat {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "commandedScale" -> scale;
                     case "isRemoved" -> false;
-                    case "toString" -> "ip_aeronautics debug driver at " + scale;
+                    case "toString" -> "immersive_portals_revamped debug driver at " + scale;
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];
                     default -> java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);

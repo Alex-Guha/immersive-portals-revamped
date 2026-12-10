@@ -12,9 +12,9 @@ import java.util.List;
 
 /**
  * What a portal's own mod knows about ships at it. Each setting is kept in the portal's NBT, so it saves with the portal
- * and can also be set by command, for example {@code /portal set_portal_nbt {ip_aeronautics:{ships:"refuse"}}} (keys
- * {@code ships}, {@code rim}, {@code mountable}; values in lower case). The setters change every loaded portal of the
- * cluster; the face a ship goes through decides. Server side.
+ * and can also be set by command, for example {@code /portal set_portal_nbt
+ * {immersive_portals_revamped:{ships:"refuse"}}} (keys {@code ships}, {@code rim}, {@code mountable}; values in lower
+ * case). The setters change every loaded portal of the cluster; the face a ship goes through decides. Server side.
  */
 public final class IPShipPortalSettings {
     private IPShipPortalSettings() {

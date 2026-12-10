@@ -19,7 +19,7 @@ import org.slf4j.Logger;
  * Logs what the game is doing when it stops. A freeze leaves nothing in the log, and one that never ends is killed from
  * outside, so a thread that has not ticked for {@value #STALL_MS} ms gets its stack logged by a daemon of ours, with the
  * other main thread's and the heap, and again every {@value #REPEAT_MS} ms while it lasts ({@code [IPStall]}).
- * On in branch test jars (a version with a suffix) and with {@code -Dip_aeronautics.debug.stalls=true}.
+ * On in branch test jars (a version with a suffix) and with {@code -Dimmersive_portals_revamped.debug.stalls=true}.
  */
 public final class IPStallRecorder {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -33,12 +33,12 @@ public final class IPStallRecorder {
     }
 
     private static boolean isOn() {
-        return Boolean.getBoolean("ip_aeronautics.debug.stalls") || isTestJar();
+        return IPRevampedIds.flag("debug.stalls") || isTestJar();
     }
 
     /** A jar that is not a release: a version with a suffix, a branch's test jar ({@code 2.8.8.1-seat-sync}) or main between releases ({@code 2.9.31.3-main}). */
     public static boolean isTestJar() {
-        return ModList.get().getModContainerById("ip_aeronautics").map(mod -> mod.getModInfo().getVersion().toString().contains("-")).orElse(false);
+        return ModList.get().getModContainerById(IPRevampedIds.MOD_ID).map(mod -> mod.getModInfo().getVersion().toString().contains("-")).orElse(false);
     }
 
     public static void init() {

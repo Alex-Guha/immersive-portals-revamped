@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceKind;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
@@ -73,8 +74,11 @@ import static qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces.SABLE;
 public final class IPCreatePortalPipes {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TAG = "[IPPortalPipes] ";
-    /** {@code -Dip_aeronautics.debug.portalPipes=true}: logs links, mirrored pressure and cross-portal updates. */
-    private static final boolean DEBUG = Boolean.getBoolean("ip_aeronautics.debug.portalPipes");
+    /**
+     * {@code -Dimmersive_portals_revamped.debug.portalPipes=true}: logs links, mirrored pressure and cross-portal
+     * updates.
+     */
+    private static final boolean DEBUG = IPRevampedIds.flag("debug.portalPipes");
 
     /** Ticks a {@link PortalSource} keeps its link before looking for the portal again. */
     private static final int LINK_REFRESH_TICKS = 20;

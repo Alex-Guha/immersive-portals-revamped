@@ -113,7 +113,7 @@ IPSable's `natives/rapier` is itself a copy of Sable's crate (labelled Apache-2.
 3. **Retain copyright, patent, trademark and attribution notices.** Neither upstream nor the fork has per-file notices or a NOTICE file; their authors are named in `neoforge.mods.toml` (`authors`, `credits`) and in `NOTICE`.
 4. **NOTICE file.** The originals ship none; this project adds one, and it travels with every redistribution of the jar.
 
-Section 6 (trademarks): the names "Immersive Portals" and "Immersive Aeronautics" are used only to describe origin. The mod ids `immersive_portals_core`, `immersive_portals`, `imm_ptl` and `q_misc_util` are kept so other mods' compatibility code keeps working; they report the upstream version this project is built on (`6.0.7+ipa.<ours>`), and its own mod id `ip_aeronautics` reports its own version. This is an independent fork: report its bugs here, not upstream.
+Section 6 (trademarks): the names "Immersive Portals" and "Immersive Aeronautics" are used only to describe origin. The mod ids `immersive_portals_core`, `immersive_portals`, `imm_ptl` and `q_misc_util` are kept so other mods' compatibility code keeps working; they report the upstream version this project is built on (`6.0.7+ipa.<ours>`), and its own mod id `immersive_portals_revamped` (`ip_aeronautics` up to 2.x) reports its own version. This is an independent fork: report its bugs here, not upstream.
 
 Redistributing the jar alone is fine under both licences, as long as `META-INF/LICENSE`, `META-INF/LICENSE-APACHE` and `META-INF/NOTICE` stay in it.
 

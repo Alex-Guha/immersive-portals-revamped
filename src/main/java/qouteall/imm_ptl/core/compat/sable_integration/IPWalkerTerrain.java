@@ -18,6 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import qouteall.imm_ptl.core.compat.IPPortalLookup;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -38,7 +39,7 @@ public final class IPWalkerTerrain {
     /** How far [blocks] around a walker's ships a portal counts as one it walks into. */
     private static final double APPROACH_REACH = 4.0;
     /** Test switch: walkers read only their own level, as Let It Walk alone does. */
-    private static final boolean DISABLED = Boolean.getBoolean("ip_aeronautics.debug.noWalkerTerrain");
+    private static final boolean DISABLED = IPRevampedIds.flag("debug.noWalkerTerrain");
 
     private IPWalkerTerrain() {
     }

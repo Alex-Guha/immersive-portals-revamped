@@ -2,8 +2,9 @@
  * Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
  */
 /**
- * The public API of Immersive Portals Revamped (mod id {@code ip_aeronautics}): everything another mod may call is in
- * this package, and everything outside it may change in any release. Start at {@link iprevamped.api.IPRevampedAPI}.
+ * The public API of Immersive Portals Revamped (mod id {@code immersive_portals_revamped}): everything another mod may
+ * call is in this package, and everything outside it may change in any release. Start at
+ * {@link iprevamped.api.IPRevampedAPI}.
  *
  * <p>Promises:
  * <ul>
@@ -16,7 +17,7 @@
  * </ul>
  *
  * <p>To build against it, depend on our jar {@code compileOnly} (and on Sable, for the ship parts), and declare an
- * optional dependency on {@code ip_aeronautics} in {@code neoforge.mods.toml}. Touch these classes from one class of
- * your own that is loaded only when {@code ModList.get().isLoaded("ip_aeronautics")}.
+ * optional dependency on {@code immersive_portals_revamped} in {@code neoforge.mods.toml}. Touch these classes from one
+ * class of your own that is loaded only when {@code ModList.get().isLoaded("immersive_portals_revamped")}.
  */
 package iprevamped.api;

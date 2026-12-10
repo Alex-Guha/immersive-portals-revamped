@@ -26,6 +26,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ import java.util.Map;
  */
 public final class IPPortalBridges {
     /** Blocks without a block entity that may still bridge (redstone dust, say). */
-    public static final TagKey<Block> BRIDGES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("ip_aeronautics", "bridges"));
+    public static final TagKey<Block> BRIDGES = TagKey.create(Registries.BLOCK, IPRevampedIds.id("bridges"));
     private static final List<BlockCapability<?, Direction>> LOOKED_AT = List.of(
         Capabilities.ItemHandler.BLOCK, Capabilities.FluidHandler.BLOCK, Capabilities.EnergyStorage.BLOCK);
 

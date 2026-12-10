@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.ship_portals;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import com.mojang.logging.LogUtils;
 import de.nick1st.imm_ptl.events.ServerPortalTickEvent;
@@ -400,7 +401,7 @@ public final class IPShipPortalAnchors {
     }
 
     /** Entity data of a holder whose cluster has portals that were not loaded when it last left a ship. */
-    private static final String RECTIFY_WHEN_LINKED = "ip_aeronautics:rectifyWhenLinked";
+    private static final String RECTIFY_WHEN_LINKED = IPRevampedIds.MOD_ID + ":rectifyWhenLinked";
 
     /**
      * Called by IP once it has resolved {@code portal}'s cluster links on the server: a holder that left its ship while
@@ -410,7 +411,8 @@ public final class IPShipPortalAnchors {
      * one is in front of the face beside it and falls straight back.
      */
     public static void rectifyWhenLinked(final Portal portal) {
-        if (!portal.getPersistentData().getBoolean(RECTIFY_WHEN_LINKED)) {
+        if (!IPRevampedIds.adoptKey(portal.getPersistentData(), ":rectifyWhenLinked")
+            || !portal.getPersistentData().getBoolean(RECTIFY_WHEN_LINKED)) {
             return;
         }
         final PortalExtension links = PortalExtension.get(portal);
@@ -1093,8 +1095,8 @@ public final class IPShipPortalAnchors {
 
     /**
      * Mounts each end of the custom portal {@code portal}'s cluster that is not on a ship yet and touches a ship's blocks
-     * on that ship (the one it touches most), whichever end {@code portal} is on ({@code /ip_aeronautics shipportals
-     * mount}). Both ends may go onto ships, one or two.
+     * on that ship (the one it touches most), whichever end {@code portal} is on ({@code /immersive_portals_revamped
+     * shipportals mount}). Both ends may go onto ships, one or two.
      *
      * @return null when mounted, else why not
      */

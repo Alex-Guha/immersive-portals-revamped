@@ -14,8 +14,8 @@ import java.util.List;
 
 /**
  * NeoForge's Mods list shows one entry per mod id, and our jar declares five. The four Immersive Portals ids stay
- * declared, since other mods detect and depend on them, but only {@code ip_aeronautics} is listed, with the config
- * screen behind its Config button.
+ * declared, since other mods detect and depend on them, but only {@code immersive_portals_revamped} is listed, with the
+ * config screen behind its Config button.
  */
 @Mixin(value = ModListScreen.class, remap = false)
 public class MixinModListScreen {

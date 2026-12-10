@@ -22,6 +22,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 
 import java.util.HashSet;
@@ -42,11 +43,13 @@ import java.util.Set;
 public final class IPPortalCapabilities {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Blocks that never connect through a portal block (a part that misbehaves with the far side's capability). */
-    public static final TagKey<Block> NO_BRIDGE = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("ip_aeronautics", "no_bridge"));
+    public static final TagKey<Block> NO_BRIDGE = TagKey.create(Registries.BLOCK, IPRevampedIds.id("no_bridge"));
 
     /** Whether this thread is inside a lookup through a portal. */
     private static final ThreadLocal<boolean[]> LOOKING = ThreadLocal.withInitial(() -> new boolean[1]);
-    /** Capabilities left out (`ip_aeronautics.portalCapabilitiesLeftOut`, comma-separated ids), read once. */
+    /**
+     * Capabilities left out (`immersive_portals_revamped.portalCapabilitiesLeftOut`, comma-separated ids), read once.
+     */
     private static final Set<ResourceLocation> LEFT_OUT = leftOut();
 
     private IPPortalCapabilities() {
@@ -126,7 +129,7 @@ public final class IPPortalCapabilities {
      */
     static boolean passesThroughPortals(final BlockCapability<?, ?> capability) {
         return capability.contextClass() == Direction.class && !LEFT_OUT.contains(capability.name())
-            && !capability.name().getNamespace().equals("ip_aeronautics");
+            && !capability.name().getNamespace().equals(IPRevampedIds.MOD_ID);
     }
 
     /** Whether the block at {@code pos}, facing the portal on {@code toward}, may connect through it. */
@@ -149,7 +152,7 @@ public final class IPPortalCapabilities {
 
     private static Set<ResourceLocation> leftOut() {
         final Set<ResourceLocation> ids = new HashSet<>();
-        for (final String id : System.getProperty("ip_aeronautics.portalCapabilitiesLeftOut", "").split(",")) {
+        for (final String id : IPRevampedIds.property("portalCapabilitiesLeftOut", "").split(",")) {
             final ResourceLocation parsed = ResourceLocation.tryParse(id.trim());
             if (!id.isBlank() && parsed != null) {
                 ids.add(parsed);

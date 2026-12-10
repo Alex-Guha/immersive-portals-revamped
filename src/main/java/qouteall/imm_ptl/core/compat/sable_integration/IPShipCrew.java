@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
 import qouteall.imm_ptl.core.portal.Portal;
 
@@ -47,7 +48,7 @@ final class IPShipCrew {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** The ship's user-data key. */
-    private static final String KEY = "ip_aeronautics:crew";
+    private static final String KEY = IPRevampedIds.MOD_ID + ":crew";
     private static final String PLAYER = "player";
     /** Target dimensions the crossing events refused this member for, when last asked aboard. */
     private static final String EVENTS = "refused_by_events";

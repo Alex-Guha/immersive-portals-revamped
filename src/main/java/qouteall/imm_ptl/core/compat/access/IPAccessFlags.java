@@ -13,10 +13,11 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.Set;
 import java.util.TreeSet;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
-/** World flags for access rules ({@code /ip_aeronautics access flag}), saved with the overworld. */
+/** World flags for access rules ({@code /immersive_portals_revamped access flag}), saved with the overworld. */
 final class IPAccessFlags extends SavedData {
-    private static final String NAME = "ip_aeronautics_access_flags";
+    private static final String NAME = IPRevampedIds.MOD_ID + "_access_flags";
     private final Set<String> flags = new TreeSet<>();
 
     static IPAccessFlags get(final MinecraftServer server) {

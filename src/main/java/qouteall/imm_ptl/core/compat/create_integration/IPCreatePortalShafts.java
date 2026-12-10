@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceKind;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
@@ -95,8 +96,11 @@ import static qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces.SABLE;
 public final class IPCreatePortalShafts {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TAG = "[IPPortalShafts] ";
-    /** {@code -Dip_aeronautics.debug.portalShafts=true}: logs pairs found and dropped, and the stress they share. */
-    private static final boolean DEBUG = Boolean.getBoolean("ip_aeronautics.debug.portalShafts");
+    /**
+     * {@code -Dimmersive_portals_revamped.debug.portalShafts=true}: logs pairs found and dropped, and the stress they
+     * share.
+     */
+    private static final boolean DEBUG = IPRevampedIds.flag("debug.portalShafts");
 
     private static final int SCAN_TICKS = 20;
     /** Scans a pair may go unseen (its portal not loaded yet, say) before it is dropped. */

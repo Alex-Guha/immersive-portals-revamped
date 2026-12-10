@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlClientChunkMap;
 import qouteall.imm_ptl.core.compat.IPFoliageCompat;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.mixin.common.miscellaneous.IEPortalShape;
 import qouteall.imm_ptl.core.network.ImmPtlNetworkConfig;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -170,7 +171,7 @@ public class O_O {
     }
     
     public static String getImmPtlVersionStr() {
-        return ModList.get().getModContainerById("ip_aeronautics")
+        return ModList.get().getModContainerById(IPRevampedIds.MOD_ID)
             .map(container -> container.getModInfo().getVersion().toString())
             .orElse("");
     }

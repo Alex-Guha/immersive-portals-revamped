@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalShipFrames;
@@ -51,8 +52,11 @@ import static qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces.SABLE;
 public final class IPCreatePortalBelts {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TAG = "[IPPortalBelts] ";
-    /** {@code -Dip_aeronautics.debug.portalBelts=true}: logs every item handed through a portal and where it lands. */
-    private static final boolean DEBUG = Boolean.getBoolean("ip_aeronautics.debug.portalBelts");
+    /**
+     * {@code -Dimmersive_portals_revamped.debug.portalBelts=true}: logs every item handed through a portal and where it
+     * lands.
+     */
+    private static final boolean DEBUG = IPRevampedIds.flag("debug.portalBelts");
 
     /** How far an item drawn on a belt reaches from its position along the belt (block items at half size, turned). */
     public static final float ITEM_REACH = 0.75f;

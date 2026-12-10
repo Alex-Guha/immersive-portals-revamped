@@ -231,7 +231,7 @@ public final class IPCreateCarriageCrossingClient {
     /**
      * What a copy's model should be built for: {@link Long#MIN_VALUE} for the whole carriage, else Create's cut with its
      * cutoffs. Create's own whole-block cut (and purple glass) applies on the client only with
-     * {@code -Dip_aeronautics.stockTrains=true} ({@link IPCreateCarriageCrossing#STOCK},
+     * {@code -Dimmersive_portals_revamped.stockTrains=true} ({@link IPCreateCarriageCrossing#STOCK},
      * {@code MixinCarriageContraption_SeamlessCrossing}); otherwise copies are drawn whole, cut at the plane by a
      * crossing of ours, at portals into another dimension and within one alike.
      */

@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.ship_portals;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -48,10 +49,13 @@ import java.util.UUID;
  * it was until its ship is back.
  */
 public final class IPShipPortalDriver implements PortalAnimationDriver, IPShipMount {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("ip_aeronautics", "ship_anchor");
+    public static final ResourceLocation ID = IPRevampedIds.id("ship_anchor");
+    /** The id 2.x saved its drivers under: read, never written. */
+    private static final ResourceLocation OLD_ID = ResourceLocation.fromNamespaceAndPath(IPRevampedIds.OLD_ID, "ship_anchor");
 
     public static void init() {
         PortalAnimationDriver.registerDeserializer(ID, IPShipPortalDriver::fromTag);
+        PortalAnimationDriver.registerDeserializer(OLD_ID, IPShipPortalDriver::fromTag);
     }
 
     public final ResourceKey<Level> dimension;

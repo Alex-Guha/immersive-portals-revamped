@@ -138,7 +138,7 @@ public final class IPElevatorAccess {
         }
         LOGGER.info("[IPAccess] elevator {} in {} turns back to y {}: {} may not go to {}", pulley.getBlockPos().toShortString(),
             level.dimension().location(), best, refused.getName().getString(), target.location());
-        IPPortalAccess.tellVehicleRefused(refused, aboard, target, message, "ip_aeronautics.access.elevator_turned");
+        IPPortalAccess.tellVehicleRefused(refused, aboard, target, message, "immersive_portals_revamped.access.elevator_turned");
         turningBack = true;
         try {
             column.target(best);
@@ -200,7 +200,7 @@ public final class IPElevatorAccess {
                 if (closed != null) {
                     LOGGER.info("[IPAccess] elevator {} in {} stays: {} may not go to {} (called to y {})", link.pulley().toShortString(),
                         link.pulleyLevel().dimension().location(), player.getName().getString(), target.location(), y);
-                    IPPortalAccess.tellVehicleRefused(player, aboard, target, closed, "ip_aeronautics.access.elevator_refused");
+                    IPPortalAccess.tellVehicleRefused(player, aboard, target, closed, "immersive_portals_revamped.access.elevator_refused");
                     return true;
                 }
             }

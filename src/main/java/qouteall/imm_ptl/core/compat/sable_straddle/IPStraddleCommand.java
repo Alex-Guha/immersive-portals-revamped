@@ -5,6 +5,7 @@ package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
@@ -27,10 +28,10 @@ import net.minecraft.network.chat.Component;
 import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
 
 /**
- * {@code /ip_aeronautics straddle on|off|status}, {@code /ip_aeronautics straddle debug on|off} and the test hooks
- * {@code /ip_aeronautics straddle debug rope <from> <to>}, {@code debug swivel}, {@code debug joints},
- * {@code debug walker <type> <pos> [facing]}, {@code debug walkers}, {@code debug walkerdrive <keys>},
- * {@code debug simassemble <assembler> <from>}, {@code debug reroot <n>}, {@code debug assembler <pos>},
+ * {@code /immersive_portals_revamped straddle on|off|status}, {@code /immersive_portals_revamped straddle debug on|off}
+ * and the test hooks {@code /immersive_portals_revamped straddle debug rope <from> <to>}, {@code debug swivel},
+ * {@code debug joints}, {@code debug walker <type> <pos> [facing]}, {@code debug walkers}, {@code debug walkerdrive
+ * <keys>}, {@code debug simassemble <assembler> <from>}, {@code debug reroot <n>}, {@code debug assembler <pos>},
  * {@code debug elevator <pulley> [floor]} and {@code debug pymdrive <scale> <ticks>} (operators only).
  * Registered only with Sable present.
  */
@@ -39,7 +40,7 @@ public final class IPStraddleCommand {
     }
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("ip_aeronautics")
+        dispatcher.register(Commands.literal(IPRevampedIds.MOD_ID)
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("compat").executes(IPStraddleCommand::compat))
                 .then(Commands.literal("straddle")

@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.IPSeatedView;
 
 /**
@@ -19,11 +20,12 @@ import qouteall.imm_ptl.core.compat.IPSeatedView;
  * one line per frame while a seated player's head is near its carriage's portal plane,
  * and for a second after the player changed dimension or vehicle near one. Says what each frame showed: the player's
  * level, vehicle, head (and where it was a tick earlier), its depth past the copy's plane, and whether IP's cross-portal
- * view drew it through a portal and from where. Off unless {@code -Dip_aeronautics.debug.riderTrace=true} (1.24.16).
+ * view drew it through a portal and from where. Off unless {@code -Dimmersive_portals_revamped.debug.riderTrace=true}
+ * (1.24.16).
  */
 public final class IPCreateRiderTrace {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final boolean ENABLED = Boolean.getBoolean("ip_aeronautics.debug.riderTrace");
+    private static final boolean ENABLED = IPRevampedIds.flag("debug.riderTrace");
     /** Frames traced after a dimension or vehicle change. */
     private static final int AFTER_CHANGE = 60;
     /** Frames traced while the head is this close to the plane. */

@@ -43,7 +43,7 @@ public final class IPPehkuiScaling {
      * dropped with Pehkui; this lets a world opened later without Pehkui put the scaling back on the vanilla attribute.
      * Players only: reading it on a mob's join would give every mob an empty NeoForge data tag.
      */
-    public static final String MIRROR_TAG = "ip_aeronautics:portal_scaling";
+    public static final String MIRROR_TAG = IPRevampedIds.MOD_ID + ":portal_scaling";
 
     private static volatile boolean active;
 
@@ -124,6 +124,7 @@ public final class IPPehkuiScaling {
             return;
         }
         CompoundTag data = entity.getPersistentData();
+        data.remove(IPRevampedIds.OLD_ID + ":portal_scaling");
         if (scale == 1.0) {
             data.remove(MIRROR_TAG);
         }
@@ -150,6 +151,7 @@ public final class IPPehkuiScaling {
         }
         else if (entity instanceof Player) {
             CompoundTag data = entity.getPersistentData();
+            IPRevampedIds.adoptKey(data, ":portal_scaling");
             if (data.contains(MIRROR_TAG, Tag.TAG_DOUBLE)) {
                 double scale = data.getDouble(MIRROR_TAG);
                 data.remove(MIRROR_TAG);

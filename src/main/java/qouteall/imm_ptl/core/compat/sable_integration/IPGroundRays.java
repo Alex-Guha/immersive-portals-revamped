@@ -19,6 +19,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCut;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleInteraction;
@@ -43,7 +44,7 @@ import java.util.function.Function;
  */
 public final class IPGroundRays {
     /** Test switch: ground rays read only their own level, as the mods alone do. */
-    private static final boolean DISABLED = Boolean.getBoolean("ip_aeronautics.debug.noGroundRays");
+    private static final boolean DISABLED = IPRevampedIds.flag("debug.noGroundRays");
 
     /**
      * Block positions of hits found in a destination, by identity (weak keys compare by identity), and the level each is

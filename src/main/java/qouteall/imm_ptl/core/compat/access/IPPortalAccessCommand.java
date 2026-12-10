@@ -18,15 +18,16 @@ import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import iprevamped.api.PortalAccessQueryEvent;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
- * Test hooks (operators only). {@code /ip_aeronautics access debug refuse <dimension> players|all} and {@code refuse off}:
- * a travel listener that cancels every travel into that dimension, of players or of every entity, as a dimension-lock
- * mod would ({@link IPPortalAccess}). {@code access debug close <dimension> players|all} and {@code close off}: a
- * {@code PortalAccessQueryEvent} listener closing that dimension ahead, as a progress-gating mod would
- * ({@link IPPortalAccessRules}). {@code access debug closedset}: each online player's closed set. Not test hooks, for
- * pack developers: {@code access flag set|clear <name>}, {@code access flag list}, {@code access rules} (the loaded rule
- * files and the ones that failed), {@code access check <player>} (each rule, closed or open for them, and what is
+ * Test hooks (operators only). {@code /immersive_portals_revamped access debug refuse <dimension> players|all} and
+ * {@code refuse off}: a travel listener that cancels every travel into that dimension, of players or of every entity,
+ * as a dimension-lock mod would ({@link IPPortalAccess}). {@code access debug close <dimension> players|all} and
+ * {@code close off}: a {@code PortalAccessQueryEvent} listener closing that dimension ahead, as a progress-gating mod
+ * would ({@link IPPortalAccessRules}). {@code access debug closedset}: each online player's closed set. Not test hooks,
+ * for pack developers: {@code access flag set|clear <name>}, {@code access flag list}, {@code access rules} (the loaded
+ * rule files and the ones that failed), {@code access check <player>} (each rule, closed or open for them, and what is
  * missing).
  */
 public final class IPPortalAccessCommand {
@@ -39,7 +40,7 @@ public final class IPPortalAccessCommand {
     }
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("ip_aeronautics")
+        dispatcher.register(Commands.literal(IPRevampedIds.MOD_ID)
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("access")
                 .then(Commands.literal("flag")

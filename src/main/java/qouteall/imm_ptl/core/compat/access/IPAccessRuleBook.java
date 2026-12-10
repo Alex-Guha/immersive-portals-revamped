@@ -30,6 +30,7 @@ import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * The access rule files of the loaded datapacks ({@link IPAccessRule}), and our built-in listener of
@@ -41,7 +42,7 @@ import java.util.Map;
  */
 final class IPAccessRuleBook {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String DIRECTORY = "ip_aeronautics/access";
+    private static final String DIRECTORY = IPRevampedIds.MOD_ID + "/access";
 
     private static volatile List<IPAccessRule> rules = List.of();
     private static volatile List<String> errors = List.of();

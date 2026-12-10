@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
  * the setters write them all, and the face a ship goes through decides.
  */
 public final class IPPortalShipSettings {
-    public static final String KEY = "ip_aeronautics";
+    public static final String KEY = IPRevampedIds.MOD_ID;
 
     public enum Ships { ALLOW, IGNORE, REFUSE }
 

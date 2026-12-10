@@ -43,6 +43,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * The actual ship move, implemented as serialize-remove-reload. {@link #moveThroughPortal} disassembles Create
@@ -61,7 +62,7 @@ public final class IPSableBridge {
     }
 
     /** Headless test switch: every move's load in the destination fails, so the ship is restored to its source. */
-    private static final boolean DEBUG_FAIL_LOAD = Boolean.getBoolean("ip_aeronautics.debug.failHandoffLoad");
+    private static final boolean DEBUG_FAIL_LOAD = IPRevampedIds.flag("debug.failHandoffLoad");
 
     public static AABB worldAabb(SubLevel sub) {
         BoundingBox3dc bounds = sub.boundingBox();
@@ -560,10 +561,11 @@ public final class IPSableBridge {
     }
 
     /**
-     * Test switch: {@code -Dip_aeronautics.debug.keepMinSectionY=true} leaves Dimensional Sable's {@code min_section_y}
-     * as saved, so a move between levels of different heights loses its blocks and {@link IPShipLoadGuard} must undo it.
+     * Test switch: {@code -Dimmersive_portals_revamped.debug.keepMinSectionY=true} leaves Dimensional Sable's
+     * min_section_y} as saved, so a move between levels of different heights loses its blocks and
+     * {@link IPShipLoadGuard} must undo it.
      */
-    private static final boolean DEBUG_KEEP_MIN_SECTION = Boolean.getBoolean("ip_aeronautics.debug.keepMinSectionY");
+    private static final boolean DEBUG_KEEP_MIN_SECTION = IPRevampedIds.flag("debug.keepMinSectionY");
 
     /**
      * Dimensional Sable writes the saving level's lowest section into every plot it saves ({@code min_section_y}), and
@@ -671,11 +673,11 @@ public final class IPSableBridge {
     }
 
     /**
-     * Test switch {@code -Dip_aeronautics.debug.readPlotBeforeLoad=true}: looks up every chunk of the destination plot
-     * before the ship is loaded there, as code in game may (it leaves vanilla's last-chunk cache answering for them;
-     * {@code MixinSableLevelPlot_ChunkCache}).
+     * Test switch {@code -Dimmersive_portals_revamped.debug.readPlotBeforeLoad=true}: looks up every chunk of the
+     * destination plot before the ship is loaded there, as code in game may (it leaves vanilla's last-chunk cache
+     * answering for them; {@code MixinSableLevelPlot_ChunkCache}).
      */
-    private static final boolean READ_PLOT_BEFORE_LOAD = Boolean.getBoolean("ip_aeronautics.debug.readPlotBeforeLoad");
+    private static final boolean READ_PLOT_BEFORE_LOAD = IPRevampedIds.flag("debug.readPlotBeforeLoad");
 
     private static void readPlotChunks(ServerLevel level, ServerSubLevelContainer container, CompoundTag plotTag, int[] plot) {
         int logPlotSize = container.getLogPlotSize();

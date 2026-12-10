@@ -12,8 +12,8 @@ import qouteall.imm_ptl.core.platform_specific.IPRevampedClientEntry;
 import java.util.List;
 
 /**
- * Mod Menu (NeoForge Edition) lists only {@code ip_aeronautics} of our jar's five mod ids, as NeoForge's Mods list does
- * ({@code MixinModListScreen}).
+ * Mod Menu (NeoForge Edition) lists only {@code immersive_portals_revamped} of our jar's five mod ids, as NeoForge's
+ * Mods list does ({@code MixinModListScreen}).
  * <p>
  * Mod Menu builds its mods (list entries, the mod count on the Mods button) once, in its constructor, from
  * {@code ModList.getSortedMods()}. Its {@code [modproperties.modmenu]} table is read per jar, not per mod id, so

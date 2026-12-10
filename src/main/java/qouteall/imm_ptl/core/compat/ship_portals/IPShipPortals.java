@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
@@ -31,14 +32,15 @@ import java.util.UUID;
  * Sable present.
  * <p>
  * The switch is the config option {@code shipPortalMode}: off, limited (nether portals break past {@code shipPortalRangeChunks}
- * of link strain, {@link #linkStrain}) or unlimited. {@code -Dip_aeronautics.shipPortals=true|false|limited} overrides it
- * for the JVM; {@code /ip_aeronautics shipportals on|off|limited} changes the option and saves the config file.
- * Off is the behaviour before the feature: no portal can exist on a ship, and a lit portal assembled into a ship breaks
+ * of link strain, {@link #linkStrain}) or unlimited.
+ * -Dimmersive_portals_revamped.shipPortals=true|false|limited} overrides it for the JVM;
+ * {@code /immersive_portals_revamped shipportals on|off|limited} changes the option and saves the config file. Off is
+ * the behaviour before the feature: no portal can exist on a ship, and a lit portal assembled into a ship breaks
  * ({@code IPShipPortalAssemblyGuard}).
  */
 public final class IPShipPortals {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final String ENABLE_PROPERTY = "ip_aeronautics.shipPortals";
+    public static final String ENABLE_PROPERTY = IPRevampedIds.MOD_ID + ".shipPortals";
     private static final boolean SABLE = ModList.get().isLoaded("sable");
 
     private IPShipPortals() {
@@ -326,7 +328,7 @@ public final class IPShipPortals {
 
     /** @return the mode the JVM property asks for (true: unlimited, false: off, limited), null when it does not */
     public static IPGlobal.ShipPortalMode propertyOverride() {
-        final String value = System.getProperty(ENABLE_PROPERTY);
+        final String value = IPRevampedIds.property("shipPortals");
         if ("true".equalsIgnoreCase(value)) {
             return IPGlobal.ShipPortalMode.unlimited;
         }

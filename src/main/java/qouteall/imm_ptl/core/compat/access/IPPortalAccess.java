@@ -255,7 +255,7 @@ public final class IPPortalAccess {
         if (firstRefusalAboard(refused, portal)) {
             tell(refused, portal.getDestDim(), portal, message);
         }
-        final Component others = Component.translatable("ip_aeronautics.access.ship_refused", refused.getDisplayName(),
+        final Component others = Component.translatable("immersive_portals_revamped.access.ship_refused", refused.getDisplayName(),
             dimensionName(portal.getDestDim()));
         for (final ServerPlayer player : aboard) {
             if (player != refused && firstRefusalAboard(player, portal)) {
@@ -301,12 +301,12 @@ public final class IPPortalAccess {
     }
 
     static Component travelRefusedMessage(final ResourceKey<Level> target) {
-        return Component.translatable("ip_aeronautics.access.travel_refused", dimensionName(target));
+        return Component.translatable("immersive_portals_revamped.access.travel_refused", dimensionName(target));
     }
 
     /** What a closed target says when its listener gave no message. */
     public static Component closedMessage(final ResourceKey<Level> target) {
-        return Component.translatable("ip_aeronautics.access.closed", dimensionName(target));
+        return Component.translatable("immersive_portals_revamped.access.closed", dimensionName(target));
     }
 
     /**
@@ -476,7 +476,7 @@ public final class IPPortalAccess {
 
     private static Component dimensionName(final ResourceKey<Level> dimension) {
         final ResourceLocation id = dimension.location();
-        return Component.translatableWithFallback("ip_aeronautics.dimension." + id.getNamespace() + "." + id.getPath(),
+        return Component.translatableWithFallback("immersive_portals_revamped.dimension." + id.getNamespace() + "." + id.getPath(),
             id.toString());
     }
 }

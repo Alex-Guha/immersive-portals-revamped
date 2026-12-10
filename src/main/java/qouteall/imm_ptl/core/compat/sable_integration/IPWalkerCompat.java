@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * Let It Walk's walkers and ship moves into another plot.
@@ -66,7 +67,7 @@ public final class IPWalkerCompat {
     /** A note older than this is from a move that never reached the fix-up (it failed before). */
     private static final long NOTE_TICKS = 100;
     /** Test switch: leave walkers as Let It Walk alone leaves them, to show what the fix-up prevents. */
-    private static final boolean DISABLED = Boolean.getBoolean("ip_aeronautics.debug.noWalkerFix");
+    private static final boolean DISABLED = IPRevampedIds.flag("debug.noWalkerFix");
 
     private static volatile boolean resolved;
     private static volatile boolean usable;
@@ -231,8 +232,8 @@ public final class IPWalkerCompat {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug walker}): builds and assembles one of Let It Walk's demo walkers
-     * ({@code DemoWalkers.Type}, e.g. {@code built_spider}) at {@code at}, facing {@code facing}.
+     * Test hook ({@code /immersive_portals_revamped straddle debug walker}): builds and assembles one of Let It Walk's
+     * demo walkers ({@code DemoWalkers.Type}, e.g. {@code built_spider}) at {@code at}, facing {@code facing}.
      *
      * @return Let It Walk's own result line, or why nothing was built
      */
@@ -260,8 +261,8 @@ public final class IPWalkerCompat {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug walkerdrive <keys>}): every walker in {@code level} takes
-     * {@code keys} as a pilot's ({@code WalkerBrain.KEY_*}, gear in bits 8 to 10, bit 19 latches them as cruise).
+     * Test hook ({@code /immersive_portals_revamped straddle debug walkerdrive <keys>}): every walker in {@code level}
+     * takes {@code keys} as a pilot's ({@code WalkerBrain.KEY_*}, gear in bits 8 to 10, bit 19 latches them as cruise).
      *
      * @return the number of walkers
      */
@@ -289,7 +290,7 @@ public final class IPWalkerCompat {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug walkers}): one line per walker core on the ships of
+     * Test hook ({@code /immersive_portals_revamped straddle debug walkers}): one line per walker core on the ships of
      * {@code level}: its legs, how many of their joint anchors lie inside the plots of the ships they name (Sable
      * refuses a joint otherwise), and how many feet stand.
      */

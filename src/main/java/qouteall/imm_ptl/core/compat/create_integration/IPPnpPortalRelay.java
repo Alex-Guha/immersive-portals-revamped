@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.content.fluids.FluidPropagator;
@@ -61,8 +62,8 @@ import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 public final class IPPnpPortalRelay {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TAG = "[IPPnpRelay] ";
-    /** {@code -Dip_aeronautics.debug.portalPipes=true} also logs relay links. */
-    private static final boolean DEBUG = Boolean.getBoolean("ip_aeronautics.debug.portalPipes");
+    /** {@code -Dimmersive_portals_revamped.debug.portalPipes=true} also logs relay links. */
+    private static final boolean DEBUG = IPRevampedIds.flag("debug.portalPipes");
     /** What one pipe end holds for the far network to drain, in mB. */
     // Upstream (Pipes 'n Physics): CAPACITY and the holds below go with a coupled relay (docs/trackers/upstream-reports.md).
     static final int CAPACITY = 1000;

@@ -4,6 +4,7 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
@@ -125,8 +126,8 @@ final class IPStraddleController {
     private static final long GROUP_WAIT_TICKS = 100;
     /** Extra clip depth [blocks] for a ship waiting for the ships tied to it. */
     private static final double WAITING_EXTRA_DEPTH = 16.0;
-    /** Test switch: {@code -Dip_aeronautics.debug.refuseHandoff=true} refuses every straddle hand-off. */
-    private static final boolean DEBUG_REFUSE_HANDOFF = Boolean.getBoolean("ip_aeronautics.debug.refuseHandoff");
+    /** Test switch: {@code -Dimmersive_portals_revamped.debug.refuseHandoff=true} refuses every straddle hand-off. */
+    private static final boolean DEBUG_REFUSE_HANDOFF = IPRevampedIds.flag("debug.refuseHandoff");
 
     /**
      * @param dest the destination, or null for the portal's; @param map the map into it, or null for the portal's: a
@@ -1031,7 +1032,7 @@ final class IPStraddleController {
             return "its destination " + portal.getDestDim().location() + " is not loaded";
         }
         if (DEBUG_REFUSE_HANDOFF) {
-            return "hand-offs are switched off for testing (-Dip_aeronautics.debug.refuseHandoff)";
+            return "hand-offs are switched off for testing (-Dimmersive_portals_revamped.debug.refuseHandoff)";
         }
         if (IPShipPortalRules.decide(ship, portal) == IPShipPortalRules.Decision.REFUSE) {
             return "the portal does not let it through";

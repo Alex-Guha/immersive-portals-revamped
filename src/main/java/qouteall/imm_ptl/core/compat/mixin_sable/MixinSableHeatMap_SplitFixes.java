@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * Sable's split detection launches pieces that are still attached when a batch of removed blocks (a portal's blocks at
@@ -40,7 +41,7 @@ import java.util.List;
  * <li>When everything was cleared, {@code split()} keeps the largest group and rebuilds the block count from it, then
  * moving the other groups out subtracts their blocks a second time. The count is put back after each move.</li>
  * </ul>
- * {@code -Dip_aeronautics.stockSplits=true} leaves Sable's behaviour as it is (comparison runs).
+ * {@code -Dimmersive_portals_revamped.stockSplits=true} leaves Sable's behaviour as it is (comparison runs).
  */
 @Mixin(
     value = SubLevelHeatMapManager.class,
@@ -50,7 +51,7 @@ public abstract class MixinSableHeatMap_SplitFixes {
     @Unique
     private static final Logger ip_LOGGER = LogUtils.getLogger();
     @Unique
-    private static final boolean ip_STOCK = Boolean.getBoolean("ip_aeronautics.stockSplits");
+    private static final boolean ip_STOCK = IPRevampedIds.flag("stockSplits");
 
     @Shadow
     @Final

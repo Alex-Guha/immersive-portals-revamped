@@ -150,8 +150,8 @@ public final class IPShipRopeCompat {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug rope}): ties the rope holders at the two world positions (each
-     * resolved to a ship's plot when a ship covers it) with Aeronautics' own rope creation.
+     * Test hook ({@code /immersive_portals_revamped straddle debug rope}): ties the rope holders at the two world
+     * positions (each resolved to a ship's plot when a ship covers it) with Aeronautics' own rope creation.
      *
      * @return null on success, else why not
      */

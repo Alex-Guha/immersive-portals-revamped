@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
@@ -30,11 +31,11 @@ import qouteall.imm_ptl.core.render.context_management.PortalRendering;
  * frame (per level frame start, with that start's partial tick), what each Flywheel pass did with its embeddings
  * (cut, hidden, drawn whole, far half) and with its vanilla-drawn parts, and how far a copy of another dimension,
  * mapped through the portal, stands from the reference copy (the one in the player's dimension).
- * Off unless {@code -Dip_aeronautics.debug.trainTrace=true} (2.3.9).
+ * Off unless {@code -Dimmersive_portals_revamped.debug.trainTrace=true} (2.3.9).
  */
 public final class IPCreateCrossingTrace {
     private static final Logger LOGGER = LogUtils.getLogger();
-    static final boolean ENABLED = Boolean.getBoolean("ip_aeronautics.debug.trainTrace");
+    static final boolean ENABLED = IPRevampedIds.flag("debug.trainTrace");
     private static final int MAX_LINES = 15000;
     private static int failures;
 

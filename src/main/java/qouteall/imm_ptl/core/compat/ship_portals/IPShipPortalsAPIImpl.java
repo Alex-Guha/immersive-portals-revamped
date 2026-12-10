@@ -26,9 +26,10 @@ import java.util.function.BiConsumer;
 
 /**
  * The implementation of {@code iprevamped.api.IPShipPortalsAPI} (no promise: only the API class is one). A portal
- * mounted here is mounted as a portal on assembled blocks or by {@code /ip_aeronautics shipportals mount} is: its
- * cluster's holder gets an {@link IPShipPortalDriver} and is a holder of {@link IPShipPortalAnchors}, so every check of
- * ours ({@code isShipMounted}, {@code isCarriedBy}, straddling, rendering, one-step crossings, shattering) answers for it.
+ * mounted here is mounted as a portal on assembled blocks or by {@code /immersive_portals_revamped shipportals mount}
+ * is: its cluster's holder gets an {@link IPShipPortalDriver} and is a holder of {@link IPShipPortalAnchors}, so every
+ * check of ours ({@code isShipMounted}, {@code isCarriedBy}, straddling, rendering, one-step crossings, shattering)
+ * answers for it.
  */
 public final class IPShipPortalsAPIImpl {
     private static final Logger LOGGER = LogUtils.getLogger();

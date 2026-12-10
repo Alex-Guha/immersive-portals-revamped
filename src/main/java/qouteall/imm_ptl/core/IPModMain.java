@@ -31,6 +31,7 @@ import qouteall.imm_ptl.core.commands.PortalCommand;
 import qouteall.imm_ptl.core.commands.SubCommandArgumentType;
 import qouteall.imm_ptl.core.commands.TimingFunctionArgumentType;
 import qouteall.imm_ptl.core.compat.IPPortingLibCompat;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.debug.DebugUtil;
 import qouteall.imm_ptl.core.mc_utils.ServerTaskList;
 import qouteall.imm_ptl.core.miscellaneous.GcMonitor;
@@ -76,8 +77,8 @@ public class IPModMain {
         Helper.LOGGER.info("Immersive Portals Mod Initializing");
         // Immersive Aeronautics: which build this is, the version and the git tree of the source it was built from
         // (build.gradle): a test jar's name says which main it is built on, the tree names the exact code
-        LOGGER.info("[IPR] ip_aeronautics {}, source tree {}", O_O.getImmPtlVersionStr(),
-            net.neoforged.fml.ModList.get().getModContainerById("ip_aeronautics")
+        LOGGER.info("[IPR] immersive_portals_revamped {}, source tree {}", O_O.getImmPtlVersionStr(),
+            net.neoforged.fml.ModList.get().getModContainerById(IPRevampedIds.MOD_ID)
                 .map(mod -> String.valueOf(mod.getModInfo().getModProperties().get("source_tree")))
                 .orElse("unknown"));
 

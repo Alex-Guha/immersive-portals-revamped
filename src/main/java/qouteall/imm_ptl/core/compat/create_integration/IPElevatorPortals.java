@@ -35,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.mixin_create.IPControlledContraptionAccessor;
 import qouteall.imm_ptl.core.compat.mixin_create.IPElevatorColumnAccessor;
 import qouteall.imm_ptl.core.compat.mixin_create.IPLinearActuatorAccessor;
@@ -58,8 +59,11 @@ public final class IPElevatorPortals {
     /** A column link lasts this long after its last refresh. */
     private static final int LINK_TICKS = 40;
     private static final double EPS = 1.0e-4;
-    /** {@code -Dip_aeronautics.debug.elevatorTrace=true}: a line per running elevator with a shaft each second. */
-    private static final boolean TRACE = Boolean.getBoolean("ip_aeronautics.debug.elevatorTrace");
+    /**
+     * {@code -Dimmersive_portals_revamped.debug.elevatorTrace=true}: a line per running elevator with a shaft each
+     * second.
+     */
+    private static final boolean TRACE = IPRevampedIds.flag("debug.elevatorTrace");
 
     /** A far copy's place in the tables: the pulley it stands for, and past which portal of its chain. */
     record CopyKey(BlockPos pulley, int index) {
@@ -769,7 +773,7 @@ public final class IPElevatorPortals {
             new com.simibubi.create.content.contraptions.elevator.ElevatorFloorListPacket.RequestFloorList(copy));
     }
 
-    /** Test hook ({@code /ip_aeronautics straddle debug elevator}): a click on an elevator pulley. */
+    /** Test hook ({@code /immersive_portals_revamped straddle debug elevator}): a click on an elevator pulley. */
     public static boolean debugClick(final ServerLevel level, final BlockPos pos) {
         if (!(level.getBlockEntity(IPElevatorFrames.blockAt(level, pos)) instanceof ElevatorPulleyBlockEntity pulley)) {
             return false;
@@ -779,8 +783,9 @@ public final class IPElevatorPortals {
     }
 
     /**
-     * Test hook ({@code /ip_aeronautics straddle debug elevator <pulley> <floor>}): picks the {@code floor}-th floor from
-     * the bottom of the car's list, as the car's controls do. {@code pos} may be a world position over a ship's pulley.
+     * Test hook ({@code /immersive_portals_revamped straddle debug elevator <pulley> <floor>}): picks the
+     * {@code floor}-th floor from the bottom of the car's list, as the car's controls do. {@code pos} may be a world
+     * position over a ship's pulley.
      *
      * @return what was done, or null if there is no running elevator there
      */
