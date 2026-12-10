@@ -14,10 +14,13 @@ apply plugin: 'maven-publish'
 apply plugin: 'net.neoforged.gradle.userdev'
 apply plugin: 'net.neoforged.gradle.mixin'
 
-// The version only moves at a release (mod_version, tagged v<mod_version>). A build of a later commit gets
-// <mod_version>.<k>-main, k the commits of main since the tag, so no two jars share a name. A branch's jar names the
-// main it is built on: <mod_version>.<k>-<branch>.<N> for its N-th test jar (its own mod_version, used as it is),
-// <mod_version>.<k>-<branch>.dev for any other build, k counted at the branch's merge base with main.
+// The version only moves at a release (mod_version, tagged v<mod_version>). Two release lines: main (x.y.z) and, while
+// a trial runs, beta (x.y.z-beta once it has had a release of its own). A build of a later commit of a line gets
+// <x.y.z>.<k>-<line>, k the line's commits since the tag, so no two jars share a name. A branch's jar names the line
+// it is built on: <x.y.z>.<k>-<branch>.<N> for its N-th test jar (its own mod_version, used as it is),
+// <x.y.z>.<k>-<branch>.dev for any other build, k counted at the branch's merge base with its line. A branch's line
+// is git config branch.<branch>.ipaBase (main or beta), else beta when its mod_version is a beta release, else main.
+// Counted along first parents: the merge that ends a trial counts once, not with the line it brings in.
 // A build made before its commit (a release or merge being prepared) takes k from build/ipa/commits-since-release,
 // "<k> <tree>", written by the script preparing it: only while main's source is that tree, so every build of it gets
 // the same name, an IDE's own builds included, and a pin left by an abandoned prepare does nothing.
@@ -55,25 +58,29 @@ def sourceTree() {
     }
 }
 def buildVersion(String tree) {
-    if (!(mod_version ==~ /\d+\.\d+\.\d+/)) return mod_version
+    def release = mod_version =~ /^(\d+\.\d+\.\d+)(-beta)?$/
+    if (!release.matches()) return mod_version
+    def numbers = release.group(1)
     def branch = gitOutput('symbolic-ref', '--short', '-q', 'HEAD')
-    def onMain = branch == null || branch == 'main'
+    def line = branch in ['main', 'beta'] ? branch
+            : (branch ? gitOutput('config', '--get', "branch.${branch}.ipaBase") : null) ?: (release.group(2) ? 'beta' : 'main')
+    def onLine = branch == null || branch == line
     def pinned = null
     def pin = layout.buildDirectory.file('ipa/commits-since-release').get().asFile
-    if (onMain && tree != null && pin.isFile()) {
+    if (onLine && tree != null && pin.isFile()) {
         def fields = pin.text.trim().split(/\s+/)
         if (fields.length == 2 && fields[1] == tree) pinned = fields[0]
     }
-    // a branch's builds count main's commits only, up to where the branch left it (origin/main in a CI clone)
-    def base = onMain ? 'HEAD' : (gitOutput('merge-base', 'HEAD', 'main') ?: gitOutput('merge-base', 'HEAD', 'origin/main'))
-    def count = project.findProperty('commitsSinceRelease') ?: pinned ?: (base ? gitOutput('rev-list', '--count', "v${mod_version}..${base}") : null)
-    def suffix = onMain ? 'main' : "${branch.replace('/', '-')}.dev"
+    // a branch's builds count its line's commits only, up to where the branch left it (origin/<line> in a CI clone)
+    def base = onLine ? 'HEAD' : (gitOutput('merge-base', 'HEAD', line) ?: gitOutput('merge-base', 'HEAD', "origin/${line}"))
+    def count = project.findProperty('commitsSinceRelease') ?: pinned ?: (base ? gitOutput('rev-list', '--first-parent', '--count', "v${mod_version}..${base}") : null)
+    def suffix = onLine ? line : "${branch.replace('/', '-')}.dev"
     if (count == null) {
-        logger.warn("no tag v${mod_version} or main in this clone (shallow?): the jar is named ${mod_version}.0-${onMain ? 'dev' : suffix}")
-        return "${mod_version}.0-${onMain ? 'dev' : suffix}"
+        logger.warn("no tag v${mod_version} or ${line} in this clone (shallow?): the jar is named ${numbers}.0-${onLine ? 'dev' : suffix}")
+        return "${numbers}.0-${onLine ? 'dev' : suffix}"
     }
-    if (onMain && count.toInteger() == 0) return mod_version
-    return "${mod_version}.${count}-${suffix}"
+    if (onLine && count.toInteger() == 0) return mod_version
+    return "${numbers}.${count}-${suffix}"
 }
 def fullSourceTree = sourceTree()
 def builtFromTree = fullSourceTree?.take(12) ?: 'unknown'

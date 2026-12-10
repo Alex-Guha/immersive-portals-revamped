@@ -153,11 +153,11 @@ check_version() {
         [[ $name == v* ]] || { echo "not a version tag: nothing to check"; return 0; }
         [ "v$VERSION" = "$name" ] || { echo "the tag says ${name#v}"; return 1; }
     fi
-    if [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]]; then
         if [ $kind = tag ]; then
             grep -qE "^## \[$VERSION\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" changelog/*.md \
                 || { echo "changelog/ has no [$VERSION] - <date> entry"; return 1; }
-        elif [ "$name" = main ]; then
+        elif [ "$name" = main ] || [ "$name" = beta ]; then
             grep -qE "^## \[($VERSION|Unreleased Changes)\]" changelog/*.md \
                 || { echo "changelog/ has neither [$VERSION] nor [Unreleased Changes]"; return 1; }
         fi
@@ -170,7 +170,7 @@ check_version() {
             || { echo "the version names branch $named"; return 1; }
         return 0
     fi
-    echo "not x.y.z, x.y.z.k-<branch>.N or x.y.z.N-<branch>"
+    echo "not x.y.z, x.y.z-beta, x.y.z.k-<branch>.N or x.y.z.N-<branch>"
     return 1
 }
 

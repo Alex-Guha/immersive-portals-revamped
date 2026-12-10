@@ -1,5 +1,6 @@
 # The full headless regression suite: dedicated Minecraft servers run scripted scenarios on a test world, with our jar
-# and with stock physics, and each result is compared with the last green run on main. On every push of a branch (the
+# and with stock physics, and each result is compared with the last green run on main (on beta, for beta and the
+# branches made from it, once beta has a green run). On every push of a branch (the
 # newest commit of each branch; a newer push cancels a run still going) that changes more than text (README,
 # changelog, licensing, contributing notes, issue templates), and by hand (Actions, "Run workflow", with optional
 # suites or a test pattern). Only the Build workflow writes Gradle's cache: each job here writing its own copy of
@@ -47,6 +48,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       baseline: ${{ steps.baseline.outputs.run }}
+      line: ${{ steps.baseline.outputs.line }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -104,24 +106,35 @@ jobs:
             !build/libs/*-all.jar
           retention-days: 7
 
-      - name: The last green run on main
+      - name: The last green run on the line the push is on
         id: baseline
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # the newest green run whose full results are still kept: a narrowed run (suites, only) keeps its
-          # results under another name, so it never becomes the baseline
+          # the line: beta for beta itself and for a branch with commits of beta's that main lacks, else main
+          line=main
+          if [ "$GITHUB_REF_NAME" = beta ]; then
+            line=beta
+          elif git rev-parse -q --verify origin/beta > /dev/null \
+              && ! git merge-base --is-ancestor "$(git merge-base HEAD origin/beta)" origin/main; then
+            line=beta
+          fi
+          # the newest green run on that line (main when beta has none yet) whose full results are still kept: a
+          # narrowed run (suites, only) keeps its results under another name, so it never becomes the baseline
           run=
-          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow suite.yml --branch main --status success \
-              --limit 30 --json databaseId --jq '.[].databaseId'); do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?name=suite-results" \
-                --jq '.artifacts[] | select(.expired | not) | .id' | grep -q .; then
-              run=$id
-              break
-            fi
+          for branch in $line main; do
+            for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow suite.yml --branch "$branch" --status success \
+                --limit 30 --json databaseId --jq '.[].databaseId'); do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?name=suite-results" \
+                  --jq '.artifacts[] | select(.expired | not) | .id' | grep -q .; then
+                run=$id
+                break 2
+              fi
+            done
           done
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "baseline: ${run:-none yet}"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          echo "line: $line; baseline: ${run:-none yet}"
 
   shard:
     name: Shard ${{ matrix.shard }}
@@ -241,6 +254,8 @@ jobs:
         run: docs/scripts/suite-ci.py fetch-world
 
       - name: Compare, rerun failures, find the commit they start on
+        env:
+          LINE: ${{ needs.jar.outputs.line }}
         run: docs/scripts/suite-ci.py report
 
       # On main, a full run's results are the next run's baseline once the run is green

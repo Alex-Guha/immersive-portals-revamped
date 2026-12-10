@@ -1,5 +1,6 @@
 # Builds from a clean clone and runs the static checks (scripts/check.sh) on every push and pull request, and on every
-# release tag v<x.y.z>, where check.sh also requires mod_version to equal the tag and changelog/ to have its dated entry.
+# release tag, v<x.y.z> (main) or v<x.y.z>-beta (beta), where check.sh also requires mod_version to equal the tag and
+# changelog/ to have its dated entry.
 # The jar built here has no physics libraries and no Voxy compat, so it is never one to play with: releases are built
 # by the maintainer.
 name: Build
@@ -7,7 +8,7 @@ name: Build
 on:
   push:
     branches: ['**']
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta']
   pull_request:
 
 permissions:
