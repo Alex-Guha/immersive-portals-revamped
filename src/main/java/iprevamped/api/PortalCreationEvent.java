@@ -16,7 +16,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A frame is about to light into a portal: cancel to leave it unlit (the fire, or whatever lit it, stays as in an
+ * A frame is about to light into a portal: {@link #cancel} to leave it unlit (the fire, or whatever lit it, stays as in an
  * unfinished frame). Posted on the NeoForge bus, server side, once the frame has matched and before anything in the
  * world changes, for portals Immersive Portals generates: nether portals, and datapack portal generations (item use,
  * thrown items, ...). Not for {@code /portal} commands, the wand, or portals other mods make through code.
@@ -80,13 +80,20 @@ public final class PortalCreationEvent extends Event implements ICancellableEven
         return this.destination;
     }
 
-    /** What {@link #player()} is told, on the action bar; null for our generic message. */
-    public void setMessage(@Nullable final Component message) {
-        this.message = message;
+    /**
+     * Refuses, telling the player {@code message} on the action bar (null: our generic message). The first refusal's
+     * message stands; {@code setCanceled(true)} refuses with our generic message.
+     */
+    public void cancel(@Nullable final Component message) {
+        if (!this.isCanceled()) {
+            this.setCanceled(true);
+            this.message = message;
+        }
     }
 
+    /** The message of the refusal; null for our generic one, or when not refused. */
     @Nullable
     public Component message() {
-        return this.message;
+        return this.isCanceled() ? this.message : null;
     }
 }

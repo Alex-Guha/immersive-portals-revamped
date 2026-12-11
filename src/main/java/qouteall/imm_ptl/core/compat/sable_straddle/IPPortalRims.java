@@ -141,10 +141,10 @@ final class IPPortalRims {
      */
     static boolean wants(final Portal portal) {
         return ENABLED && !(portal instanceof BreakablePortalEntity) && !portal.getIsGlobal()
-                && IPStraddleController.carries(portal) && rimSetting(portal) != IPPortalShipSettings.Rim.NEVER;
+                && IPStraddleController.carries(portal) && rimSetting(portal) != iprevamped.api.IPPortalSettingsAPI.Rim.NEVER;
     }
 
-    private static IPPortalShipSettings.Rim rimSetting(final Portal portal) {
+    private static iprevamped.api.IPPortalSettingsAPI.Rim rimSetting(final Portal portal) {
         return IPPortalShipSettings.of(portal).rim();
     }
 
@@ -163,7 +163,7 @@ final class IPPortalRims {
         }
         final NoRim noRimYet = NO_RIM.get(portal.getUUID());
         if (sharesOpening(portal) || (noRimYet != null && tick < noRimYet.until() && noRimYet.stillAt(portal)
-                && rimSetting(portal) != IPPortalShipSettings.Rim.ALWAYS)) {
+                && rimSetting(portal) != iprevamped.api.IPPortalSettingsAPI.Rim.ALWAYS)) {
             return;
         }
         final IPShipPortalAnchors.Mount mount = IPShipPortalAnchors.mountFor(portal);
@@ -337,7 +337,7 @@ final class IPPortalRims {
             // opening it would stand off its edge everywhere but at four points
             return "its opening is not a rectangle";
         }
-        if (rimSetting(portal) == IPPortalShipSettings.Rim.ALWAYS) {
+        if (rimSetting(portal) == iprevamped.api.IPPortalSettingsAPI.Rim.ALWAYS) {
             return null; // its mod says it has no frame, whatever is around it
         }
         Vec3 origin = portal.getOriginPos();

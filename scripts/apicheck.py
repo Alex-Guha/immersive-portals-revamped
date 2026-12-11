@@ -5,7 +5,9 @@
     scripts/apicheck.py <old jar> <new jar>
 
 Prints what was removed or changed (a break for mods built against the old jar) and what was added. Only public and
-protected members of public classes count, records' constructors not (mods never construct our records). Exit status 1 when something was removed or changed, 2 on a usage error.
+protected members of public classes count; the constructors of records and of NeoForge events not (mods never
+construct those). A new abstract member of a class mods may implement (a listener interface) is a break too: their
+implementations lack it. Exit status 1 on a break, 2 on a usage error.
 JAVAP selects javap (default: javap on the PATH).
 """
 import os
@@ -15,6 +17,8 @@ import sys
 import zipfile
 
 PACKAGE = "iprevamped/api/"
+# classes whose constructors mods never call: we construct them and mods only read them
+OUTPUT_SUPERS = ("java.lang.Record", "net.neoforged.bus.api.Event")
 HEADER = re.compile(r"^(?P<mods>(?:[a-z]+ )*)(?P<kind>class|interface|enum|record|@interface) (?P<name>\S+?)(?:<.*?>)?"
                     r"(?: extends (?P<extends>.+?))?(?: implements (?P<implements>.+?))?(?: permits .+?)? \{$")
 
@@ -68,9 +72,10 @@ def api_of(jar):
             current = None
         elif current:
             member = line.strip()
-            # records are outputs mods never construct: a component added later changes only the constructor
-            is_record = api[current][0][2] == "java.lang.Record"  # javap shows a record as a class extending Record
-            if not (is_record and member.startswith(("public " + current + "(", "protected " + current + "("))):
+            # records and events are outputs mods never construct: a component or field added later changes only the
+            # constructor (javap shows a record as a class extending Record)
+            is_output = api[current][0][2] in OUTPUT_SUPERS
+            if not (is_output and member.startswith(("public " + current + "(", "protected " + current + "("))):
                 api[current][1].add(member)
     return api
 
@@ -93,7 +98,10 @@ def main():
         for member in sorted(members - new_members):
             broken.append(f"removed or changed {name}: {member}")
         for member in sorted(new_members - members):
-            added.append(f"{name}: {member}")
+            if " abstract " in f" {member} ":
+                broken.append(f"added an abstract member mods implementing {name} lack: {member}")
+            else:
+                added.append(f"{name}: {member}")
     for name in sorted(new.keys() - old.keys()):
         added.append(f"new {name}")
     for line in broken:

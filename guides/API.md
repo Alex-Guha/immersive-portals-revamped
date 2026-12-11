@@ -19,7 +19,7 @@ dependencies {
 }
 ```
 
-Our mod runs without Sable, and so does the API: a call that takes no Sable type (`IPShipCrossingAPI.addListener`, `IPShipPortalsAPI.carrierOf`, `IPStraddleRenderAPI.isDrawn(BlockEntity)`, the access and ray APIs) answers as for a world with no ships, so you need no Sable check of your own around those. Keep Sable's own types out of any class of yours that loads without it.
+Our mod runs without Sable, and so does the API: a call that takes no Sable type (`IPShipCrossingAPI.addListener`, `IPShipPortalsAPI.carrierOf`, `IPStraddleRenderAPI.isDrawn(BlockEntity)`, the access and ray APIs) answers as for a world with no ships, so you need no Sable check of your own around those. Keep Sable's own types out of any class of yours that loads without it: an `IPShipCrossingAPI.Listener` names `ServerSubLevel`, so implement it in a class loaded only with Sable.
 
 Declare us as optional in `neoforge.mods.toml` (mod id `immersive_portals_revamped` since 3.0; up to 2.x it was `ip_aeronautics`, which has no API), with the first release that has the API (see [changelog/](../changelog/)) as the lower bound:
 
@@ -46,12 +46,12 @@ Vec3 there = session == null ? worldPoint : session.map().mapPoint(worldPoint);
 
 `sessionsOf(ship)` lists them all. Works on the server and the client; ask again each tick rather than keeping a session.
 
-**`PortalMap`**: a map through a portal, scale included (`mapPoint`, `mapDirection`, `mapPose`, `unmap...`, `inverse`, `then`). `PortalMap.of(...)` rebuilds a saved one.
+**`PortalMap`**: a map through a portal, scale included (`mapPoint`, `mapDisplacement` for differences and velocities, `mapDirection` for normals and axes, `mapPose`, `unmap...`, `inverse`, `then`). Displacements are scaled and directions are not: mixing them up shows only at a portal of another scale. `PortalMap.of(portal)` gives a portal's map, `PortalMap.of(origin, dest, rotation, scale)` rebuilds a saved one.
 
 **`IPStraddleRenderAPI`** (client): a ship part way through a portal is drawn cut at the portal, its far half drawn again in the destination. Block entity renderers drawing into the buffer source they are given are cut for you; for the rest:
 
 - `isProjected(ship)` / `realPose(ship)`: while the ship is drawn in another world (its far half, or seen through a portal), `renderPose()` is the pose there; `realPose` is the one it really has.
-- `isDrawn(blockEntity)`: whether to draw a part that should show whole or not at all.
+- `isDrawn(blockEntity)`: whether to draw a part that should show whole or not at all; `isShipDrawn(ship)`: whether anything of the ship can be seen in this draw.
 - `clipped(blockEntity, poseStack, source)`: a buffer source cut the same way, for drawing outside the one you were given.
 - `clipPlanes(blockEntity, poseStack)`: the planes to cut at, for a part drawn with your own shader.
 
@@ -67,14 +67,14 @@ IPShipCrossingAPI.addListener(new IPShipCrossingAPI.Listener() {
 });
 ```
 
-`move.mapPoint(...)` maps a world position carried with the ship to where it ends up. `afterMoved` comes once per crossing, after every tied ship has moved. Ships tied by Sable's `getConnectionDependencies` or by a joint cross together; override `tieReach` if your ties hold ships further apart than their own size. Free physics objects (`BoxPhysicsObject` and the like) never cross; the Javadoc says how to carry one yourself.
+`move.mapPoint(...)` maps a world position carried with the ship to where it ends up (`mapDisplacement` and `mapDirection` for vectors; a portal of another scale resizes the ship). `afterMoved` comes once per crossing, after every tied ship has moved and taken its new size. Ships tied by Sable's `getConnectionDependencies` or by a joint cross together; override `tieReach` if your ties hold ships further apart than their own size. Free physics objects (`BoxPhysicsObject` and the like) never cross; the Javadoc says how to carry one yourself.
 
-**`ShipPortalCheckEvent`** (NeoForge bus): decide whether a ship may use a portal, each tick it is near one. `event.decide(REFUSE)` lets it rest half through but not cross; `IGNORE_PORTAL` makes the portal not exist for it. You can only make the answer stricter. Keep listeners cheap.
+**`ShipPortalCheckEvent`** (NeoForge bus): decide whether a ship may use a portal, each tick it is near one that our own rules let it use (it is not asked about a portal that already ignores ships, the ship's own portal, or one a player aboard is kept out of). `event.decide(ShipUse.REFUSE)` lets it rest half through but not cross; `ShipUse.IGNORE` makes the portal not exist for it. You can only make the answer stricter. Keep listeners cheap.
 
-**`IPShipViewersAPI`** (server): send your own packet about a block to everyone who sees it, players watching through a portal from another dimension included. `PacketDistributor.sendToPlayersTrackingChunk` misses those:
+**`IPPortalViewersAPI`** (server): send your own packet about a block to everyone who sees it, players watching through a portal from another dimension included. `PacketDistributor.sendToPlayersTrackingChunk` misses those:
 
 ```java
-IPShipViewersAPI.send(level, blockPos, new MyPayload(...));
+IPPortalViewersAPI.send(level, blockPos, new MyPayload(...));
 ```
 
 They get it tagged with the block's dimension: in the client handler, look the block up in `Minecraft.getInstance().level`, not `context.player().level()`. `playersSeeing(level, pos)` and `sendTo(player, level, payload)` are there for mods that keep their own list of recipients.
@@ -96,9 +96,9 @@ String refused = IPShipPortalsAPI.mount(portal, IPShipPortalsAPI.End.NEAR, ship,
 IPShipPortalsAPI.addShatterListener((portal, reason) -> { /* your portal is gone */ });
 ```
 
-`plotPos` and the axes are in the ship's plot (where its blocks are). `End.FAR` mounts the end the portal leads to. `mount` returns null when the portal is mounted, or the reason it couldn't be. `unmount`, `carrierOf` and `isShipMounted` do what they say.
+`plotPos` and the axes are in the ship's plot (where its blocks are). `End.FAR` mounts the end the portal leads to. `mount` returns null when the portal is mounted, or the reason it couldn't be (words for a log or a player: don't branch on them). `unmount` and `carrierOf` do what they say; `isShipMounted` is true when either end of the portal's cluster rides a ship.
 
-**`IPShipPortalSettings`**: what your portal is to ships, saved with the portal: `setShips` (`ALLOW`, `IGNORE`: ships pass as if it weren't there, `REFUSE`: they can rest half through but not cross), `setRim` (the invisible frame of portals in open air: `AUTO`, `ALWAYS`, `NEVER`) and `setMountable(false)` (stays off ships when the blocks under it are assembled). `shipsUsing(portal, asExit)` lists the ships part way through it, for a mod that waits before closing a portal. Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}`.
+**`IPPortalSettingsAPI`**: settings of your portal, saved with it: `setShips` (a `ShipUse`: `ALLOW`, `REFUSE`: ships can rest half through but not cross, `IGNORE`: they pass as if it weren't there), `setRim` (the invisible frame of portals in open air: `AUTO`, `ALWAYS`, `NEVER`) and `setMountable(false)` (stays off ships when the blocks under it are assembled). `IPStraddleAPI.shipsUsing(portal, asExit)` lists the ships part way through it, for a mod that waits before closing a portal. Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}`.
 
 **`IPPortalAccessAPI`**: keep entities out of portals and dimensions, for progress-gated packs and mods. Two NeoForge events (server side):
 
@@ -110,7 +110,7 @@ NeoForge.EVENT_BUS.addListener(PortalAccessQueryEvent.class, event -> {
 });
 ```
 
-`PortalAccessQueryEvent` is asked ahead (about once a second per player, for every dimension and the kinds of portal near them), so a closed portal is an empty frame to that player and they walk through it; keep listeners cheap and free of side effects. Its `PortalAccessTarget` is a dimension, or a kind of portal (destination, `portalTag`, stack side or not). `PortalCrossingEvent` is posted once at the actual crossing, with the portal, and may be cancelled (side effects are fine there, but the player has already started through and is put back once). Call `IPPortalAccessAPI.refresh(player)` when your state changes, rather than waiting for the next poll. `PortalCreationEvent` is posted when a frame is about to light (nether portals, datapack portal generations); cancel it to leave the frame unlit. NeoForge's `EntityTravelToDimensionEvent` is posted at our crossings too, so dimension-lock mods work unchanged. A ship about to start through a portal posts both for each player aboard (kind `SHIP_RIDER`); any cancel keeps the ship on this side. A ship with nobody aboard keeps to what its crew (the players last aboard) may do: the query is asked for those online, and the last answer of the crossing events while they were aboard is remembered with the ship, so no event is posted for a player who is not crossing.
+`PortalAccessQueryEvent` is asked ahead (about once a second per player, for every dimension and the kinds of portal near them), so a closed portal is an empty frame to that player and they walk through it; keep listeners cheap and free of side effects. Its `PortalAccessTarget` is a dimension, or a kind of portal (destination, `portalTag`, stack side or not). `PortalCrossingEvent` is posted once at the actual crossing, with the portal; `cancel(message)` refuses (side effects are fine there, but the player has already started through and is put back once). Where several listeners refuse, the first refusal's message is shown. Call `IPPortalAccessAPI.refresh(player)` when your state changes, rather than waiting for the next poll. `PortalCreationEvent` is posted when a frame is about to light (nether portals, datapack portal generations); `cancel(message)` leaves the frame unlit. NeoForge's `EntityTravelToDimensionEvent` is posted at our crossings too, so dimension-lock mods work unchanged. A ship about to start through a portal posts `PortalCrossingEvent` (kind `SHIP_RIDER`) and NeoForge's event for each player aboard; any cancel keeps the ship on this side. A ship with nobody aboard keeps to what its crew (the players last aboard) may do: the query is asked for those online, and the last answer of the crossing events while they were aboard is remembered with the ship, so no event is posted for a player who is not crossing.
 
 ## Pipes, cables and hoppers through portals
 

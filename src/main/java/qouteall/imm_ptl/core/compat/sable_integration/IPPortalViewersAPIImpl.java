@@ -21,13 +21,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Behind {@code iprevamped.api.IPShipViewersAPI}, and what our own compat uses for packets about a block seen through
+ * Behind {@code iprevamped.api.IPPortalViewersAPI}, and what our own compat uses for packets about a block seen through
  * a portal (rope strands, shield impacts). No promise: the API is the promise.
  */
-public final class IPShipViewersAPIImpl {
+public final class IPPortalViewersAPIImpl {
     private static final boolean SABLE = ModList.get().isLoaded("sable");
 
-    private IPShipViewersAPIImpl() {
+    private IPPortalViewersAPIImpl() {
     }
 
     /** The players tracking {@code pos}'s chunk, plus those who see it through a portal from another dimension. */

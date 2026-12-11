@@ -20,10 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaterniond;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalUtils;
-import qouteall.q_misc_util.my_util.DQuaternion;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -160,7 +158,7 @@ public final class IPPortalRays {
                 final BlockHitResult miss = BlockHitResult.miss(unfolded, Direction.getNearest(direction), BlockPos.containing(unfolded));
                 return new IPPortalRayAPI.Trace(List.copyOf(legs), current, miss, null, miss);
             }
-            fromSource = fromSource.then(mapOf(through));
+            fromSource = fromSource.then(PortalMap.of(through));
             legDirection = through.transformLocalVecNonScale(legDirection).normalize();
             legFrom = through.transformPoint(at).add(legDirection.scale(NUDGE));
             current = next;
@@ -203,11 +201,6 @@ public final class IPPortalRays {
         return PortalUtils.raytracePortals(level, from, to, true, portal -> portal.isVisible() && Math.abs(portal.getScale() - 1.0) < 1.0e-9)
                 .map(pair -> new PortalHit(pair.getFirst(), pair.getSecond().hitPos()))
                 .orElse(null);
-    }
-
-    static PortalMap mapOf(final Portal portal) {
-        final DQuaternion q = portal.getRotationD();
-        return PortalMap.of(portal.getOriginPos(), portal.getDestPos(), new Quaterniond(q.x, q.y, q.z, q.w), 1.0);
     }
 
     /** @return the level {@code dimension} names on {@code level}'s side; on a client only one IP has loaded */

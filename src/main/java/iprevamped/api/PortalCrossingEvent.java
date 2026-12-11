@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**
- * An entity is about to go through {@link #portal()}: cancel to keep it on this side. Posted on the NeoForge bus, server
+ * An entity is about to go through {@link #portal()}: {@link #cancel} to keep it on this side. Posted on the NeoForge bus, server
  * side, once per crossing, after {@link PortalAccessQueryEvent} found it open and before NeoForge's
  * {@code EntityTravelToDimensionEvent} (which we post too, for crossings into another dimension). Also for portals within
  * one dimension, which NeoForge's event cannot express.
@@ -61,13 +61,20 @@ public final class PortalCrossingEvent extends Event implements ICancellableEven
         return this.kind;
     }
 
-    /** What a refused player is told, on the action bar; null for our generic message. */
-    public void setMessage(@Nullable final Component message) {
-        this.message = message;
+    /**
+     * Refuses, telling the player {@code message} on the action bar (null: our generic message). The first refusal's
+     * message stands; {@code setCanceled(true)} refuses with our generic message.
+     */
+    public void cancel(@Nullable final Component message) {
+        if (!this.isCanceled()) {
+            this.setCanceled(true);
+            this.message = message;
+        }
     }
 
+    /** The message of the refusal; null for our generic one, or when not refused. */
     @Nullable
     public Component message() {
-        return this.message;
+        return this.isCanceled() ? this.message : null;
     }
 }

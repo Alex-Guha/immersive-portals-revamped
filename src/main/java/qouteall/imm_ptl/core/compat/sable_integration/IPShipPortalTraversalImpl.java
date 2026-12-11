@@ -288,7 +288,7 @@ public final class IPShipPortalTraversalImpl {
         }
 
         List<Portal> candidates = overlappingPortals(level, hull,
-            portal -> IPShipPortalRules.decide(sub, portal) != IPShipPortalRules.Decision.IGNORE && wanted.test(portal));
+            portal -> IPShipPortalRules.decide(sub, portal) != iprevamped.api.ShipUse.IGNORE && wanted.test(portal));
         if (candidates.isEmpty()) {
             SUPPRESSED_UNTIL_CLEAR.remove(shipId);
             STUCK_SINCE.remove(shipId);
@@ -333,7 +333,7 @@ public final class IPShipPortalTraversalImpl {
      */
     private static void moveThroughPortal(ServerLevel level, ServerLevel destLevel, ServerSubLevel sub, Portal portal, long tick) {
         UUID shipId = sub.getUniqueId();
-        if (IPShipPortalRules.decide(sub, portal) == IPShipPortalRules.Decision.REFUSE) {
+        if (IPShipPortalRules.decide(sub, portal) == iprevamped.api.ShipUse.REFUSE) {
             LOGGER.info("[IPShipPortal] ship {} is moving into {}, which does not let it through; crossing refused", shipId, portal);
             LAST_MOVE_TICK.put(shipId, tick);
             pushBackOutOfPortal(sub, portal);
@@ -400,7 +400,7 @@ public final class IPShipPortalTraversalImpl {
         LAST_MOVE_TICK.put(shipId, tick);
         SUPPRESSED_UNTIL_CLEAR.add(shipId);
         LAST_HULL_CENTER.remove(shipId);
-        IPSableBridge.Moved moved = IPSableBridge.moveThroughPortal(sub, level, destLevel, destPos, rotation);
+        IPSableBridge.Moved moved = IPSableBridge.moveThroughPortal(sub, level, destLevel, destPos, rotation, sizeFactor);
         if (moved == null) {
             LOGGER.warn("[IPShipPortal] move failed for ship {} (see above)", shipId);
         } else {
@@ -420,6 +420,8 @@ public final class IPShipPortalTraversalImpl {
             IPShipThroughPortalSync.onShipLeftDimension(level.getServer(), shipId, level.dimension());
             IPPhysicsStaffHooks.onShipMoved(level, destLevel, shipId, portal, moved);
         }
+        // after the resize, so the crossing listeners see the ship at its new size
+        IPShipCrossingHooks.afterMoved(level, destLevel, moved == null ? Map.of() : Map.of(shipId, moved.shift()), Set.of(shipId));
     }
 
     /**

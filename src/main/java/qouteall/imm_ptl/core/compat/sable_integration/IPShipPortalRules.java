@@ -4,8 +4,14 @@
 package qouteall.imm_ptl.core.compat.sable_integration;
 
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
+import iprevamped.api.ShipPortalCheckEvent;
+import iprevamped.api.ShipUse;
+import net.minecraft.Util;
+import net.neoforged.neoforge.common.NeoForge;
+import org.slf4j.LoggerFactory;
+import qouteall.imm_ptl.core.compat.IPPortalShipSettings;
 import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**
@@ -18,49 +24,36 @@ public final class IPShipPortalRules {
     /** Scales this close to 1 count as unscaled. */
     private static final double UNSCALED_EPSILON = 1.0E-4;
 
-    public enum Decision {
-        /** The ship may straddle the portal and cross it. */
-        ALLOW,
-        /** It may straddle the portal but not cross it: the crossing is refused and it is pushed back. */
-        REFUSE,
-        /** The portal does not exist for this ship: no session, and it passes the plane as in plain Sable. */
-        IGNORE
-    }
-
     private IPShipPortalRules() {
     }
 
     /**
-     * Whether {@code ship} may use {@code portal}. A ship that {@link #ignoresEveryPortal ignores every portal} ignores
-     * this one; otherwise the portal must {@link #takesShips take ships}, and a ship never goes through a portal it
-     * carries itself, at either end (docs/lessons/ship-mounted-portals.md), and every player aboard must be let through
- * ({@link IPShipAccess}). A portal set to refuse ships refuses it; then
-     * other mods are asked ({@code iprevamped.api.ShipPortalCheckEvent}), and can only make it stricter.
+     * Whether {@code ship} may use {@code portal} ({@link ShipUse#IGNORE}: no session, and it passes the plane as in
+     * plain Sable). A ship that {@link #ignoresEveryPortal ignores every portal} ignores this one; otherwise the portal
+     * must {@link #takesShips take ships}, a ship never goes through a portal it carries itself, at either end
+     * (docs/lessons/ship-mounted-portals.md), and every player aboard must be let through ({@link IPShipAccess}). Then
+     * the portal's own setting answers, and other mods are asked ({@link ShipPortalCheckEvent}), who can only make it
+     * stricter.
      */
-    public static Decision decide(final ServerSubLevel ship, final Portal portal) {
+    public static ShipUse decide(final ServerSubLevel ship, final Portal portal) {
         if (ignoresEveryPortal(ship) || !takesShips(portal) || IPShipPortalAnchors.isCarriedBy(portal, ship)) {
-            return Decision.IGNORE;
+            return ShipUse.IGNORE;
         }
         // access rules: every player aboard must be let through, or the portal is not there for the ship
         if (IPShipAccess.refusedAboard(ship, portal)) {
-            return Decision.IGNORE;
+            return ShipUse.IGNORE;
         }
-        final iprevamped.api.ShipPortalCheckEvent event = new iprevamped.api.ShipPortalCheckEvent(ship, portal, refusesShips(portal)
-                ? iprevamped.api.ShipPortalCheckEvent.Decision.REFUSE : iprevamped.api.ShipPortalCheckEvent.Decision.ALLOW);
+        final ShipPortalCheckEvent event = new ShipPortalCheckEvent(ship, portal, IPPortalShipSettings.of(portal).ships());
         try {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+            NeoForge.EVENT_BUS.post(event);
         } catch (final RuntimeException e) {
             if (!checkThrew) {
                 checkThrew = true;
-                org.slf4j.LoggerFactory.getLogger(IPShipPortalRules.class).error(
+                LoggerFactory.getLogger(IPShipPortalRules.class).error(
                         "[IPShipPortal] a mod's ShipPortalCheckEvent listener threw (logged once); the portal is used as our rules say", e);
             }
         }
-        return switch (event.decision()) {
-            case ALLOW -> Decision.ALLOW;
-            case REFUSE -> Decision.REFUSE;
-            case IGNORE_PORTAL -> Decision.IGNORE;
-        };
+        return event.decision();
     }
 
     private static boolean checkThrew;
@@ -84,7 +77,7 @@ public final class IPShipPortalRules {
     public static boolean takesShips(final Portal portal) {
         return portal.isTeleportable() && portal.getDestDim() != null && portal.getPortalShape().isPlanar()
                 && forEveryone(portal)
-                && qouteall.imm_ptl.core.compat.IPPortalShipSettings.of(portal).ships() != qouteall.imm_ptl.core.compat.IPPortalShipSettings.Ships.IGNORE
+                && IPPortalShipSettings.of(portal).ships() != ShipUse.IGNORE
                 && (isUnscaled(portal) || IPPymCompat.isLoaded() || IPStraddle.SCALED_IMAGES_TEST);
     }
 
@@ -93,16 +86,8 @@ public final class IPShipPortalRules {
      * alone, and the nil UUID makes it one for everything but players ({@code Portal.canTeleportEntity}). Ships take
      * the second kind, and pass the first as if it were not there, as other entities do.
      */
-    /**
-     * Whether ships may rest half through {@code portal} but not cross it (its mod's or a command's setting): the
-     * crossing is refused and the ship pushed back, as for a ship that does not fit on the far side.
-     */
-    public static boolean refusesShips(final Portal portal) {
-        return qouteall.imm_ptl.core.compat.IPPortalShipSettings.of(portal).ships() == qouteall.imm_ptl.core.compat.IPPortalShipSettings.Ships.REFUSE;
-    }
-
     private static boolean forEveryone(final Portal portal) {
-        return portal.specificPlayerId == null || net.minecraft.Util.NIL_UUID.equals(portal.specificPlayerId);
+        return portal.specificPlayerId == null || Util.NIL_UUID.equals(portal.specificPlayerId);
     }
 
     /**

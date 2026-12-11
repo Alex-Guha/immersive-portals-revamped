@@ -9,25 +9,18 @@ import qouteall.imm_ptl.core.portal.Portal;
 
 /**
  * Whether a ship may use a portal, asked on the NeoForge bus each tick for each ship near a portal (straddling, and
- * crossing in one step). Listeners must be cheap and have no side effects. Server thread only; posted after our own rules
- * (and the portal's {@link IPShipPortalSettings}), so a listener can only make the answer stricter.
+ * crossing in one step) that our own rules let the ship use: not for a portal that does not exist for the ship already
+ * (one that ignores ships, the ship's own portal, a player aboard kept out by an access rule, a held Create: Pocket Sized
+ * build). It starts at the portal's own setting ({@link IPPortalSettingsAPI#ships}) and a listener can only make it
+ * stricter. Listeners must be cheap and have no side effects. Server thread only.
  */
 public final class ShipPortalCheckEvent extends Event {
-    public enum Decision {
-        /** The ship may straddle and cross the portal. */
-        ALLOW,
-        /** It may rest half through but cannot cross: it is pushed back, as a ship that does not fit on the far side is. */
-        REFUSE,
-        /** The portal does not exist for this ship: it passes the plane as if there were no portal. */
-        IGNORE_PORTAL
-    }
-
     private final ServerSubLevel ship;
     private final Portal portal;
-    private Decision decision;
+    private ShipUse decision;
 
-    /** Posted by Immersive Portals Revamped; mods only listen. */
-    public ShipPortalCheckEvent(final ServerSubLevel ship, final Portal portal, final Decision initial) {
+    /** Posted by us; mods listen to it and never post it. */
+    public ShipPortalCheckEvent(final ServerSubLevel ship, final Portal portal, final ShipUse initial) {
         this.ship = ship;
         this.portal = portal;
         this.decision = initial;
@@ -41,14 +34,15 @@ public final class ShipPortalCheckEvent extends Event {
         return this.portal;
     }
 
-    public Decision decision() {
+    /** The answer so far: the strictest asked for. */
+    public ShipUse decision() {
         return this.decision;
     }
 
-    /** Asks for {@code decision}; the strictest asked for wins ({@code ALLOW} < {@code REFUSE} < {@code IGNORE_PORTAL}). */
-    public void decide(final Decision decision) {
-        if (decision.ordinal() > this.decision.ordinal()) {
-            this.decision = decision;
+    /** Asks for {@code use}; the strictest asked for wins ({@link ShipUse#isStricterThan}). */
+    public void decide(final ShipUse use) {
+        if (use.isStricterThan(this.decision)) {
+            this.decision = use;
         }
     }
 }

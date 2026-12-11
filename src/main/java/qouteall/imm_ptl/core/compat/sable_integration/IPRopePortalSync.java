@@ -26,7 +26,7 @@ public final class IPRopePortalSync {
 
     /** {@code base} plus the players in other dimensions that see the rope holder at {@code pos} through a portal. */
     public static List<ServerPlayer> withPortalViewers(ServerLevel level, BlockPos pos, List<ServerPlayer> base) {
-        return IPShipViewersAPIImpl.withPortalViewers(level, pos, base);
+        return IPPortalViewersAPIImpl.withPortalViewers(level, pos, base);
     }
 
     /** A packet sink to one player for something in {@code level}, dimension-tagged when the player is elsewhere. */

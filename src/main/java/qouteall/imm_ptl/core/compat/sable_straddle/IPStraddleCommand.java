@@ -63,8 +63,8 @@ public final class IPStraddleCommand {
                                         .then(Commands.literal("read").executes(IPStraddleCommand::readPlotPositions)))
                                 .then(Commands.literal("sessions").executes(IPStraddleCommand::listSessions))
                                 .then(Commands.literal("check")
-                                        .then(Commands.literal("ignore").executes(context -> setCheck(context, iprevamped.api.ShipPortalCheckEvent.Decision.IGNORE_PORTAL)))
-                                        .then(Commands.literal("refuse").executes(context -> setCheck(context, iprevamped.api.ShipPortalCheckEvent.Decision.REFUSE)))
+                                        .then(Commands.literal("ignore").executes(context -> setCheck(context, iprevamped.api.ShipUse.IGNORE)))
+                                        .then(Commands.literal("refuse").executes(context -> setCheck(context, iprevamped.api.ShipUse.REFUSE)))
                                         .then(Commands.literal("off").executes(context -> setCheck(context, null))))
                                 .then(Commands.literal("api")
                                         .then(Commands.literal("on").executes(context -> setApiLog(context, true)))
@@ -317,12 +317,12 @@ public final class IPStraddleCommand {
 
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     @org.jetbrains.annotations.Nullable
-    private static iprevamped.api.ShipPortalCheckEvent.Decision checkAnswer;
+    private static iprevamped.api.ShipUse checkAnswer;
     private static boolean checkRegistered;
 
     /** Test hook: answers every {@code iprevamped.api.ShipPortalCheckEvent} with {@code answer}, as a mod's listener would (null: no answer). */
     private static int setCheck(final CommandContext<CommandSourceStack> context,
-                                @org.jetbrains.annotations.Nullable final iprevamped.api.ShipPortalCheckEvent.Decision answer) {
+                                @org.jetbrains.annotations.Nullable final iprevamped.api.ShipUse answer) {
         checkAnswer = answer;
         if (answer != null && !checkRegistered) {
             checkRegistered = true;

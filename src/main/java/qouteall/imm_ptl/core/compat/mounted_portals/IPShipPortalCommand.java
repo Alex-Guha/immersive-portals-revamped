@@ -218,7 +218,7 @@ public final class IPShipPortalCommand {
         }
         int done = 0;
         for (final Portal portal : portals) {
-            final String refusal = mount ? IPShipPortalAnchors.mountCustom(portal) : IPShipPortalAnchors.unmountCustom(portal);
+            final String refusal = mount ? IPShipPortalAnchors.mountCustom(portal) : IPShipPortalAnchors.unmountCustom(portal, "unmounted by command");
             if (refusal != null) {
                 context.getSource().sendFailure(Component.literal("Portal " + portal.getUUID() + " not "
                         + (mount ? "mounted: " : "unmounted: ") + refusal));

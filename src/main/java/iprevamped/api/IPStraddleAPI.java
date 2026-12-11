@@ -3,12 +3,14 @@
  */
 package iprevamped.api;
 
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl;
+import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -88,6 +90,15 @@ public final class IPStraddleAPI {
      *                    fixed side): {@code logicalPose()} on the server, {@code renderPose()} on the client
      */
     public record Carriers(@Nullable UUID source, @Nullable UUID destination, PortalMap map) {
+    }
+
+    /**
+     * @return the ships part way through {@code portal} or its flipped twin now (including those waiting there for ships
+     * tied to them), and with {@code asExit} also those whose far half is at this end, through the portals leading back
+     * here. A mod can check this before closing a portal, if it wants to wait. Server only; empty without straddling.
+     */
+    public static List<ServerSubLevel> shipsUsing(final Portal portal, final boolean asExit) {
+        return IPStraddleAPIImpl.shipsUsing(portal, asExit);
     }
 
     /**

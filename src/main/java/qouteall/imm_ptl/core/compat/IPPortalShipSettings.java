@@ -5,6 +5,8 @@ package qouteall.imm_ptl.core.compat;
 
 import de.nick1st.imm_ptl.events.ReadPortalDataEvent;
 import de.nick1st.imm_ptl.events.WritePortalDataEvent;
+import iprevamped.api.IPPortalSettingsAPI.Rim;
+import iprevamped.api.ShipUse;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.common.NeoForge;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -24,12 +26,8 @@ import java.util.WeakHashMap;
 public final class IPPortalShipSettings {
     public static final String KEY = IPRevampedIds.MOD_ID;
 
-    public enum Ships { ALLOW, IGNORE, REFUSE }
-
-    public enum Rim { AUTO, ALWAYS, NEVER }
-
-    public record Settings(Ships ships, Rim rim, boolean mountable) {
-        public static final Settings DEFAULT = new Settings(Ships.ALLOW, Rim.AUTO, true);
+    public record Settings(ShipUse ships, Rim rim, boolean mountable) {
+        public static final Settings DEFAULT = new Settings(ShipUse.ALLOW, Rim.AUTO, true);
     }
 
     private static final Map<Portal, Settings> SETTINGS = new WeakHashMap<>();
@@ -79,7 +77,7 @@ public final class IPPortalShipSettings {
         }
         final CompoundTag ours = tag.getCompound(KEY);
         put(portal, new Settings(
-                parse(Ships.class, ours.getString("ships"), Ships.ALLOW),
+                parse(ShipUse.class, ours.getString("ships"), ShipUse.ALLOW),
                 parse(Rim.class, ours.getString("rim"), Rim.AUTO),
                 !ours.contains("mountable") || ours.getBoolean("mountable")));
     }
@@ -90,7 +88,7 @@ public final class IPPortalShipSettings {
             return;
         }
         final CompoundTag ours = new CompoundTag();
-        if (settings.ships() != Ships.ALLOW) {
+        if (settings.ships() != ShipUse.ALLOW) {
             ours.putString("ships", settings.ships().name().toLowerCase(Locale.ROOT));
         }
         if (settings.rim() != Rim.AUTO) {

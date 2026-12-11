@@ -141,10 +141,16 @@ check_hooks() {
 
 check_api() {
     need_build || return 1
-    local release dir url
-    # the nearest release tag behind this build (a release build compares with the one before it); test-jar tags have a -
+    local release beta dir url
+    # the nearest release behind this build (a release build compares with the one before it): a release (vX.Y.Z) or a
+    # beta release (vX.Y.Z-beta), whichever is fewer commits back; test-jar tags have other suffixes
     release=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' --exclude "v$BUILT" HEAD 2>/dev/null)
-    [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no release tag behind this build ($release): nothing to compare"; return 0; }
+    beta=$(git describe --tags --abbrev=0 --match 'v[0-9]*-beta' --exclude "v$BUILT" HEAD 2>/dev/null)
+    if [[ $beta =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta$ ]] && { [ -z "$release" ] \
+            || [ "$(git rev-list --count "$beta..HEAD")" -le "$(git rev-list --count "$release..HEAD")" ]; }; then
+        release=$beta
+    fi
+    [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]] || { echo "no release tag behind this build ($release): nothing to compare"; return 0; }
     if [ -z "$(git ls-tree -d "$release" src/main/java/iprevamped/api)" ]; then
         echo "$release has no iprevamped.api: nothing to compare"
         return 0
@@ -160,11 +166,13 @@ check_api() {
     echo "against $release:"
     python3 scripts/apicheck.py "$dir/mod.jar" "$JAR" | sed 's/^/  /'
     [ "${PIPESTATUS[0]}" -eq 0 ] && return 0
-    if git log --format='%s%n%b' "$release..HEAD" | grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE:'; then
-        echo "allowed: a commit since $release is marked breaking"
+    # only a commit that changed the API counts: one marked breaking for something else allows no API break
+    if git log --format='%s%n%b' "$release..HEAD" -- src/main/java/iprevamped/api \
+            | grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE:'; then
+        echo "allowed: a commit since $release that changes the API is marked breaking"
         return 0
     fi
-    echo "mark the commit breaking (type!: and a BREAKING CHANGE: footer), or keep the old members"
+    echo "mark the commit that changes the API breaking (type!: and a BREAKING CHANGE: footer), or keep the old members"
     return 1
 }
 

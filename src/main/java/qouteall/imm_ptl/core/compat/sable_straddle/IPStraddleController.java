@@ -1034,7 +1034,7 @@ final class IPStraddleController {
         if (DEBUG_REFUSE_HANDOFF) {
             return "hand-offs are switched off for testing (-Dimmersive_portals_revamped.debug.refuseHandoff)";
         }
-        if (IPShipPortalRules.decide(ship, portal) == IPShipPortalRules.Decision.REFUSE) {
+        if (IPShipPortalRules.decide(ship, portal) == iprevamped.api.ShipUse.REFUSE) {
             return "the portal does not let it through";
         }
         final Refusal last = REFUSALS.get(ship.getUniqueId());
@@ -1075,7 +1075,7 @@ final class IPStraddleController {
     private static List<Portal> nearbyPortals(final ServerLevel level, final ServerSubLevel ship, final AABB area) {
         final List<Portal> nearby = new ArrayList<>();
         for (final Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, area,
-                p -> IPShipPortalRules.decide(ship, p) != IPShipPortalRules.Decision.IGNORE
+                p -> IPShipPortalRules.decide(ship, p) != iprevamped.api.ShipUse.IGNORE
                         && IPShipPortalRules.straddlingCarries(p))) {
             if (portal instanceof final BreakablePortalEntity breakable && !breakable.isIntactNow()) {
                 LOGGER.info("[IPStraddle] ignoring and breaking {}: its portal blocks are no longer in place", portal);
@@ -1363,7 +1363,8 @@ final class IPStraddleController {
         IPShipThroughPortalSync.resendLastPose(handoff.level(), ship);
         final dev.ryanhcode.sable.companion.math.Pose3d sentPose = new dev.ryanhcode.sable.companion.math.Pose3d(ship.lastNetworkedPose());
         final dev.ryanhcode.sable.companion.math.Pose3d handoffPose = new dev.ryanhcode.sable.companion.math.Pose3d(ship.logicalPose());
-        final IPSableBridge.Moved moved = IPSableBridge.moveThroughPortal(ship, handoff.level(), dest, destPos, rotation, carried, travelling, true);
+        final IPSableBridge.Moved moved = IPSableBridge.moveThroughPortal(ship, handoff.level(), dest, destPos, rotation, carried, travelling, true,
+                isometry.isScaled() && IPPymCompat.isLoaded() ? isometry.scale() : 1.0);
         if (IPStraddleDebugTrace.ENABLED && moved != null) {
             final dev.ryanhcode.sable.companion.math.Pose3d mapped = isometry.mapPose(handoffPose);
             final dev.ryanhcode.sable.companion.math.Pose3dc arrived = moved.sub().logicalPose();

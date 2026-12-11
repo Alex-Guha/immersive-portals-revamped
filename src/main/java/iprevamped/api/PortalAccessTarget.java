@@ -36,13 +36,18 @@ public final class PortalAccessTarget {
         return new PortalAccessTarget(Objects.requireNonNull(dimension), null, false, true);
     }
 
-    /** Going through portals like {@code portal}: its destination, its tag, and whether it is a dimension stack side. */
+    /**
+     * Going through portals like {@code portal}: its destination, its tag, and whether it is a dimension stack side.
+     *
+     * @throws NullPointerException for a portal that leads nowhere yet ({@code getDestDim()} null)
+     */
     public static PortalAccessTarget of(final Portal portal) {
         return kind(portal.getDestDim(), portal.portalTag, portal instanceof VerticalConnectingPortal);
     }
 
     /** Going through portals into {@code destination} with tag {@code portalTag} (null for none), stack sides or not. */
-    public static PortalAccessTarget kind(final ResourceKey<Level> destination, @Nullable final String portalTag, final boolean stackSide) {
+    public static PortalAccessTarget kind(final ResourceKey<Level> destination, @Nullable final String portalTag,
+                                          final boolean stackSide) {
         return new PortalAccessTarget(Objects.requireNonNull(destination), portalTag, stackSide, false);
     }
 
@@ -84,7 +89,8 @@ public final class PortalAccessTarget {
 
     @Override
     public String toString() {
-        return "PortalAccessTarget[" + this.destination.location() + (this.anyPortal ? ", any portal" : ", tag " + this.portalTag
-                + (this.stackSide ? ", stack side" : "")) + "]";
+        return "PortalAccessTarget[" + this.destination.location() + (this.anyPortal ? ", any portal"
+                : (this.portalTag == null ? ", untagged" : ", tag " + this.portalTag) + (this.stackSide ? ", stack side" : ""))
+                + "]";
     }
 }

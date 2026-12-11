@@ -69,38 +69,37 @@ public final class IPSableBridge {
         return new AABB(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ());
     }
 
-    public static IPSableBridge.Moved moveThroughPortal(ServerSubLevel sub, ServerLevel srcLevel, ServerLevel dstLevel, Vec3 destPos, Quaterniond rotation) {
-        return moveThroughPortal(sub, srcLevel, dstLevel, destPos, rotation, null);
-    }
-
     /**
-     * Moves a ship to {@code dstLevel} with its pose position at {@code destPos} and its orientation premultiplied by
-     * {@code rotation} (null: unchanged). The ship arrives at rest, or with {@code carried} (a straddle hand-off: the ship
-     * keeps moving as it did, mapped through the portal).
+     * Moves a ship alone (the one-step crossing) to {@code dstLevel} with its pose position at {@code destPos}, its
+     * orientation premultiplied by {@code rotation} (null: unchanged); it arrives at rest. {@code sizeFactor} is the size
+     * the caller gives it on arrival, for the crossing listeners; the caller tells them once it has
+     * ({@link IPShipCrossingHooks#afterMoved}).
      */
-    public static IPSableBridge.Moved moveThroughPortal(
-        ServerSubLevel sub, ServerLevel srcLevel, ServerLevel dstLevel, Vec3 destPos, Quaterniond rotation, @Nullable Velocity carried
-    ) {
-        UUID shipId = sub.getUniqueId();
-        IPSableBridge.Moved moved = moveThroughPortal(sub, srcLevel, dstLevel, destPos, rotation, carried, Set.of(shipId), false);
+    public static IPSableBridge.Moved moveThroughPortal(ServerSubLevel sub, ServerLevel srcLevel, ServerLevel dstLevel, Vec3 destPos,
+                                                        Quaterniond rotation, double sizeFactor) {
+        IPSableBridge.Moved moved = moveThroughPortal(sub, srcLevel, dstLevel, destPos, rotation, null, Set.of(sub.getUniqueId()), false,
+            sizeFactor);
         if (moved != null) {
             IPShipJoints.shiftLoadedJoints(dstLevel, Map.of(moved.sub().getUniqueId(), moved.shift()));
         }
-        IPShipCrossingHooks.afterMoved(srcLevel, dstLevel, moved == null ? Map.of() : Map.of(shipId, moved.shift()), Set.of(shipId));
         return moved;
     }
 
     /**
-     * As {@link #moveThroughPortal(ServerSubLevel, ServerLevel, ServerLevel, Vec3, Quaterniond, Velocity)}, for a ship
-     * crossing together with the ships in {@code travelling} (which includes it): ropes between them are kept and travel
-     * with the ships ({@link IPShipRopeCompat}); the caller moves the others too and then fixes up their anchors.
+     * Moves a ship to {@code dstLevel} with its pose position at {@code destPos} and its orientation premultiplied by
+     * {@code rotation} (null: unchanged), arriving at rest or with {@code carried} (a straddle hand-off: the ship keeps
+     * moving as it did, mapped through the portal), for a ship crossing together with the ships in {@code travelling}
+     * (which includes it): ropes between them are kept and travel with the ships ({@link IPShipRopeCompat}); the caller
+     * moves the others too and then fixes up their anchors.
      *
-     * @param straddled the ship went through the portal straddling it (a hand-off): players standing next to it are
-     *                  not carried along ({@link IPShipRiderCarry#capture})
+     * @param straddled  the ship went through the portal straddling it (a hand-off): players standing next to it are
+     *                   not carried along ({@link IPShipRiderCarry#capture})
+     * @param sizeFactor the size the caller gives the ship on arrival (a portal of another scale), for the crossing
+     *                   listeners
      */
     public static IPSableBridge.Moved moveThroughPortal(
         ServerSubLevel sub, ServerLevel srcLevel, ServerLevel dstLevel, Vec3 destPos, Quaterniond rotation, @Nullable Velocity carried,
-        Set<UUID> travelling, boolean straddled
+        Set<UUID> travelling, boolean straddled, double sizeFactor
     ) {
         ServerSubLevelContainer srcContainer = SubLevelContainer.getContainer(srcLevel);
         ServerSubLevelContainer dstContainer = SubLevelContainer.getContainer(dstLevel);
@@ -112,7 +111,7 @@ public final class IPSableBridge {
         if (srcContainer != null && dstContainer != null) {
             // other mods' hooks first: their block entities save what they want carried before ours prepare the ship
             iprevamped.api.IPShipCrossingAPI.ShipMove move = IPShipCrossingHooks.any()
-                ? IPShipCrossingHooks.moveOf(sub, srcLevel, dstLevel, travelling, destPos, rotation) : null;
+                ? IPShipCrossingHooks.moveOf(sub, srcLevel, dstLevel, travelling, destPos, rotation, sizeFactor) : null;
             if (move != null) {
                 IPShipCrossingHooks.beforeMove(move);
             }

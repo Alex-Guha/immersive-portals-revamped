@@ -3,16 +3,22 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.PortalExtension;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -37,7 +43,7 @@ public final class IPStraddleAPIImpl {
     public static List<Session> sessionsOf(final SubLevel ship) {
         final List<Session> sessions = ship.getLevel().isClientSide() ? clientSessionsOf(ship) : serverSessionsOf(ship);
         if (sessions.size() > 1) {
-            sessions.sort(Comparator.comparing(session -> session.portal().toString()));
+            sessions.sort(Comparator.comparing(Session::portal));
         }
         return sessions;
     }
@@ -63,11 +69,11 @@ public final class IPStraddleAPIImpl {
 
     private static List<Session> clientSessionsOf(final SubLevel ship) {
         final List<Session> result = new ArrayList<>(1);
-        for (final qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions.Session session
-                : qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions.renderSessionsOf(ship)) {
+        for (final IPStraddleClientSessions.Session session
+                : IPStraddleClientSessions.renderSessionsOf(ship)) {
             result.add(new Session(session.portal(), session.destDim(), session.origin(), session.normal(),
                     session.axisW(), session.axisH(), session.halfW(), session.halfH(), session.map(),
-                    qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions.carriersOf(session)));
+                    IPStraddleClientSessions.carriersOf(session)));
         }
         return result;
     }
@@ -76,9 +82,9 @@ public final class IPStraddleAPIImpl {
      * The ships straddling {@code portal} or its flipped twin (waiting for their group included), and with
      * {@code asExit} also those whose far half is at it (sessions of its reverse or parallel portal). Server only.
      */
-    public static List<dev.ryanhcode.sable.sublevel.ServerSubLevel> shipsUsing(final Portal portal, final boolean asExit) {
-        final qouteall.imm_ptl.core.portal.PortalExtension links = qouteall.imm_ptl.core.portal.PortalExtension.get(portal);
-        final java.util.Set<UUID> faces = new java.util.HashSet<>();
+    public static List<ServerSubLevel> shipsUsing(final Portal portal, final boolean asExit) {
+        final PortalExtension links = PortalExtension.get(portal);
+        final Set<UUID> faces = new HashSet<>();
         faces.add(portal.getUUID());
         if (links.flippedPortalId != null) {
             faces.add(links.flippedPortalId);
@@ -91,7 +97,7 @@ public final class IPStraddleAPIImpl {
                 faces.add(links.parallelPortalId);
             }
         }
-        final java.util.LinkedHashSet<dev.ryanhcode.sable.sublevel.ServerSubLevel> ships = new java.util.LinkedHashSet<>();
+        final LinkedHashSet<ServerSubLevel> ships = new LinkedHashSet<>();
         IPStraddleSessions.forEach(session -> {
             if (faces.contains(session.key.portal()) && !session.ship.isRemoved()) {
                 ships.add(session.ship);

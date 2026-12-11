@@ -119,8 +119,7 @@ final class IPAccessRuleBook {
             event.generation() == null ? null : event.generation().toString(), false);
         for (final IPAccessRule rule : loaded) {
             if (rule.gatesCreate() && rule.matches(target, event.level().dimension(), server) && closesFor(rule, event.player(), server)) {
-                event.setCanceled(true);
-                event.setMessage(rule.message());
+                event.cancel(rule.message());
                 return;
             }
         }

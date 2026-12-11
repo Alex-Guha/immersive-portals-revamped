@@ -47,7 +47,10 @@ public final class IPShipCrossingAPI {
         default void beforeMove(ShipMove move) {
         }
 
-        /** Every ship of a crossing has loaded in the destination, or failed ({@code stayed}). Called for a ship crossing alone too. */
+        /**
+         * Every ship of a crossing has loaded in the destination, or failed ({@code stayed}), and has its new size (a
+         * portal of another scale resizes what goes through). Called for a ship crossing alone too.
+         */
         default void afterMoved(GroupMoved moved) {
         }
 
@@ -76,7 +79,8 @@ public final class IPShipCrossingAPI {
      * @param travelling the ships crossing with it, itself included; a partner not in it stays behind (break the tie now).
      *                   Always the ship alone when ships cross in one step instead of straddling
      * @param oldPose    its pose now
-     * @param newPose    its pose after the move, in its present plot's terms
+     * @param newPose    its pose after the move, in its present plot's terms, at its new size when the portal is of
+     *                   another scale (the ship takes it on arrival)
      */
     public record ShipMove(ServerSubLevel ship, ServerLevel source, ServerLevel destination, Set<UUID> travelling,
                            Pose3dc oldPose, Pose3dc newPose) {
@@ -85,9 +89,17 @@ public final class IPShipCrossingAPI {
             return this.newPose.transformPosition(this.oldPose.transformPositionInverse(worldPoint));
         }
 
-        /** @return a world direction or velocity carried with the ship, in the destination */
-        public Vec3 mapVec(final Vec3 worldVec) {
-            return this.newPose.transformNormal(this.oldPose.transformNormalInverse(worldVec));
+        /**
+         * @return a displacement carried with the ship (the difference of two world points, a linear velocity), in the
+         * destination: turned, and scaled when the ship changes size
+         */
+        public Vec3 mapDisplacement(final Vec3 displacement) {
+            return this.mapPoint(displacement).subtract(this.mapPoint(Vec3.ZERO));
+        }
+
+        /** @return a direction carried with the ship (a normal, an axis, an angular velocity), in the destination: turned only */
+        public Vec3 mapDirection(final Vec3 direction) {
+            return this.newPose.transformNormal(this.oldPose.transformNormalInverse(direction));
         }
     }
 
@@ -103,11 +115,8 @@ public final class IPShipCrossingAPI {
 
     /** Adds {@code listener}; without Sable there are no crossings, and it is never called. */
     public static void addListener(final Listener listener) {
-        if (SABLE) {
+        if (SableCheck.LOADED) {
             IPShipCrossingHooks.addListener(listener);
         }
     }
-
-    /** Without Sable no ship exists: the calls a mod may make without it answer as for a world with no ships. */
-    private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 }

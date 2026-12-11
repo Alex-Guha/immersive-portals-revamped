@@ -1168,9 +1168,13 @@ public final class IPShipPortalAnchors {
         return best;
     }
 
-    /** Ends a custom portal's mount by command, at both ends: it stays where it is now. @return null when done, else why not */
+    /**
+     * Ends a custom portal's mount at both ends, for {@code why} (for the log): it stays where it is now.
+     *
+     * @return null when done, else why not
+     */
     @Nullable
-    public static String unmountCustom(final Portal portal) {
+    public static String unmountCustom(final Portal portal, final String why) {
         final Portal holder = portal.getAnimationHolder();
         if (holder == null || !isHolder(holder)) {
             return "it is not mounted on a ship";
@@ -1180,7 +1184,7 @@ public final class IPShipPortalAnchors {
         }
         for (final boolean thisSide : SIDES) {
             if (driverOf(holder, thisSide) != null) {
-                detach(holder, thisSide, new End(holder, thisSide).worldState(), null, "unmounted by command");
+                detach(holder, thisSide, new End(holder, thisSide).worldState(), null, why);
             }
         }
         return null;

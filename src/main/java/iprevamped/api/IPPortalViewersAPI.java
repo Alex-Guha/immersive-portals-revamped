@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import qouteall.imm_ptl.core.compat.sable_integration.IPShipViewersAPIImpl;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalViewersAPIImpl;
 
 import java.util.List;
 
@@ -27,8 +27,8 @@ import java.util.List;
  * one-off packet. Keep lasting state in block entity data.</li>
  * </ul>
  */
-public final class IPShipViewersAPI {
-    private IPShipViewersAPI() {
+public final class IPPortalViewersAPI {
+    private IPPortalViewersAPI() {
     }
 
     /**
@@ -37,12 +37,12 @@ public final class IPShipViewersAPI {
      * a ship
      */
     public static List<ServerPlayer> playersSeeing(final ServerLevel level, final BlockPos pos) {
-        return IPShipViewersAPIImpl.playersSeeing(level, pos);
+        return IPPortalViewersAPIImpl.playersSeeing(level, pos);
     }
 
     /** Sends {@code payload} to {@link #playersSeeing}, dimension-tagged for those in other dimensions. */
     public static void send(final ServerLevel level, final BlockPos pos, final CustomPacketPayload payload) {
-        IPShipViewersAPIImpl.send(level, pos, payload);
+        IPPortalViewersAPIImpl.send(level, pos, payload);
     }
 
     /**
@@ -50,6 +50,6 @@ public final class IPShipViewersAPI {
      * dimension: for a mod that keeps its own list of players (from {@link #playersSeeing} or otherwise).
      */
     public static void sendTo(final ServerPlayer player, final ServerLevel level, final CustomPacketPayload payload) {
-        IPShipViewersAPIImpl.sendTo(player, level, payload);
+        IPPortalViewersAPIImpl.sendTo(player, level, payload);
     }
 }

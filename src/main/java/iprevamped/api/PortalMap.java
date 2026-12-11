@@ -10,6 +10,7 @@ import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalIsometry;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalSimilarity;
+import qouteall.imm_ptl.core.portal.Portal;
 
 /**
  * The map of a portal from one space into another, scale included: {@code p -> dest + k R (p - origin)}, as Immersive
@@ -45,6 +46,14 @@ public final class PortalMap {
         }
         return new PortalMap(new IPPortalSimilarity(new IPPortalIsometry(origin, dest,
                 new Quaterniond(rotation).normalize()), scale));
+    }
+
+    /**
+     * The map of {@code portal}, what Immersive Portals' {@code Portal.transformPoint} does: from the portal's side into
+     * its destination, scale included.
+     */
+    public static PortalMap of(final Portal portal) {
+        return new PortalMap(IPPortalSimilarity.of(portal));
     }
 
     /** A point of the source space; {@link #dest()} is where it goes. */
@@ -154,11 +163,6 @@ public final class PortalMap {
     public String toString() {
         return "PortalMap[origin=" + this.origin() + ", dest=" + this.dest() + ", rotation=" + this.map.rotation()
                 + ", scale=" + this.scale() + "]";
-    }
-
-    /** For our own code: the internal form. Not part of the API. */
-    IPPortalSimilarity internal() {
-        return this.map;
     }
 
     /** For our own code: wraps an internal map. Not part of the API. */

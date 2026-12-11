@@ -9,6 +9,7 @@ import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleRender;
 
 import java.util.ArrayList;
@@ -34,9 +35,6 @@ public final class IPStraddleRenderAPI {
     private IPStraddleRenderAPI() {
     }
 
-    /** Without Sable no ship exists: the calls a mod may make without it answer as for a world with no ships. */
-    private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
-
     /**
      * @return whether {@code ship} is being drawn now in a world other than its own: as the far half of a portal it
      * straddles, or inside a portal's view. While it is, {@code renderPose()} is the pose in the world being drawn.
@@ -57,7 +55,7 @@ public final class IPStraddleRenderAPI {
      * @return false when nothing of {@code ship} can be seen in the draw happening now (in some portal views only a sliver
      * along the portal would be left of it): skip drawing it at all
      */
-    public static boolean isDrawn(final ClientSubLevel ship) {
+    public static boolean isShipDrawn(final ClientSubLevel ship) {
         return !IPStraddleRender.rejectsInPortalPass(ship);
     }
 
@@ -67,17 +65,18 @@ public final class IPStraddleRenderAPI {
      * parts that should show whole or not at all
      */
     public static boolean isDrawn(final BlockEntity blockEntity) {
-        return !SABLE || IPStraddleRender.keepsByCentre(blockEntity);
+        return !SableCheck.LOADED || IPStraddleRender.keepsByCentre(blockEntity);
     }
 
     /**
      * @return {@code source} with what goes through it clipped on the CPU at the cut of {@code blockEntity}'s straddling
-     * ship and, for a block on a ship in a portal view, at the portal: for a renderer drawing into a buffer source other than the one {@code render} was
-     * given. {@code poseStack} is the block entity's (its block's corner at the origin); returns {@code source} itself
-     * when nothing is cut
+     * ship and, for a block on a ship in a portal view, at the portal: for a renderer drawing into a buffer source other
+     * than the one {@code render} was given. {@code poseStack} is the block entity's (its block's corner at the origin);
+     * returns {@code source} itself when nothing is cut
      */
-    public static MultiBufferSource clipped(final BlockEntity blockEntity, final PoseStack poseStack, final MultiBufferSource source) {
-        return SABLE ? IPStraddleRender.clippingSource(blockEntity, poseStack, source, true, true) : source;
+    public static MultiBufferSource clipped(final BlockEntity blockEntity, final PoseStack poseStack,
+                                            final MultiBufferSource source) {
+        return SableCheck.LOADED ? IPStraddleRender.clippingSource(blockEntity, poseStack, source, true, true) : source;
     }
 
     /**
@@ -89,13 +88,14 @@ public final class IPStraddleRenderAPI {
      * @return 0 to 2 planes; empty when nothing is cut
      */
     public static List<ClipPlane> clipPlanes(final BlockEntity blockEntity, final PoseStack poseStack) {
-        if (!SABLE) {
+        if (!SableCheck.LOADED) {
             return List.of();
         }
-        final List<org.joml.Vector3f[]> planes = IPStraddleRender.immediateClipPlanes(blockEntity, poseStack);
+        final List<Vector3f[]> planes = IPStraddleRender.immediateClipPlanes(blockEntity, poseStack);
         final List<ClipPlane> result = new ArrayList<>(planes.size());
-        for (final org.joml.Vector3f[] plane : planes) {
-            result.add(new ClipPlane(new Vec3(plane[1].x, plane[1].y, plane[1].z), new Vec3(plane[0].x, plane[0].y, plane[0].z)));
+        for (final Vector3f[] plane : planes) {
+            result.add(new ClipPlane(new Vec3(plane[1].x, plane[1].y, plane[1].z),
+                    new Vec3(plane[0].x, plane[0].y, plane[0].z)));
         }
         return result;
     }

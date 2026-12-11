@@ -23,6 +23,9 @@ import java.util.UUID;
  * destination. Each end rides at most one ship; the other may be fixed in the world, or ride another ship, or the same
  * one. Mount each end that rides a ship once, with its pose in the ship's plot (what a block on the ship knows, which
  * does not drift as the ship moves).
+ * <p>
+ * Reasons ({@link #mount}'s, {@link #unmount}'s, {@link ShatterListener}'s) are words for a log or a player, which may
+ * change: don't branch on them. To know beforehand whether a mount can work, check {@link IPRevampedAPI#areShipPortalsOn}.
  */
 public final class IPShipPortalsAPI {
     private IPShipPortalsAPI() {
@@ -41,8 +44,9 @@ public final class IPShipPortalsAPI {
      * told with the portal. Mounting an end again moves it to the new ship or pose.
      *
      * @param plotPos         the centre of that end in the carrier's plot
-     * @param plotOrientation that end's orientation in the carrier's plot, as Immersive Portals gives orientations (the
-     *                        portal faces positive Z in its local frame: {@code PortalManipulation.getPortalOrientationQuaternion(axisW, axisH)})
+     * @param plotOrientation that end's orientation in the carrier's plot, in Immersive Portals' own type for portal
+     *                        orientations (the portal faces positive Z in its local frame:
+     *                        {@code PortalManipulation.getPortalOrientationQuaternion(axisW, axisH)})
      * @return null when mounted; otherwise why not, in words for a log or a player: ship-mounted portals are off, the
      * portal has a frame of blocks (those go onto ships with their frame when the ship is assembled), it is a global
      * portal, it or the ship is removed, the ship is a held Create: Pocket Sized build, or the ship is not in that end's
@@ -62,16 +66,22 @@ public final class IPShipPortalsAPI {
      */
     @Nullable
     public static String unmount(final Portal portal) {
-        return SABLE ? IPShipPortalsAPIImpl.unmount(portal) : "it is not mounted (Sable is not installed)";
+        return SableCheck.LOADED ? IPShipPortalsAPIImpl.unmount(portal) : "it is not mounted (Sable is not installed)";
     }
 
-    /** @return the UUID of the ship carrying {@code end} of {@code portal}'s cluster, or null when it is fixed in the world; server and client */
+    /**
+     * @return the UUID of the ship carrying {@code end} of {@code portal}'s cluster, or null when it is fixed in the
+     * world; server and client
+     */
     @Nullable
     public static UUID carrierOf(final Portal portal, final End end) {
-        return SABLE ? IPShipPortalsAPIImpl.carrierOf(portal, end == End.NEAR) : null;
+        return SableCheck.LOADED ? IPShipPortalsAPIImpl.carrierOf(portal, end == End.NEAR) : null;
     }
 
-    /** @return whether the end of its cluster that {@code portal} is on rides a ship; server and client */
+    /**
+     * @return whether either end of {@code portal}'s cluster rides a ship (then the portal moves, or leads somewhere that
+     * moves); server and client. Which end, and which ship: {@link #carrierOf}
+     */
     public static boolean isShipMounted(final Portal portal) {
         return IPShipPortals.isShipMounted(portal);
     }
@@ -88,13 +98,13 @@ public final class IPShipPortalsAPI {
         void shattered(Portal portal, String reason);
     }
 
-    /** Adds a listener for every cluster mounted on a ship that is shattered, the mod's own and others'. One that throws is logged once. */
+    /**
+     * Adds a listener for every cluster mounted on a ship that is shattered, the mod's own and others'. One that throws
+     * is logged once.
+     */
     public static void addShatterListener(final ShatterListener listener) {
-        if (SABLE) {
-            IPShipPortalsAPIImpl.addShatterListener(listener::shattered);
+        if (SableCheck.LOADED) {
+            IPShipPortalsAPIImpl.addShatterListener(listener);
         }
     }
-
-    /** Without Sable no ship exists: the calls a mod may make without it answer as for a world with no ships. */
-    private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 }

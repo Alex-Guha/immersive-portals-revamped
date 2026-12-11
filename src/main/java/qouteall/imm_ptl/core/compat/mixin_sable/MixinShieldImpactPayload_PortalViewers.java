@@ -3,7 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_sable;
 
-import iprevamped.api.IPShipViewersAPI;
+import iprevamped.api.IPPortalViewersAPI;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /**
  * Shield Generators sends a shield impact (the flash and ripple on the field) to the players tracking the generator's
  * chunk, raw. For a generator on a ship that is a plot chunk of the ship's dimension, so a player who sees the ship
- * through a portal never got it, or got it applied to their own world. Here it goes out through {@link IPShipViewersAPI}
+ * through a portal never got it, or got it applied to their own world. Here it goes out through {@link IPPortalViewersAPI}
  * (as another mod would send it), so it also reaches the players who see the generator through a portal,
  * dimension-tagged; the client handler reads the redirected world ({@code MixinShieldImpactPayload_RedirectedLevel}).
  */
@@ -30,6 +30,6 @@ public class MixinShieldImpactPayload_PortalViewers {
             PacketDistributor.sendToPlayersTrackingChunk(level, chunk, payload, more);
             return;
         }
-        IPShipViewersAPI.send(level, chunk.getWorldPosition(), payload);
+        IPPortalViewersAPI.send(level, chunk.getWorldPosition(), payload);
     }
 }

@@ -5,6 +5,7 @@ package qouteall.imm_ptl.core.compat.mounted_portals;
 
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import iprevamped.api.IPShipPortalsAPI;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -22,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
 
 /**
  * The implementation of {@code iprevamped.api.IPShipPortalsAPI} (no promise: only the API class is one). A portal
@@ -33,9 +33,9 @@ import java.util.function.BiConsumer;
  */
 public final class IPShipPortalsAPIImpl {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final List<BiConsumer<Portal, String>> SHATTER_LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<IPShipPortalsAPI.ShatterListener> SHATTER_LISTENERS = new CopyOnWriteArrayList<>();
     /** Listeners that threw once: logged once each, then still called. */
-    private static final Set<BiConsumer<Portal, String>> THREW = new HashSet<>();
+    private static final Set<IPShipPortalsAPI.ShatterListener> THREW = new HashSet<>();
 
     private IPShipPortalsAPIImpl() {
     }
@@ -90,30 +90,24 @@ public final class IPShipPortalsAPIImpl {
     /** Takes both ends of {@code portal}'s cluster off their ships, leaving them where they are. @return null, or why not */
     @Nullable
     public static String unmount(final Portal portal) {
-        return IPShipPortalAnchors.unmountCustom(portal);
+        return IPShipPortalAnchors.unmountCustom(portal, "unmounted by a mod");
     }
 
     /** @return the ship carrying the end of {@code portal}'s cluster that {@code portal} is on ({@code nearEnd}) or its far end, or null */
     @Nullable
     public static UUID carrierOf(final Portal portal, final boolean nearEnd) {
-        final Portal holder = portal.getAnimationHolder();
-        if (holder == null) {
-            return null;
-        }
-        final IPShipPortalDriver driver = IPShipPortalAnchors.driverOf(holder,
-                nearEnd == IPShipPortalAnchors.isHolderSide(portal, holder));
-        return driver == null ? null : driver.carrier;
+        return nearEnd ? IPShipPortals.ownSideCarrier(portal) : IPShipPortals.farSideCarrier(portal);
     }
 
-    public static void addShatterListener(final BiConsumer<Portal, String> listener) {
+    public static void addShatterListener(final IPShipPortalsAPI.ShatterListener listener) {
         SHATTER_LISTENERS.add(listener);
     }
 
     /** Tells the listeners that the cluster of {@code portal}, mounted on a ship, is shattered for {@code reason}. */
     static void fireShattered(final Portal portal, final String reason) {
-        for (final BiConsumer<Portal, String> listener : new ArrayList<>(SHATTER_LISTENERS)) {
+        for (final IPShipPortalsAPI.ShatterListener listener : SHATTER_LISTENERS) {
             try {
-                listener.accept(portal, reason);
+                listener.shattered(portal, reason);
             } catch (final RuntimeException e) {
                 if (THREW.add(listener)) {
                     LOGGER.error("[IPShipPortal] a mod's listener for shattered ship portals threw (logged once): {}", listener, e);

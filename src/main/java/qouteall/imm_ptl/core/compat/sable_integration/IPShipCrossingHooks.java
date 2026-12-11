@@ -44,14 +44,21 @@ public final class IPShipCrossingHooks {
         return !LISTENERS.isEmpty();
     }
 
-    /** The move of {@code ship} to {@code destPos}, its orientation premultiplied by {@code rotation} (null: unchanged). */
+    /**
+     * The move of {@code ship} to {@code destPos}, its orientation premultiplied by {@code rotation} (null: unchanged)
+     * and its size multiplied by {@code sizeFactor} (a portal of another scale resizes it on arrival).
+     */
     static IPShipCrossingAPI.ShipMove moveOf(final ServerSubLevel ship, final ServerLevel source, final ServerLevel destination,
-                                             final Set<UUID> travelling, final Vec3 destPos, @Nullable final Quaterniond rotation) {
+                                             final Set<UUID> travelling, final Vec3 destPos, @Nullable final Quaterniond rotation,
+                                             final double sizeFactor) {
         final Pose3d oldPose = new Pose3d(ship.logicalPose());
         final Pose3d newPose = new Pose3d(oldPose);
         newPose.position().set(destPos.x, destPos.y, destPos.z);
         if (rotation != null) {
             newPose.orientation().premul(rotation);
+        }
+        if (sizeFactor != 1.0) {
+            newPose.scale().mul(sizeFactor);
         }
         return new IPShipCrossingAPI.ShipMove(ship, source, destination, Set.copyOf(travelling), oldPose, newPose);
     }
