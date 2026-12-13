@@ -8,10 +8,16 @@ import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import ipaeronautics.rapier.RapierExt;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.AxisAngle4d;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.PortalState;
+import qouteall.imm_ptl.core.teleportation.TeleportationUtil;
+import qouteall.q_misc_util.my_util.DQuaternion;
 
 /**
  * Straddling a portal mounted on a ship (docs/lessons/ship-mounted-portals.md). The native side derives the
@@ -132,6 +138,47 @@ final class IPMountedStraddle {
             outAngular.add(carrier[1]);
         }
         return new Vector3d[]{outLinear, outAngular};
+    }
+
+    /**
+     * The hand-off velocity through a portal moved by its animation (a mod's driver, IP's animation commands; not on a
+     * ship, see {@link #handoffVelocity}): the ship's velocity relative to the portal's motion at the ship's centre,
+     * turned through the portal, plus the far side's motion there; the same for its spin. Null when the portal is not
+     * moving by an animation this tick. The portal moves one animated pose per tick.
+     */
+    @Nullable
+    static Vector3d[] animatedHandoffVelocity(final Portal portal, final IPPortalSimilarity map,
+                                              final Vec3 position, final Vector3d linear, final Vector3d angular) {
+        final PortalState last = portal.animation.lastTickAnimatedState;
+        final PortalState now = portal.animation.thisTickAnimatedState;
+        if (last == null || now == null) {
+            return null;
+        }
+        final TeleportationUtil.PortalPointVelocity point =
+                TeleportationUtil.getPortalPointVelocity(last, now, now.worldPosToPortalLocalPos(position));
+        final Vector3d relativeLinear = new Vector3d(linear).sub(toVector(point.thisSidePointVelocity().scale(TICKS_PER_SECOND)));
+        final Vector3d relativeAngular = new Vector3d(angular).sub(spin(last.getThisSideState().orientation(), now.getThisSideState().orientation()));
+        final Vector3d outLinear = toVector(map.mapDisplacement(toVec3(relativeLinear)))
+                .add(toVector(point.otherSidePointVelocity().scale(TICKS_PER_SECOND)));
+        final Vector3d outAngular = toVector(map.mapDirection(toVec3(relativeAngular)))
+                .add(spin(last.getOtherSideState().orientation(), now.getOtherSideState().orientation()));
+        return new Vector3d[]{outLinear, outAngular};
+    }
+
+    private static final double TICKS_PER_SECOND = 20.0;
+
+    /** The angular velocity [rad/s] of a side turning from {@code before} to {@code after} in one tick. */
+    private static Vector3d spin(final DQuaternion before, final DQuaternion after) {
+        final Quaterniond delta = new Quaterniond(after.getX(), after.getY(), after.getZ(), after.getW())
+                .mul(new Quaterniond(before.getX(), before.getY(), before.getZ(), before.getW()).conjugate());
+        if (delta.w < 0.0) {
+            delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
+        }
+        final AxisAngle4d axisAngle = new AxisAngle4d(delta.normalize());
+        if (!Double.isFinite(axisAngle.angle) || Math.abs(axisAngle.angle) < 1.0e-12) {
+            return new Vector3d();
+        }
+        return new Vector3d(axisAngle.x, axisAngle.y, axisAngle.z).mul(axisAngle.angle * TICKS_PER_SECOND);
     }
 
     /** A carrier's linear and angular velocity (zero without its body). */

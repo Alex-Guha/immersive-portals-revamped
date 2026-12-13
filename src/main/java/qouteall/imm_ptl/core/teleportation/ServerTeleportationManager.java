@@ -116,8 +116,48 @@ public class ServerTeleportationManager {
             nextEyePos = nextEyePos.add(McHelper.getWorldVelocity(entity));
         }
         
+        // Immersive Aeronautics: a portal moved by its animation (a driver, a ship carrying it) is crossed by what moves
+        // through it relative to the portal, a thing standing still that it sweeps over included
+        if (animatedCrossing(portal, lastEyePos, nextEyePos) != null) {
+            return true;
+        }
         boolean movedThroughPortal = portal.isMovedThroughPortal(lastEyePos, nextEyePos);
         return movedThroughPortal;
+    }
+    
+    /**
+     * Immersive Aeronautics: where a thing whose eye went from {@code lastEyePos} to {@code nextEyePos} crossed
+     * {@code portal} while the portal moved from its last tick's animated pose to this tick's (in the portal's own
+     * frame, as {@code TeleportationUtil.checkDynamicTeleportation} does for players), or null when the portal is not
+     * moving by an animation or it did not cross. The point is in the portal's local frame.
+     */
+    private static final double ON_PLANE = 1.0e-6;
+    
+    @Nullable
+    static Vec3 animatedCrossing(Portal portal, Vec3 lastEyePos, Vec3 nextEyePos) {
+        qouteall.imm_ptl.core.portal.PortalState last = portal.animation.lastTickAnimatedState;
+        qouteall.imm_ptl.core.portal.PortalState now = portal.animation.thisTickAnimatedState;
+        if (last == null || now == null) {
+            return null;
+        }
+        Vec3 lastLocal = last.worldPosToPortalLocalPos(lastEyePos);
+        // a step that ends exactly on the plane counts as crossing (the next one starts on it, and so does not count
+        // again): a thing and a portal both on block halves meet the plane exactly, and strictly in front then strictly
+        // behind would miss it
+        Vec3 nowLocal = now.worldPosToPortalLocalPos(nextEyePos).subtract(0, 0, ON_PLANE);
+        qouteall.q_misc_util.my_util.RayTraceResult hit = portal.getPortalShape()
+            .raytracePortalShapeByLocalPos(portal.getThisSideState(), lastLocal, nowLocal, 0);
+        return hit == null ? null : hit.hitPos();
+    }
+    
+    /** Immersive Aeronautics: the portal's own motion where {@code entity} crosses it, zero for a portal not moving. */
+    static TeleportationUtil.PortalPointVelocity crossingPortalVelocity(Portal portal, Entity entity) {
+        Vec3 local = animatedCrossing(portal, entity.getEyePosition(0), entity.getEyePosition(1));
+        if (local == null) {
+            return TeleportationUtil.PortalPointVelocity.ZERO;
+        }
+        return TeleportationUtil.getPortalPointVelocity(
+            portal.animation.lastTickAnimatedState, portal.animation.thisTickAnimatedState, local);
     }
     
     public void startTeleportingRegularEntity(Portal portal, Entity entity) {
@@ -154,9 +194,12 @@ public class ServerTeleportationManager {
         if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(entity, portal)) {
             return;
         }
+        // Immersive Aeronautics: the portal's motion where it is crossed, measured now (the task runs after the portal
+        // has moved on): what goes through keeps its motion relative to the portal
+        TeleportationUtil.PortalPointVelocity portalVelocity = crossingPortalVelocity(portal, entity);
         ServerTaskList.of(portal.getServer()).addTask(() -> {
             try {
-                teleportRegularEntity(entity, portal);
+                teleportRegularEntity(entity, portal, portalVelocity);
             }
             catch (Throwable e) {
                 LOGGER.error("", e);
@@ -601,7 +644,7 @@ public class ServerTeleportationManager {
         return teleportingEntities.contains(entity);
     }
     
-    private void teleportRegularEntity(Entity entity, Portal portal) {
+    private void teleportRegularEntity(Entity entity, Portal portal, TeleportationUtil.PortalPointVelocity portalVelocity) {
         Validate.isTrue(!(entity instanceof ServerPlayer));
         if (entity.getRemovalReason() != null) {
             LOGGER.error(
@@ -640,7 +683,7 @@ public class ServerTeleportationManager {
         Vec3 newEyePos = getRegularEntityTeleportedEyePos(entity, portal);
         
         TeleportationUtil.transformEntityVelocity(
-            portal, entity, TeleportationUtil.PortalPointVelocity.ZERO, oldPos
+            portal, entity, portalVelocity, oldPos
         );
         
         if (portal.getDestDim() != entity.level().dimension()) {

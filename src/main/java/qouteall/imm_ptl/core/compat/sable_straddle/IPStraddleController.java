@@ -1373,7 +1373,11 @@ final class IPStraddleController {
                     body.getLinearVelocity(new Vector3d()), body.getAngularVelocity(new Vector3d()));
             carried = new IPSableBridge.Velocity(velocity[0], velocity[1]);
         } else if (body != null) {
-            carried = new IPSableBridge.Velocity(
+            // a portal moved by its animation: the velocity relative to its motion (a planet's face sweeping over a
+            // ship standing still takes it in at the face's speed); else the velocity turned through the portal
+            final Vector3d[] animated = IPMountedStraddle.animatedHandoffVelocity(portal, isometry, toVec3(position),
+                    body.getLinearVelocity(new Vector3d()), body.getAngularVelocity(new Vector3d()));
+            carried = animated != null ? new IPSableBridge.Velocity(animated[0], animated[1]) : new IPSableBridge.Velocity(
                     toVector(isometry.mapDisplacement(toVec3(body.getLinearVelocity(new Vector3d())))),
                     toVector(isometry.mapDirection(toVec3(body.getAngularVelocity(new Vector3d())))));
         }
