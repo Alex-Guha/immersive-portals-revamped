@@ -67,6 +67,12 @@ public class PortalExtension {
      * be decelerated
      */
     public double motionAffinity = 0;
+
+    // Immersive Aeronautics: this portal's ship settings (IPPortalShipSettings), null for the defaults; on the portal
+    // object itself, so the client's and the server's copy of one portal (equal entities in singleplayer) keep their own
+    public volatile qouteall.imm_ptl.core.compat.IPPortalShipSettings.Settings shipSettings;
+    // Immersive Aeronautics: the opening ships are cut to (IPPortalOpening), worked out again when the shape or size changes
+    public volatile qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening opening;
     
     /**
      * If true, when the player comes out from the portal and get stuck in block

@@ -7,14 +7,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.shape.PortalShape;
 import qouteall.imm_ptl.core.portal.shape.SpecialFlatPortalShape;
 import qouteall.q_misc_util.my_util.Mesh2D;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * The opening of a flat portal in the portal's own plane, for the ship code: a {@code width x height} rectangle, or the
@@ -32,8 +31,6 @@ public final class IPPortalOpening {
     private static final double STRIP_ROW = 0.125;
     private static final int STRIP_SAMPLES = 128;
     private static final double POINT = 1.0e-9;
-
-    private static final Map<Portal, IPPortalOpening> CACHE = new WeakHashMap<>();
 
     public final double halfW;
     public final double halfH;
@@ -55,16 +52,15 @@ public final class IPPortalOpening {
         final PortalShape shape = portal.getPortalShape();
         final double halfW = portal.getWidth() * 0.5;
         final double halfH = portal.getHeight() * 0.5;
-        synchronized (CACHE) {
-            final IPPortalOpening cached = CACHE.get(portal);
-            if (cached != null && cached.shape == shape && cached.halfW == halfW && cached.halfH == halfH) {
-                return cached;
-            }
-            final IPPortalOpening opening = new IPPortalOpening(halfW, halfH, shape,
-                shape instanceof final SpecialFlatPortalShape flat ? flat.mesh : null);
-            CACHE.put(portal, opening);
-            return opening;
+        final PortalExtension extension = PortalExtension.get(portal);
+        final IPPortalOpening cached = extension.opening;
+        if (cached != null && cached.shape == shape && cached.halfW == halfW && cached.halfH == halfH) {
+            return cached;
         }
+        final IPPortalOpening opening = new IPPortalOpening(halfW, halfH, shape,
+            shape instanceof final SpecialFlatPortalShape flat ? flat.mesh : null);
+        extension.opening = opening;
+        return opening;
     }
 
     /** Whether the opening is the plain rectangle (every test then is the old width and height test). */

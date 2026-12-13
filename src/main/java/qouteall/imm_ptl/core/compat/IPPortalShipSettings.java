@@ -13,8 +13,6 @@ import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalExtension;
 
 import java.util.Locale;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * What a portal's own mod (or a command) says about ships at it ({@code iprevamped.api.IPShipPortalSettings}): whether
@@ -30,8 +28,6 @@ public final class IPPortalShipSettings {
         public static final Settings DEFAULT = new Settings(ShipUse.ALLOW, Rim.AUTO, true);
     }
 
-    private static final Map<Portal, Settings> SETTINGS = new WeakHashMap<>();
-
     private IPPortalShipSettings() {
     }
 
@@ -42,9 +38,8 @@ public final class IPPortalShipSettings {
     }
 
     public static Settings of(final Portal portal) {
-        synchronized (SETTINGS) {
-            return SETTINGS.getOrDefault(portal, Settings.DEFAULT);
-        }
+        final Settings settings = PortalExtension.get(portal).shipSettings;
+        return settings == null ? Settings.DEFAULT : settings;
     }
 
     /** Sets {@code settings} on every loaded portal of {@code portal}'s cluster, and resyncs them. */
@@ -61,13 +56,7 @@ public final class IPPortalShipSettings {
     }
 
     private static void put(final Portal portal, final Settings settings) {
-        synchronized (SETTINGS) {
-            if (settings.equals(Settings.DEFAULT)) {
-                SETTINGS.remove(portal);
-            } else {
-                SETTINGS.put(portal, settings);
-            }
-        }
+        PortalExtension.get(portal).shipSettings = settings.equals(Settings.DEFAULT) ? null : settings;
     }
 
     private static void read(final Portal portal, final CompoundTag tag) {
