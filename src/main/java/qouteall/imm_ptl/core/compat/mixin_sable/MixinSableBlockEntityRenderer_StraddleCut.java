@@ -84,12 +84,10 @@ public class MixinSableBlockEntityRenderer_StraddleCut {
         }
         final MultiBufferSource clipping = spring != null ? IPStraddleSprings.clippingSource(blockEntity, spring, poseStack, source)
                 : IPStraddleRender.clippingSource(blockEntity, poseStack, source, atCut, atPortal);
-        try {
-            original.call(dispatcher, blockEntity, partialTick, poseStack, clipping);
-        } finally {
-            if (clipping instanceof final IPPlaneClippingBufferSource buffers) {
-                buffers.flush();
-            }
+        original.call(dispatcher, blockEntity, partialTick, poseStack, clipping);
+        // not in a finally: after a failed draw a flush could only fail too and hide its cause
+        if (clipping instanceof final IPPlaneClippingBufferSource buffers) {
+            buffers.flush();
         }
     }
 }
