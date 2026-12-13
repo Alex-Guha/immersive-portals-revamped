@@ -4,6 +4,9 @@
 package qouteall.imm_ptl.core.compat.sable_straddle.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3fc;
 
 /**
@@ -13,9 +16,20 @@ import org.joml.Vector3fc;
  * sets), clips it against {@code normal . (v - anchor) >= 0} (Sutherland-Hodgman, attributes interpolated) and emits the
  * rest: a quad as one or two quads, a line as a shorter line. Only for quad and line buffers; call {@link #flush} after
  * the last vertex.
+ * <p>
+ * Given the buffer's vertex format, a primitive is emitted as soon as its last vertex has every element of the format,
+ * as a vanilla buffer writes it: the buffer may be finished by someone else before the next vertex or the flush (a
+ * renderer reaching the underlying buffer source directly), and a primitive held back until then would go into a buffer
+ * that is no longer building. Without a format it is emitted at the next vertex or the flush.
  */
 public final class IPPlaneClippingVertexConsumer implements VertexConsumer {
     private static final int MAX = 8;
+    private static final int POSITION = 1;
+    private static final int COLOR = 1 << 1;
+    private static final int UV = 1 << 2;
+    private static final int UV1 = 1 << 3;
+    private static final int UV2 = 1 << 4;
+    private static final int NORMAL = 1 << 5;
 
     private final VertexConsumer delegate;
     private final float normalX;
@@ -24,6 +38,10 @@ public final class IPPlaneClippingVertexConsumer implements VertexConsumer {
     private final float anchorDot;
     /** Vertices per primitive: 4 (quads) or 2 (lines). */
     private final int vertices;
+    /** The elements that complete a vertex of the buffer's format, 0 when it is not known. */
+    private final int complete;
+    /** The elements given to the last vertex so far. */
+    private int given;
 
     private final float[][] position = new float[4][3];
     private final int[][] color = new int[4][4];
@@ -45,19 +63,51 @@ public final class IPPlaneClippingVertexConsumer implements VertexConsumer {
     private final float[] at = new float[MAX];
 
     public IPPlaneClippingVertexConsumer(final VertexConsumer delegate, final Vector3fc normal, final Vector3fc anchor) {
-        this(delegate, normal, anchor, 4);
+        this(delegate, normal, anchor, 4, null);
     }
 
     /**
      * @param vertices vertices per primitive: 4 for quad buffers, 2 for line buffers
+     * @param format the buffer's vertex format, to emit each primitive once its last vertex is complete; null to emit it
+     *               at the next vertex or the flush
      */
-    public IPPlaneClippingVertexConsumer(final VertexConsumer delegate, final Vector3fc normal, final Vector3fc anchor, final int vertices) {
+    public IPPlaneClippingVertexConsumer(final VertexConsumer delegate, final Vector3fc normal, final Vector3fc anchor, final int vertices,
+                                         @Nullable final VertexFormat format) {
         this.delegate = delegate;
+        this.complete = format == null ? 0 : elements(format);
         this.normalX = normal.x();
         this.normalY = normal.y();
         this.normalZ = normal.z();
         this.anchorDot = normal.dot(anchor);
         this.vertices = vertices;
+    }
+
+    private static int elements(final VertexFormat format) {
+        int mask = POSITION;
+        if (format.contains(VertexFormatElement.COLOR)) {
+            mask |= COLOR;
+        }
+        if (format.contains(VertexFormatElement.UV0)) {
+            mask |= UV;
+        }
+        if (format.contains(VertexFormatElement.UV1)) {
+            mask |= UV1;
+        }
+        if (format.contains(VertexFormatElement.UV2)) {
+            mask |= UV2;
+        }
+        if (format.contains(VertexFormatElement.NORMAL)) {
+            mask |= NORMAL;
+        }
+        return mask;
+    }
+
+    /** Emits the primitive once its last vertex has every element of the format. */
+    private void given(final int element) {
+        this.given |= element;
+        if (this.complete != 0 && this.count == this.vertices && (this.given & this.complete) == this.complete) {
+            this.emitPrimitive();
+        }
     }
 
     @Override
@@ -70,54 +120,76 @@ public final class IPPlaneClippingVertexConsumer implements VertexConsumer {
         p[1] = y;
         p[2] = z;
         this.count++;
+        this.given = 0;
+        this.given(POSITION);
         return this;
     }
 
     @Override
     public VertexConsumer setColor(final int red, final int green, final int blue, final int alpha) {
+        if (this.count == 0) {
+            return this;
+        }
         final int[] c = this.color[this.count - 1];
         c[0] = red;
         c[1] = green;
         c[2] = blue;
         c[3] = alpha;
         this.hasColor = true;
+        this.given(COLOR);
         return this;
     }
 
     @Override
     public VertexConsumer setUv(final float u, final float v) {
+        if (this.count == 0) {
+            return this;
+        }
         final float[] t = this.uv[this.count - 1];
         t[0] = u;
         t[1] = v;
         this.hasUv = true;
+        this.given(UV);
         return this;
     }
 
     @Override
     public VertexConsumer setUv1(final int u, final int v) {
+        if (this.count == 0) {
+            return this;
+        }
         final int[] t = this.uv1[this.count - 1];
         t[0] = u;
         t[1] = v;
         this.hasUv1 = true;
+        this.given(UV1);
         return this;
     }
 
     @Override
     public VertexConsumer setUv2(final int u, final int v) {
+        if (this.count == 0) {
+            return this;
+        }
         final int[] t = this.uv2[this.count - 1];
         t[0] = u;
         t[1] = v;
         this.hasUv2 = true;
+        this.given(UV2);
         return this;
     }
 
     @Override
     public VertexConsumer setNormal(final float x, final float y, final float z) {
+        if (this.count == 0) {
+            return this;
+        }
         final float[] n = this.normal[this.count - 1];
         n[0] = x;
         n[1] = y;
         n[2] = z;
         this.hasNormal = true;
+        this.given(NORMAL);
         return this;
     }
 

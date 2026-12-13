@@ -15,7 +15,8 @@ import java.util.List;
 /**
  * A buffer source whose quad and line buffers clip at a plane ({@link IPPlaneClippingVertexConsumer}). A batched source
  * may finish one render type's buffer when another is asked for, so pending primitives are emitted before every
- * request, and {@link #flush} emits the last ones; other primitive modes pass through unclipped. Sources can be nested
+ * request, and {@link #flush} emits the last ones (each consumer is given its render type's format, so a primitive is
+ * normally emitted as soon as it is complete); other primitive modes pass through unclipped. Sources can be nested
  * to clip at several planes; {@link #flush} on the outer one flushes the inner ones too.
  */
 public final class IPPlaneClippingBufferSource implements MultiBufferSource {
@@ -43,7 +44,8 @@ public final class IPPlaneClippingBufferSource implements MultiBufferSource {
         } else {
             return buffer;
         }
-        final IPPlaneClippingVertexConsumer clipping = new IPPlaneClippingVertexConsumer(buffer, this.normal, this.anchor, vertices);
+        final IPPlaneClippingVertexConsumer clipping = new IPPlaneClippingVertexConsumer(buffer, this.normal, this.anchor, vertices,
+                renderType.format());
         this.open.add(clipping);
         return clipping;
     }
