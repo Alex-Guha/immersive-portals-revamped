@@ -87,6 +87,15 @@ public class ClientDebugCommand {
         LiteralArgumentBuilder<CommandSourceStack> builder = Commands
             .literal("imm_ptl_client_debug")
             .requires(commandSource -> true)
+            // Immersive Portals Revamped: logs the next frame's portal views as iprevamped.api.IPPortalRenderAPI sees them
+            .then(Commands
+                .literal("api_views")
+                .executes(context -> {
+                    qouteall.imm_ptl.core.render.IPPortalRenderAPIImpl.logNextFrame();
+                    context.getSource().sendSuccess(() -> Component.literal("The next frame's portal views go to the log ([IPRenderAPI])"), false);
+                    return 1;
+                })
+            )
             .then(Commands
                 .literal("set_max_portal_layer")
                 .then(Commands

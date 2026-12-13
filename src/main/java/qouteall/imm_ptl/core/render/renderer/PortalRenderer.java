@@ -258,6 +258,8 @@ public abstract class PortalRenderer {
 
         // Immersive Aeronautics: the portal view distance (IPPortalViewDistance) holds for this pass
         IPPortalViewDistance.beginPass(portal);
+        // Immersive Portals Revamped: other mods' renderers are told of each view (iprevamped.api.PortalViewEvent)
+        final iprevamped.api.IPPortalRenderAPI.View apiView = qouteall.imm_ptl.core.render.IPPortalRenderAPIImpl.begin();
         try {
             invokeWorldRendering(
                 new WorldRenderInfo.Builder()
@@ -274,6 +276,7 @@ public abstract class PortalRenderer {
             );
         }
         finally {
+            qouteall.imm_ptl.core.render.IPPortalRenderAPIImpl.end(apiView);
             IPPortalViewDistance.endPass();
         }
 

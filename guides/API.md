@@ -57,6 +57,8 @@ Vec3 there = session == null ? worldPoint : session.map().mapPoint(worldPoint);
 
 Look up anything on the ship in `blockEntity.getLevel()`, never `Minecraft.getInstance().level`: during these draws that is the other world.
 
+**`IPPortalRenderAPI`** (client): for mods with their own world renderers. A view through a portal runs the far world's whole level rendering again, from a camera behind the far portal, so your hooks run once per view; what breaks is state worked out once per frame from the player's camera or world. `PortalViewEvent.Begin` and `End` come around each view (nested ones inside their outer view): set your per-view state up and restore it there. `currentView()` gives the view being drawn (the portal, depth, world, camera position, clip plane, whether it is mirrored, and its cut: how far the far world is drawn), or null in the player's own view. `drawRange(portal)` and `visibility(portal)` say how far away a portal shows its far side and how much of it is drawn now (it fades out over the last quarter of the range), so a mod drawing the far side itself beyond that range can cross-fade with no gap.
+
 **`IPShipCrossingAPI`**: hooks around a ship's move through a portal, for mods with state on ships. A move loads a new copy of the ship (same UUID, new block entities, maybe another plot), so only what block entities save crosses:
 
 ```java

@@ -96,6 +96,8 @@ public class RenderStates {
         float newPartialTick
     ) {
         ClientWorldLoader.initializeIfNeeded();
+        // Immersive Portals Revamped: a frame begins (the render API's test log)
+        qouteall.imm_ptl.core.render.IPPortalRenderAPIImpl.onFrameStart();
         
         Entity cameraEntity = MyRenderHelper.client.cameraEntity;
         
