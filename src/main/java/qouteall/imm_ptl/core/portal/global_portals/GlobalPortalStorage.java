@@ -68,6 +68,10 @@ public class GlobalPortalStorage extends SavedData {
     public final WeakReference<ServerLevel> world;
     private int version = 1;
     private boolean shouldReSync = false;
+    // Immersive Aeronautics: global portals added, changed or removed since the last tick, sent one by one
+    // (ImmPtlNetworking.GlobalPortalDeltaPacket) instead of the whole storage to every player
+    private final java.util.Set<java.util.UUID> updatedPortals = new java.util.LinkedHashSet<>();
+    private final java.util.Set<java.util.UUID> removedPortals = new java.util.LinkedHashSet<>();
     
     @Nullable
     public BlockState bedrockReplacement;
@@ -175,7 +179,22 @@ public class GlobalPortalStorage extends SavedData {
     public void removePortal(Portal portal) {
         data.remove(portal);
         portal.remove(Entity.RemovalReason.KILLED);
-        onDataChanged();
+        // Immersive Aeronautics: sent alone, not with the whole storage
+        onPortalRemoved(portal);
+    }
+
+    // Immersive Aeronautics: one global portal changed (its state, its animation): sent alone at the next tick
+    public void onPortalUpdated(Portal portal) {
+        setDirty(true);
+        removedPortals.remove(portal.getUUID());
+        updatedPortals.add(portal.getUUID());
+    }
+
+    // Immersive Aeronautics: one global portal removed: sent alone at the next tick
+    private void onPortalRemoved(Portal portal) {
+        setDirty(true);
+        updatedPortals.remove(portal.getUUID());
+        removedPortals.add(portal.getUUID());
     }
     
     public void addPortal(Portal portal) {
@@ -186,7 +205,8 @@ public class GlobalPortalStorage extends SavedData {
         portal.isGlobalPortal = true;
         portal.myUnsetRemoved();
         data.add(portal);
-        onDataChanged();
+        // Immersive Aeronautics: sent alone, not with the whole storage
+        onPortalUpdated(portal);
     }
     
     public void removePortals(Predicate<Portal> predicate) {
@@ -194,12 +214,39 @@ public class GlobalPortalStorage extends SavedData {
             final boolean shouldRemove = predicate.test(portal);
             if (shouldRemove) {
                 portal.remove(Entity.RemovalReason.KILLED);
+                // Immersive Aeronautics: sent alone, not with the whole storage
+                onPortalRemoved(portal);
             }
             return shouldRemove;
         });
-        onDataChanged();
     }
     
+    // Immersive Aeronautics: the portals added, changed or removed since the last tick, to every player
+    private void sendDeltaToAllPlayers() {
+        ServerLevel currWorld = world.get();
+        Validate.notNull(currWorld);
+        java.util.List<CompoundTag> upserts = new ArrayList<>(updatedPortals.size());
+        for (Portal portal : data) {
+            if (updatedPortals.contains(portal.getUUID())) {
+                upserts.add(writePortalToTag(portal));
+            }
+        }
+        Packet packet = new ClientboundCustomPayloadPacket(new ImmPtlNetworking.GlobalPortalDeltaPacket(
+            PortalAPI.serverDimKeyToInt(currWorld.getServer(), currWorld.dimension()), upserts,
+            new ArrayList<>(removedPortals)));
+        updatedPortals.clear();
+        removedPortals.clear();
+        McHelper.getRawPlayerList().forEach(player -> player.connection.send(packet));
+    }
+
+    // Immersive Aeronautics: a global portal as the storage saves it (and the delta packet sends it)
+    static CompoundTag writePortalToTag(Portal portal) {
+        CompoundTag portalTag = new CompoundTag();
+        portal.saveWithoutId(portalTag);
+        portalTag.putString("entity_type", EntityType.getKey(portal.getType()).toString());
+        return portalTag;
+    }
+
     private void syncToAllPlayers() {
         ServerLevel currWorld = world.get();
         Validate.notNull(currWorld);
@@ -256,7 +303,7 @@ public class GlobalPortalStorage extends SavedData {
         return newData;
     }
     
-    private static Portal readPortalFromTag(Level currWorld, CompoundTag compoundTag) {
+    static Portal readPortalFromTag(Level currWorld, CompoundTag compoundTag) {
         ResourceLocation entityId = McHelper.newResourceLocation(compoundTag.getString("entity_type"));
         EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(entityId);
         
@@ -305,9 +352,25 @@ public class GlobalPortalStorage extends SavedData {
     }
     
     public void tick() {
+        // Immersive Aeronautics: global portals are not entities and are not ticked as one: their animation runs here
+        // (deterministic from the game time, so nothing is sent per tick), and a resync they ask for is sent alone
+        if (data != null) {
+            for (Portal portal : data) {
+                if (portal.animation.hasAnimationDriver()) {
+                    portal.animation.tick(portal);
+                }
+                if (portal.isReloadAndSyncNextTick()) {
+                    portal.reloadAndSyncToClient();
+                }
+            }
+        }
         if (shouldReSync) {
             syncToAllPlayers();
             shouldReSync = false;
+            updatedPortals.clear();
+            removedPortals.clear();
+        } else if (!updatedPortals.isEmpty() || !removedPortals.isEmpty()) {
+            sendDeltaToAllPlayers();
         }
         
         if (version <= 1) {

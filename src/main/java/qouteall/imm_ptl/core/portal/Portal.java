@@ -510,7 +510,14 @@ public class Portal extends Entity implements
     public void reloadAndSyncToClient() {
         reloadAndSyncNextTick = false;
         
-        Validate.isTrue(!isGlobalPortal, "global portal is not synced by this");
+        // Immersive Aeronautics: a global portal goes out alone with its storage's next tick
+        if (isGlobalPortal) {
+            if (level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                updateCache();
+                qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage.get(serverLevel).onPortalUpdated(this);
+            }
+            return;
+        }
         Validate.isTrue(!level().isClientSide(), "must be used on server side");
         updateCache();
 
@@ -519,6 +526,11 @@ public class Portal extends Entity implements
         McHelper.sendToTrackers(this, packet);
     }
     
+    // Immersive Aeronautics: whether a resync was asked for (global portals, sent by their storage's tick)
+    public boolean isReloadAndSyncNextTick() {
+        return reloadAndSyncNextTick;
+    }
+
     public void reloadAndSyncToClientNextTick() {
         Validate.isTrue(!level().isClientSide(), "must be used on server side");
         reloadAndSyncNextTick = true;

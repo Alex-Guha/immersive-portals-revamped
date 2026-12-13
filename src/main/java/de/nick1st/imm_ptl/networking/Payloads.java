@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package de.nick1st.imm_ptl.networking;
 
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -28,6 +35,8 @@ public class Payloads {
         registrar.playToServer(ImmPtlNetworking.TeleportPacket.TYPE, ImmPtlNetworking.TeleportPacket.CODEC, ((teleportPacket, iPayloadContext) -> teleportPacket.handle((ServerPayloadContext) iPayloadContext)));
 
         registrar.playToClient(ImmPtlNetworking.GlobalPortalSyncPacket.TYPE, ImmPtlNetworking.GlobalPortalSyncPacket.CODEC, (globalPortalSyncPacket, iPayloadContext) -> globalPortalSyncPacket.handle());
+        // Immersive Aeronautics: one global portal at a time
+        registrar.playToClient(ImmPtlNetworking.GlobalPortalDeltaPacket.TYPE, ImmPtlNetworking.GlobalPortalDeltaPacket.CODEC, (packet, iPayloadContext) -> packet.handle());
 
         registrar.playToClient(ImmPtlNetworking.PortalSyncPacket.TYPE, ImmPtlNetworking.PortalSyncPacket.CODEC, (p, c) ->
                 p.handle());

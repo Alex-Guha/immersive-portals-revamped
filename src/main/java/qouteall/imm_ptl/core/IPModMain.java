@@ -173,6 +173,7 @@ public class IPModMain {
             // Immersive Aeronautics: test hook for NeoForge's travel event at our crossings
             qouteall.imm_ptl.core.compat.access.IPPortalAccessCommand.register(event.getDispatcher());
             qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcrossCommand.register(event.getDispatcher());
+            qouteall.imm_ptl.core.compat.IPGlobalPortalsCommand.register(event.getDispatcher());
             // Immersive Aeronautics: ship straddling switch (Sable classes only load with Sable present)
             if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
                 qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCommand.register(event.getDispatcher());
