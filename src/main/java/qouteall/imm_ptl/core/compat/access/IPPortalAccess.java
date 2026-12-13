@@ -17,9 +17,9 @@ import iprevamped.api.PortalCrossingEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPModEvents;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 import qouteall.q_misc_util.api.McRemoteProcedureCall;
@@ -58,7 +58,7 @@ public final class IPPortalAccess {
     static final class Closed {
         final UUID portal;
         int lastNear;
-        /** A floor's: what it was told. */
+        /** What it was told (null where nothing was refused: a player aboard a ship let through). */
         @Nullable
         Component message;
 
@@ -154,17 +154,30 @@ public final class IPPortalAccess {
             return closed;
         }
         if (portal != null) {
-            final PortalCrossingEvent event = NeoForge.EVENT_BUS.post(new PortalCrossingEvent(entity, portal, kind));
-            if (event.isCanceled()) {
+            final PortalCrossingEvent event = IPModEvents.post(new PortalCrossingEvent(entity, portal, kind));
+            if (event != null && event.isCanceled()) {
                 return event.message() != null ? event.message() : closedMessage(target);
             }
         }
-        return mayTravel(entity, target) ? null : travelRefusedMessage(target);
+        return mayTravel(entity, target) ? null : closedMessage(target);
     }
 
-    /** A crossing of {@code entity} to {@code target} was refused by another mod's travel listener: see {@link #refused(Entity, ResourceKey, Portal, Component)}. */
-    public static void refused(final Entity entity, final ResourceKey<Level> target, @Nullable final Portal portal) {
-        refused(entity, target, portal, travelRefusedMessage(target));
+    /**
+     * Whether {@code player}, riding a vehicle that is about to take them into {@code target} (a Create train or
+     * elevator), or sitting down on a seat in {@code target}, may not go, asked ahead of their own crossing: our rules
+     * (about {@code portal}'s kind when the portal is known, else the dimension), then NeoForge's travel event. Our
+     * crossing event is not posted: that is for the crossing itself.
+     *
+     * @return null when they may, else what to tell them
+     */
+    @Nullable
+    public static Component refusalAhead(final ServerPlayer player, @Nullable final Portal portal, final ResourceKey<Level> target) {
+        final Component byRules = portal != null && target.equals(portal.getDestDim()) ? rulesRefusal(player, portal)
+            : IPPortalAccessRules.query(player, PortalAccessTarget.dimension(target));
+        if (byRules != null) {
+            return byRules;
+        }
+        return mayTravel(player, target) ? null : closedMessage(target);
     }
 
     /**
@@ -179,10 +192,13 @@ public final class IPPortalAccess {
 
     /** {@link #refused} without telling: the portal closed (or the floor held) for {@code entity}. */
     private static void close(final Entity entity, @Nullable final Portal portal, final Component message) {
-        if (portal instanceof VerticalConnectingPortal && isFloor(portal)) {
+        if (portal instanceof VerticalConnectingPortal) {
+            // a floor holds the entity on it, a ceiling under it (IPClosedStackFloor), and both ask again
             holdOnFloor(entity, portal, message);
-        } else if (portal != null && !(portal instanceof VerticalConnectingPortal)) {
-            CLOSED.put(entity, new Closed(portal.getUUID(), entity.tickCount));
+        } else if (portal != null) {
+            final Closed closed = new Closed(portal.getUUID(), entity.tickCount);
+            closed.message = message;
+            CLOSED.put(entity, closed);
             if (entity instanceof ServerPlayer player) {
                 McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "closedForYou", portal.getUUID());
             }
@@ -224,8 +240,8 @@ public final class IPPortalAccess {
                 entity -> entity instanceof final Player p && !p.isCreative() && !p.isSpectator());
             judged = nearest instanceof final ServerPlayer player ? player : null;
         }
-        final PortalCreationEvent event = NeoForge.EVENT_BUS.post(new PortalCreationEvent(from, pos, igniter, judged, generation, to.dimension()));
-        if (!event.isCanceled()) {
+        final PortalCreationEvent event = IPModEvents.post(new PortalCreationEvent(from, pos, igniter, judged, generation, to.dimension()));
+        if (event == null || !event.isCanceled()) {
             return true;
         }
         final Component message = event.message() != null ? event.message() : closedMessage(to.dimension());
@@ -300,49 +316,49 @@ public final class IPPortalAccess {
         }
     }
 
-    static Component travelRefusedMessage(final ResourceKey<Level> target) {
-        return Component.translatable("immersive_portals_revamped.access.travel_refused", dimensionName(target));
-    }
-
-    /** What a closed target says when its listener gave no message. */
+    /** What a refusal says when nobody gave a message of its own. */
     public static Component closedMessage(final ResourceKey<Level> target) {
         return Component.translatable("immersive_portals_revamped.access.closed", dimensionName(target));
     }
 
     /**
-     * Why {@code player}, aboard a ship about to start through {@code portal}, may not be carried, or null when they may:
-     * our query, the portals closed for them, then our crossing event and NeoForge's travel event as at their own
-     * crossing (kind {@code SHIP_RIDER}). Those two have side effects, so they are posted once while the ship stays at
-     * the portal: a yes holds while the player is asked again within {@link #CLOSED_TICKS}, and a no closes the portal for
-     * them as a refusal of their own crossing does. Server thread.
+     * Why {@code player}, aboard a ship at {@code portal}, may not be carried through it beyond our rules (which the
+     * caller asks first, {@link #rulesRefusal}), or null when they may: a refusal that holds, then our crossing event
+     * and NeoForge's travel event as at their own crossing (kind {@code SHIP_RIDER}). Those two have side effects, so
+     * they are posted only once the ship is about to reach the portal ({@code reaching}), and once while it stays there:
+     * a yes holds while the player is asked again within {@link #CLOSED_TICKS}, and a no closes the portal for them as a
+     * refusal of their own crossing does. Before the ship reaches it, only a refusal that holds answers. Server thread.
      */
     @Nullable
-    public static Component refusalAboard(final ServerPlayer player, final Portal portal) {
+    public static Component eventRefusalAboard(final ServerPlayer player, final Portal portal, final boolean reaching) {
         final ResourceKey<Level> target = portal.getDestDim();
         if (target == null) {
             return null;
-        }
-        final Component byRules = rulesRefusal(player, portal);
-        if (byRules != null) {
-            return byRules;
         }
         final Closed heldOnFloor = FLOOR_REFUSED.get(player);
         if (heldOnFloor != null && heldOnFloor.portal.equals(portal.getUUID()) && within(player.tickCount - heldOnFloor.lastNear, CLOSED_TICKS)) {
             return heldOnFloor.message;
         }
         final Closed refusedBefore = CLOSED.get(player);
-        if (refusedBefore != null && refusedBefore.portal.equals(portal.getUUID())
-            && player.tickCount - refusedBefore.lastNear >= 0 && player.tickCount - refusedBefore.lastNear <= CLOSED_TICKS) {
+        if (refusedBefore != null && refusedBefore.portal.equals(portal.getUUID()) && within(player.tickCount - refusedBefore.lastNear, CLOSED_TICKS)) {
             refusedBefore.lastNear = player.tickCount; // aboard the ship at the portal counts as near it
-            return travelRefusedMessage(target);
+            return refusedBefore.message != null ? refusedBefore.message : closedMessage(target);
+        }
+        if (!reaching) {
+            return null;
         }
         final Closed asked = ASKED_ABOARD.get(player);
-        if (asked != null && asked.portal.equals(portal.getUUID())
-            && player.tickCount - asked.lastNear >= 0 && player.tickCount - asked.lastNear <= CLOSED_TICKS) {
+        if (asked != null && asked.portal.equals(portal.getUUID()) && within(player.tickCount - asked.lastNear, CLOSED_TICKS)) {
             asked.lastNear = player.tickCount;
             return null;
         }
-        final Component refusal = refusal(player, portal, target, PortalCrossingEvent.Kind.SHIP_RIDER);
+        Component refusal = null;
+        final PortalCrossingEvent event = IPModEvents.post(new PortalCrossingEvent(player, portal, PortalCrossingEvent.Kind.SHIP_RIDER));
+        if (event != null && event.isCanceled()) {
+            refusal = event.message() != null ? event.message() : closedMessage(target);
+        } else if (!mayTravel(player, target)) {
+            refusal = closedMessage(target);
+        }
         if (refusal == null) {
             ASKED_ABOARD.put(player, new Closed(portal.getUUID(), player.tickCount));
             return null;
@@ -353,11 +369,7 @@ public final class IPPortalAccess {
         return refusal;
     }
 
-    private static boolean isFloor(final Portal portal) {
-        return portal.getNormal().y > 0;
-    }
-
-    private static boolean within(final int age, final int ticks) {
+    static boolean within(final int age, final int ticks) {
         return age >= 0 && age <= ticks;
     }
 
@@ -371,7 +383,8 @@ public final class IPPortalAccess {
     }
 
     /**
-     * Why the dimension stack floor {@code floor} holds {@code entity}, at or below its plane, after its crossing was
+     * Why the dimension stack floor {@code floor} (or ceiling: the same, from below) holds {@code entity}, at or past its
+     * plane, after its crossing was
      * refused at the crossing itself (our crossing event or NeoForge's travel event, which can't be asked ahead), or
      * null. Without it the floor neither takes nor holds the entity, which would fall into the void. An entity still
      * on the plane {@link #CLOSED_TICKS} after it was refused is trying to cross again, so it is asked again then, not
@@ -421,8 +434,8 @@ public final class IPPortalAccess {
         }
         final Component closedBySet = IPPortalAccessRules.closedBySet(entity, portal);
         if (closedBySet != null) {
-            // a stack floor tells as the entity lands on it (IPClosedStackFloor), not every few seconds it stands there
-            if (!entity.level().isClientSide() && !(portal instanceof VerticalConnectingPortal && isFloor(portal))
+            // a stack floor or ceiling tells as the entity reaches it (IPClosedStackFloor), not every few seconds it stays
+            if (!entity.level().isClientSide() && !(portal instanceof VerticalConnectingPortal)
                 && portal.getBoundingBox().inflate(0.5).intersects(entity.getBoundingBox())) {
                 tell(entity, portal.getDestDim(), portal, closedBySet);
             }
@@ -460,6 +473,13 @@ public final class IPPortalAccess {
             CLOSED.remove(entity);
         }
         return true;
+    }
+
+    /** Client: leaving a server or world, whose refusals end with it. */
+    static void clearOnClient() {
+        clientClosed = null;
+        clientFloorClosed = null;
+        clientPlayer = null;
     }
 
     /** Client: the server refused the local player's crossing of {@code portal}. */

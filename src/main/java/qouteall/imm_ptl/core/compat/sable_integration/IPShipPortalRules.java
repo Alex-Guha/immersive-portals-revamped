@@ -7,8 +7,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import iprevamped.api.ShipPortalCheckEvent;
 import iprevamped.api.ShipUse;
 import net.minecraft.Util;
-import net.neoforged.neoforge.common.NeoForge;
-import org.slf4j.LoggerFactory;
+import qouteall.imm_ptl.core.compat.IPModEvents;
 import qouteall.imm_ptl.core.compat.IPPortalShipSettings;
 import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
@@ -43,20 +42,10 @@ public final class IPShipPortalRules {
         if (IPShipAccess.refusedAboard(ship, portal)) {
             return ShipUse.IGNORE;
         }
-        final ShipPortalCheckEvent event = new ShipPortalCheckEvent(ship, portal, IPPortalShipSettings.of(portal).ships());
-        try {
-            NeoForge.EVENT_BUS.post(event);
-        } catch (final RuntimeException e) {
-            if (!checkThrew) {
-                checkThrew = true;
-                LoggerFactory.getLogger(IPShipPortalRules.class).error(
-                        "[IPShipPortal] a mod's ShipPortalCheckEvent listener threw (logged once); the portal is used as our rules say", e);
-            }
-        }
-        return event.decision();
+        final ShipUse setting = IPPortalShipSettings.of(portal).ships();
+        final ShipPortalCheckEvent event = IPModEvents.post(new ShipPortalCheckEvent(ship, portal, setting));
+        return event == null ? setting : event.decision();
     }
-
-    private static boolean checkThrew;
 
     /**
      * The ships no portal exists for: Pym's held builds. A worn Pocket hat's body is pinned under the world (it follows

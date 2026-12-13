@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPModEvents;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 import qouteall.q_misc_util.api.McRemoteProcedureCall;
@@ -57,7 +58,6 @@ public final class IPPortalAccessRules {
     private static final Map<UUID, Map<PortalAccessTarget, Component>> CLOSED_FOR = new HashMap<>();
     /** Server thread only: players to rebuild at the next tick. */
     private static final Set<UUID> DIRTY = new HashSet<>();
-    private static boolean warned;
 
     /** Client thread only: what the server last sent for the local player, and which player that is. */
     private static volatile Set<PortalAccessTarget> clientClosed = Set.of();
@@ -117,23 +117,14 @@ public final class IPPortalAccessRules {
     }
 
     /**
-     * Asks {@link PortalAccessQueryEvent} now. A listener that throws counts as open (logged once).
+     * Asks {@link PortalAccessQueryEvent} now. A listener that throws makes it open ({@link IPModEvents}).
      *
      * @return null when open, else what to tell the entity
      */
     @Nullable
     public static Component query(final Entity entity, final PortalAccessTarget target) {
-        final PortalAccessQueryEvent event;
-        try {
-            event = NeoForge.EVENT_BUS.post(new PortalAccessQueryEvent(entity, target));
-        } catch (final RuntimeException e) {
-            if (!warned) {
-                warned = true;
-                LOGGER.error("[IPAccess] a portal access query listener threw (logged once); counted as open", e);
-            }
-            return null;
-        }
-        if (!event.isClosed()) {
+        final PortalAccessQueryEvent event = IPModEvents.post(new PortalAccessQueryEvent(entity, target));
+        if (event == null || !event.isClosed()) {
             return null;
         }
         return event.message() != null ? event.message() : IPPortalAccess.closedMessage(target.destination());
@@ -242,6 +233,12 @@ public final class IPPortalAccessRules {
         }
         clientPlayer = player;
         clientClosed = Set.copyOf(closed);
+    }
+
+    /** Client: leaving a server or world, whose closed set ends with it. */
+    static void clearOnClient() {
+        clientPlayer = null;
+        clientClosed = Set.of();
     }
 
     /** For tests: the closed set the server holds for {@code player}. */

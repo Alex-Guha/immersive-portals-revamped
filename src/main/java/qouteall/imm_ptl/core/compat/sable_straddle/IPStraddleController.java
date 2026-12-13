@@ -750,7 +750,7 @@ final class IPStraddleController {
                     && IPShipCrossingDetector.frameContactAhead(level, ship, blocks, portal, normal, EARLY_OPEN_SEGMENTS) < -FRAME_TOUCHING;
             // at a round opening a session opens only for a ship with a block that fits the circle whole
             // (straddlesInsideAperture); one that is open is kept by the usual tests
-            // a ship held at a closed stack floor sits half past its plane: let go, it goes down (IPClosedFloorSea)
+            // a ship held at a closed stack floor or ceiling sits partly past its plane: let go, it goes on (IPClosedFloorSea)
             final boolean heldAtFloor = !haveSession && state.phase() == Phase.STRADDLING
                     && qouteall.imm_ptl.core.compat.sable_integration.IPClosedFloorSea.wasHeld(level, ship, portal);
             final boolean straddling = (state.phase() == Phase.STRADDLING && (haveSession || restored || heldAtFloor || state.sweptThroughAperture())

@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -24,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipCreateCompat;
@@ -161,19 +163,13 @@ public final class IPStraddleSeats {
      * and {@link #crossRiders} takes them back through the portal if their head is past it. This waits for a task of its
      * own: the click runs inside IP's packet redirection, which must not see the player change dimension. Moving to the
      * seat's world is a crossing like any other: a player the access rules keep out of it is told why and stays where
-     * they are ({@code IPPortalAccess}; before, sitting down on an elevator car or a ship already past the portal took a
-     * refused player through).
+     * they are ({@link IPPortalAccess#refusalAhead}).
      */
     public static void sitInOtherLevel(final ServerPlayer player, final Entity seat) {
-        final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> target = seat.level().dimension();
-        final net.minecraft.network.chat.Component closed =
-            qouteall.imm_ptl.core.compat.access.IPPortalAccessRules.query(player, iprevamped.api.PortalAccessTarget.dimension(target));
+        final ResourceKey<Level> target = seat.level().dimension();
+        final Component closed = IPPortalAccess.refusalAhead(player, null, target);
         if (closed != null) {
-            qouteall.imm_ptl.core.compat.access.IPPortalAccess.refused(player, target, null, closed);
-            return;
-        }
-        if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayTravel(player, target)) {
-            qouteall.imm_ptl.core.compat.access.IPPortalAccess.refused(player, target, null);
+            IPPortalAccess.refused(player, target, null, closed);
             return;
         }
         final MinecraftServer server = player.server;

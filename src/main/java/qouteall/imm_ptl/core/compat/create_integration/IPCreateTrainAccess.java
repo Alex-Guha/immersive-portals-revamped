@@ -8,13 +8,20 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
 import net.createmod.catnip.data.Couple;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.compat.IPPortalLookup;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
-import qouteall.imm_ptl.core.compat.access.IPPortalAccessRules;
 import qouteall.imm_ptl.core.compat.mixin_create.IPCarriageAccessor;
+import qouteall.imm_ptl.core.portal.Mirror;
+import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,8 +30,8 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
- * A train with a player aboard who may not go into the dimension past a portal (NeoForge's travel event, as
- * {@link IPPortalAccess}) stops in front of the portal, everyone still seated, instead of going on without them: the
+ * A train with a player aboard who may not go through a portal (our rules about that portal, then NeoForge's travel
+ * event: {@link IPPortalAccess#refusalAhead}) stops in front of the portal, everyone still seated, instead of going on without them: the
  * driver can back away, and a train on a schedule waits there until everyone aboard may go. Create stops a carriage the
  * same way when it would enter a second portal at once ({@code Carriage.travel}'s portal listener). A train that has
  * started through a portal is never stopped. Server only; the client's train follows the server's.
@@ -89,19 +96,38 @@ public final class IPCreateTrainAccess {
         if (last != null && last.target.equals(target) && now - last.tick >= 0 && now - last.tick < ASK_INTERVAL_TICKS) {
             return last.held;
         }
+        final ServerLevel level = aboard.get(0).server.getLevel(here);
+        final TrackNodeLocation near = here.equals(first) ? portal.getFirst() : portal.getSecond();
+        final Portal through = level == null ? null : portalAt(level, near, target);
         boolean held = false;
         for (final ServerPlayer player : aboard) {
-            // our query first: it has no side effects, unlike NeoForge's travel event asked ahead
-            final net.minecraft.network.chat.Component closed = IPPortalAccessRules.query(player, iprevamped.api.PortalAccessTarget.dimension(target));
+            final Component closed = IPPortalAccess.refusalAhead(player, through, target);
             if (closed != null) {
                 IPPortalAccess.refused(player, target, null, closed);
-                held = true;
-            } else if (!IPPortalAccess.mayTravel(player, target)) {
-                IPPortalAccess.refused(player, target, null);
                 held = true;
             }
         }
         LAST.put(train.id, new Answer(target, now, held));
         return held;
+    }
+
+    /**
+     * The IP portal at the portal track's end {@code near} that leads into {@code target}, or null (then the rules are
+     * asked about the dimension): the nearest whose box holds the track's end.
+     */
+    @Nullable
+    private static Portal portalAt(final ServerLevel level, final TrackNodeLocation near, final ResourceKey<Level> target) {
+        final Vec3 location = near.getLocation();
+        Portal best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (final Portal candidate : IPPortalLookup.touching(level, new AABB(location, location).inflate(1.5),
+                p -> !(p instanceof Mirror) && p.getTeleportable() && target.equals(p.getDestDim()))) {
+            final double distance = candidate.getOriginPos().distanceToSqr(location);
+            if (candidate.getBoundingBox().inflate(1.0).contains(location) && distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 }

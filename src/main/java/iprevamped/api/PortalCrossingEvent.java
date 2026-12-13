@@ -19,6 +19,11 @@ import qouteall.imm_ptl.core.portal.Portal;
  * Side effects are fine here. But a refusal here is known only at the crossing: a player's client has already started
  * through, and is put back once (then the portal stays closed for them until they have been out of it for two
  * seconds). A rule that can be known ahead belongs in {@link PortalAccessQueryEvent}, which spares players that.
+ * <p>
+ * Not posted ahead of a vehicle's move (a Create train stopping in front of a portal, an elevator refusing a call), nor
+ * for a player sitting down on a seat in another dimension: those ask {@link PortalAccessQueryEvent} and NeoForge's
+ * event only. A train's rider is asked at the crossing itself ({@link Kind#TRAIN_RIDER}), a ship's riders as the ship
+ * is about to reach the portal ({@link Kind#SHIP_RIDER}).
  */
 public final class PortalCrossingEvent extends Event implements ICancellableEvent {
     /** What is crossing. More kinds may come in later versions. */

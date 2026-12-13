@@ -6,6 +6,7 @@ package qouteall.imm_ptl.core.compat.access;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 
@@ -20,6 +21,10 @@ public final class IPPortalAccessClient {
     }
 
     public static void init() {
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> {
+            IPPortalAccess.clearOnClient();
+            IPPortalAccessRules.clearOnClient();
+        });
         NeoForge.EVENT_BUS.addListener(PortalRenderer.PortalRenderingPredicateEvent.class, event -> {
             final LocalPlayer player = Minecraft.getInstance().player;
             if (player != null && event.portal.getDestDim() != null && IPPortalAccessRules.closedBySet(player, event.portal) != null) {

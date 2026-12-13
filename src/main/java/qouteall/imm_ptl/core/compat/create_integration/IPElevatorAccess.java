@@ -22,9 +22,10 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
-import qouteall.imm_ptl.core.compat.access.IPPortalAccessRules;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
+import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -101,7 +102,7 @@ public final class IPElevatorAccess {
                 final Asked key = new Asked(pulley.getBlockPos().immutable(), player.getUUID(), target);
                 Answer answer = ASKED.get(key);
                 if (answer == null || now - answer.tick() < 0 || now - answer.tick() >= RIDE_ASK_TICKS) {
-                    final Portal portal = down ? findPortal(level.getServer(), chain.get(i).portalId()) : null;
+                    final Portal portal = crossed(level.getServer(), chain.get(i).portalId(), down, target);
                     answer = new Answer(now, refusal(player, portal, target));
                     ASKED.put(key, answer);
                 }
@@ -191,7 +192,7 @@ public final class IPElevatorAccess {
                 continue;
             }
             final ResourceKey<Level> target = down ? shaft.farDim() : i == 0 ? link.pulleyLevel().dimension() : chain.get(i - 1).farDim();
-            final Portal portal = down ? findPortal(server, shaft.portalId()) : null;
+            final Portal portal = crossed(server, shaft.portalId(), down, target);
             for (final ServerPlayer player : aboard) {
                 if (player.level().dimension().equals(target)) {
                     continue; // already there
@@ -224,12 +225,35 @@ public final class IPElevatorAccess {
 
     @Nullable
     private static Component refusal(final ServerPlayer player, @Nullable final Portal portal, final ResourceKey<Level> target) {
-        final Component byRules = portal != null ? IPPortalAccess.rulesRefusal(player, portal)
-            : IPPortalAccessRules.query(player, iprevamped.api.PortalAccessTarget.dimension(target));
-        if (byRules != null) {
-            return byRules;
+        return IPPortalAccess.refusalAhead(player, portal, target);
+    }
+
+    /**
+     * The portal a car crosses at a shaft whose portal is {@code shaftPortal} (leading down): that portal going down;
+     * going up, the one leading back up from below, its reverse portal, or for a dimension stack the lower dimension's
+     * ceiling into {@code target}. Null when not loaded (the rules are then asked about the dimension).
+     */
+    @Nullable
+    private static Portal crossed(final MinecraftServer server, final UUID shaftPortal, final boolean down,
+                                  final ResourceKey<Level> target) {
+        final Portal portal = findPortal(server, shaftPortal);
+        if (down || portal == null) {
+            return portal;
         }
-        return IPPortalAccess.mayTravel(player, target) ? null : IPPortalAccess.closedMessage(target);
+        final UUID reverse = PortalExtension.get(portal).reversePortalId;
+        final Portal up = reverse == null ? null : findPortal(server, reverse);
+        if (up != null && target.equals(up.getDestDim())) {
+            return up;
+        }
+        final ServerLevel below = portal.getDestDim() == null ? null : server.getLevel(portal.getDestDim());
+        if (portal instanceof VerticalConnectingPortal && below != null) {
+            for (final Portal global : GlobalPortalStorage.getGlobalPortals(below)) {
+                if (global instanceof VerticalConnectingPortal && target.equals(global.getDestDim()) && global.getNormal().y < 0) {
+                    return global;
+                }
+            }
+        }
+        return null;
     }
 
     /** Players seated in the car or its far copies, or standing in them. */

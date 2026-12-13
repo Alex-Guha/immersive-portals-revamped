@@ -4,21 +4,28 @@
 package qouteall.imm_ptl.core.compat.access;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.logging.LogUtils;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import iprevamped.api.PortalAccessQueryEvent;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
+
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Test hooks (operators only). {@code /immersive_portals_revamped access debug refuse <dimension> players|all} and
@@ -35,6 +42,11 @@ public final class IPPortalAccessCommand {
     private static volatile ResourceKey<Level> refused;
     private static volatile boolean refusesAll;
     private static boolean listening;
+    @Nullable
+    private static volatile ResourceKey<Level> closed;
+    private static volatile boolean closesAll;
+    private static boolean querying;
+    private static boolean resetting;
 
     private IPPortalAccessCommand() {
     }
@@ -45,8 +57,10 @@ public final class IPPortalAccessCommand {
             .then(Commands.literal("access")
                 .then(Commands.literal("flag")
                     .then(Commands.literal("set").then(Commands.argument("name", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(knownFlags(context.getSource().getServer()), builder))
                         .executes(context -> setFlag(context.getSource(), StringArgumentType.getString(context, "name"), true))))
                     .then(Commands.literal("clear").then(Commands.argument("name", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(knownFlags(context.getSource().getServer()), builder))
                         .executes(context -> setFlag(context.getSource(), StringArgumentType.getString(context, "name"), false))))
                     .then(Commands.literal("list").executes(context -> {
                         final var flags = IPAccessFlags.get(context.getSource().getServer()).all();
@@ -139,13 +153,29 @@ public final class IPPortalAccessCommand {
         return closedCount;
     }
 
-    @Nullable
-    private static volatile ResourceKey<Level> closed;
-    private static volatile boolean closesAll;
-    private static boolean querying;
+    /** The flags the loaded rules read and those set in the world, for the flag commands' suggestions. */
+    private static Set<String> knownFlags(final MinecraftServer server) {
+        final Set<String> flags = new TreeSet<>(IPAccessFlags.get(server).all());
+        for (final IPAccessRule rule : IPAccessRuleBook.rules()) {
+            IPAccessRequirement.flags(rule.unlock(), flags);
+        }
+        return flags;
+    }
+
+    /** The test hooks' state is the server's: a world opened next in the same game starts without it. */
+    private static void resetOnStop() {
+        if (!resetting) {
+            resetting = true;
+            NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
+                refused = null;
+                closed = null;
+            });
+        }
+    }
 
     /** A query listener closing {@code dimension} for players or every entity, as a progress-gating mod would. */
     private static int close(final CommandSourceStack source, final ResourceKey<Level> dimension, final boolean all) {
+        resetOnStop();
         if (!querying) {
             querying = true;
             NeoForge.EVENT_BUS.addListener(PortalAccessQueryEvent.class, event -> {
@@ -164,12 +194,16 @@ public final class IPPortalAccessCommand {
     }
 
     private static int refuse(final CommandSourceStack source, final ResourceKey<Level> dimension, final boolean all) {
+        resetOnStop();
         if (!listening) {
             listening = true;
             NeoForge.EVENT_BUS.addListener(EntityTravelToDimensionEvent.class, event -> {
                 final ResourceKey<Level> target = refused;
                 if (target != null && event.getDimension() == target && (refusesAll || event.getEntity() instanceof Player)) {
                     event.setCanceled(true);
+                    // each time it is asked: a test can tell a ship flying past (never asked) from one reaching the portal
+                    LogUtils.getLogger().info("[IPAccess] test refusal: kept {} out of {}", event.getEntity().getName().getString(),
+                        target.location());
                 }
             });
         }

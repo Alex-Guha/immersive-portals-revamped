@@ -24,7 +24,8 @@ import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
  * Players are judged by their closed set (the local player's on the client); other entities on the server by the query,
  * asked only while they are on or below the plane; and anything whose crossing was refused at the crossing itself (a
  * travel event, {@link IPPortalAccess#floorRefusal}). The void's damage starts 64 blocks lower, so nobody standing here
- * is hurt. A player is told why once as they land on it, not again while they stay on it.
+ * is hurt. A player is told why once as they land on it, not again while they stay on it. A closed ceiling holds the
+ * same way from below: an entity rising into it stops with its head at the plane ({@link #underCeiling}).
  */
 public final class IPClosedStackFloor {
     /** How close above the plane [blocks] counts as standing on it. */
@@ -37,10 +38,19 @@ public final class IPClosedStackFloor {
     private IPClosedStackFloor() {
     }
 
-    /** After {@code entity} moved. Cheap unless it is below its world's bottom. */
+    /** After {@code entity} moved. Cheap unless it is at its world's bottom or the top of its logical height. */
     public static void afterMove(final Entity entity) {
         final Level level = entity.level();
-        if (entity.getY() >= level.getMinBuildHeight() + 1.0 || entity.isPassenger()) {
+        if (entity.isPassenger()) {
+            return;
+        }
+        // a stack's ceiling is at the top of its dimension's logical height (VerticalConnectingPortal.connect): the
+        // Nether's at y 128, under its build height's top
+        if (entity.getY() + entity.getBbHeight() > level.getMinBuildHeight() + level.dimensionType().logicalHeight() - 1.0) {
+            underCeiling(entity, level);
+            return;
+        }
+        if (entity.getY() >= level.getMinBuildHeight() + 1.0) {
             return;
         }
         final Portal floor = VerticalConnectingPortal.getConnectingPortal(level, VerticalConnectingPortal.ConnectorType.floor);
@@ -72,6 +82,40 @@ public final class IPClosedStackFloor {
         }
     }
 
+    /**
+     * A closed ceiling is as solid as a closed floor: an entity it is closed for stops under it (its head at the plane),
+     * and a player is told once. Without it the ceiling is simply not there for them, and they fly on into the space above
+     * the world's top in their own dimension.
+     */
+    private static void underCeiling(final Entity entity, final Level level) {
+        final Portal ceiling = VerticalConnectingPortal.getConnectingPortal(level, VerticalConnectingPortal.ConnectorType.ceil);
+        if (ceiling == null || ceiling.getDestDim() == null) {
+            return;
+        }
+        final double plane = ceiling.getOriginPos().y;
+        final double top = entity.getY() + entity.getBbHeight();
+        if (top <= plane - ON_PLANE) {
+            return;
+        }
+        final Component closed = closedFor(entity, ceiling);
+        if (closed == null) {
+            return;
+        }
+        if (top > plane) {
+            entity.setPos(entity.getX(), plane - entity.getBbHeight(), entity.getZ());
+            final Vec3 motion = entity.getDeltaMovement();
+            if (motion.y > 0.0) {
+                entity.setDeltaMovement(motion.x, 0.0, motion.z);
+            }
+        }
+        if (!level.isClientSide()) {
+            final Integer last = LAST_HELD.put(entity, entity.tickCount);
+            if (last == null || entity.tickCount - last < 0 || entity.tickCount - last > LEFT_TICKS) {
+                IPPortalAccess.tellAt(entity, ceiling, closed);
+            }
+        }
+    }
+
     /** Whether {@code entity} stands on a closed floor: for the server's floating check. */
     public static boolean isOnClosedFloor(final Entity entity) {
         final Level level = entity.level();
@@ -83,10 +127,14 @@ public final class IPClosedStackFloor {
             && closedFor(entity, floor) != null;
     }
 
+    /** Why {@code side} (a floor or ceiling) is closed for {@code entity}: our rules, else a refusal at its crossing. */
     @Nullable
-    private static Component closedFor(final Entity entity, final Portal floor) {
-        final Component closed = entity instanceof Player ? IPPortalAccessRules.closedBySet(entity, floor)
-            : entity.level().isClientSide() ? null : IPPortalAccessRules.query(entity, PortalAccessTarget.of(floor));
-        return closed != null ? closed : IPPortalAccess.floorRefusal(entity, floor);
+    private static Component closedFor(final Entity entity, final Portal side) {
+        final Component closed = entity instanceof Player ? IPPortalAccessRules.closedBySet(entity, side)
+            : entity.level().isClientSide() ? null : IPPortalAccessRules.query(entity, PortalAccessTarget.of(side));
+        if (closed != null) {
+            return closed;
+        }
+        return IPPortalAccess.floorRefusal(entity, side);
     }
 }

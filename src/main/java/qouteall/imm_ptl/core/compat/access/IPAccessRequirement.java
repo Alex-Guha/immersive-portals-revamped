@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * What opens an access rule ({@link IPAccessRule}): an advancement or an entity tag of the player, a world flag
@@ -21,6 +22,20 @@ import java.util.List;
  * alone), player requirements count as not met.
  */
 sealed interface IPAccessRequirement {
+    /** Adds the names of the world flags {@code requirement} reads to {@code out} (for the flag commands' suggestions). */
+    static void flags(@Nullable final IPAccessRequirement requirement, final Set<String> out) {
+        switch (requirement) {
+            case null -> {
+            }
+            case Flag flag -> out.add(flag.name());
+            case All all -> all.parts().forEach(part -> flags(part, out));
+            case Any any -> any.parts().forEach(part -> flags(part, out));
+            case Not not -> flags(not.part(), out);
+            default -> {
+            }
+        }
+    }
+
     /** Whether it holds for {@code player} (null: the world alone). */
     boolean test(@Nullable ServerPlayer player, MinecraftServer server);
 

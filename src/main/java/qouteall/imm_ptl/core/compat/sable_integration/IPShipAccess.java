@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
+import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.network.chat.Component;
@@ -11,10 +12,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3dc;
+import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,9 +27,10 @@ import java.util.WeakHashMap;
 
 /**
  * Access rules for ships ({@link IPShipPortalRules#decide}): a ship uses a portal only if every player aboard may go
- * through it ({@link IPPortalAccess#refusalAboard}: our query, then our crossing event and NeoForge's travel event, once
- * while the ship is at the portal, so a dimension-lock mod keeps a ship out as it keeps out a player on foot). A ship refused for one of them ignores the
- * portal: no session, it flies through the frame in its own world, as the refused player would walk through it (their
+ * through it: our rules ({@link IPPortalAccess#rulesRefusal}), then, once the hull is about to reach the portal, our
+ * crossing event and NeoForge's travel event ({@link IPPortalAccess#eventRefusalAboard}), so a dimension-lock mod keeps a
+ * ship out as it keeps out a player on foot, and a ship that only passes near a portal posts nothing. A ship refused for
+ * one of them ignores the portal: no session, it flies through the frame in its own world, as the refused player would walk through it (their
  * client hides the portal). A session already running is kept ({@code IPStraddleController.nearbyPortals} keeps its
  * portal), so a player who boards a ship halfway through is carried. Aboard: seated on the ship (their vehicle in its
  * plot), or standing in or on its hull, up to a jump above it; a player aboard within {@link #STILL_ABOARD_TICKS} stays
@@ -46,6 +52,15 @@ final class IPShipAccess {
 
     /** Server thread only. */
     private static final Map<ServerPlayer, Aboard> LAST_ABOARD = new WeakHashMap<>();
+    /**
+     * Headless test switch ({@code -Dimmersive_portals_revamped.debug.shipsRefusedInto=<dimension>}): every ship is
+     * refused at portals into that dimension, as if a player aboard were, since a headless server has no players.
+     */
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** Server thread only: when each ship refused at a portal was last logged. */
+    private static final Map<UUID, Long> LOGGED = new HashMap<>();
+    @Nullable
+    private static final String TEST_REFUSED_INTO = IPRevampedIds.property("debug.shipsRefusedInto");
 
     private IPShipAccess() {
     }
@@ -58,17 +73,28 @@ final class IPShipAccess {
         if (portal.getDestDim() == null || !(ship.getLevel() instanceof final ServerLevel level)) {
             return false;
         }
+        if (TEST_REFUSED_INTO != null && TEST_REFUSED_INTO.equals(portal.getDestDim().location().toString())) {
+            return true;
+        }
         final List<ServerPlayer> aboard = level.players().isEmpty() ? List.of() : aboard(ship, level);
         if (aboard.isEmpty()) {
             return IPShipCrew.keepsOut(ship, portal, level);
         }
         IPShipCrew.boarded(ship, aboard);
+        final boolean reaching = reaches(ship, portal);
         for (final ServerPlayer player : aboard) {
-            final Component closed = IPPortalAccess.refusalAboard(player, portal);
-            IPShipCrew.asked(ship, player, portal, closed != null, closed != null && IPPortalAccess.rulesRefusal(player, portal) != null);
+            final Component byRules = IPPortalAccess.rulesRefusal(player, portal);
+            final Component closed = byRules != null ? byRules : IPPortalAccess.eventRefusalAboard(player, portal, reaching);
+            IPShipCrew.asked(ship, player, portal, closed != null, byRules != null);
             if (closed != null) {
-                if (touches(ship, portal)) {
+                if (reaching) {
                     IPPortalAccess.tellAboard(player, aboard, portal, closed);
+                    final long now = level.getGameTime();
+                    final Long logged = LOGGED.put(ship.getUniqueId(), now);
+                    if (logged == null || now - logged < 0 || now - logged > 100) {
+                        LOGGER.info("[IPAccess] ship {} kept from portal {} into {}: {} aboard may not go ({})", ship.getUniqueId(),
+                            portal.getUUID(), portal.getDestDim().location(), player.getName().getString(), closed.getString());
+                    }
                 }
                 return true;
             }
@@ -77,11 +103,17 @@ final class IPShipAccess {
     }
 
     /**
-     * Whether {@code ship}'s hull reaches {@code portal}: the ship is asked about every portal near it (a stack floor's
-     * plane spans the world, a few blocks under a superflat world's ground), but told about one only as it gets there.
+     * Whether {@code ship}'s hull is about to reach {@code portal}: it touches it, or would within the next two ticks at
+     * the speed it moved over the last one. The ship is asked about every portal near it (a stack floor's plane spans the
+     * world, a few blocks under a superflat world's ground); those aboard are told, and the crossing events posted, only
+     * as it gets there, yet before a fast ship has started through.
      */
-    private static boolean touches(final ServerSubLevel ship, final Portal portal) {
-        return portal.getBoundingBox().inflate(TOUCH_MARGIN).intersects(IPSableBridge.worldAabb(ship));
+    private static boolean reaches(final ServerSubLevel ship, final Portal portal) {
+        final Vector3dc now = ship.logicalPose().position();
+        final Vector3dc before = ship.lastPose().position();
+        final AABB hull = IPSableBridge.worldAabb(ship).expandTowards(2.0 * (now.x() - before.x()), 2.0 * (now.y() - before.y()),
+            2.0 * (now.z() - before.z()));
+        return portal.getBoundingBox().inflate(TOUCH_MARGIN).intersects(hull);
     }
 
     /** The players aboard {@code ship} now (see the class). */

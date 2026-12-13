@@ -350,7 +350,6 @@
   "iportal.initial_screen.prev": "Previous",
   "iportal.initial_screen.i_know": "I know",
 
-  "immersive_portals_revamped.access.travel_refused": "Something keeps you out of %s.",
   "immersive_portals_revamped.access.closed": "Something keeps you out of %s.",
   "immersive_portals_revamped.access.ship_refused": "Something keeps %s out of %s, so the ship stays on this side.",
   "immersive_portals_revamped.access.elevator_refused": "Something keeps %s out of %s, so the elevator stays here.",
