@@ -170,6 +170,22 @@ public final class IPShipPortalCommand {
             done++;
             final UUID carrier = iprevamped.api.IPShipPortalsAPI.carrierOf(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR);
             context.getSource().sendSuccess(() -> Component.literal("Portal " + portal.getUUID() + " mounted by the API on " + carrier), true);
+            // mountOf gives back what mount took; mounting again with it keeps the same driver (does nothing)
+            final iprevamped.api.IPShipPortalsAPI.Mount near = iprevamped.api.IPShipPortalsAPI.mountOf(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR);
+            final iprevamped.api.IPShipPortalsAPI.Mount far = iprevamped.api.IPShipPortalsAPI.mountOf(portal, iprevamped.api.IPShipPortalsAPI.End.FAR);
+            final Portal holder = portal.getAnimationHolder() != null ? portal.getAnimationHolder() : portal;
+            final IPShipPortalDriver before = IPShipPortalAnchors.driverOf(holder, IPShipPortalAnchors.isHolderSide(portal, holder));
+            final String again = near == null ? "no mount"
+                    : iprevamped.api.IPShipPortalsAPI.mount(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR, ship, near.plotPos(), near.plotOrientation());
+            final IPShipPortalDriver after = IPShipPortalAnchors.driverOf(holder, IPShipPortalAnchors.isHolderSide(portal, holder));
+            final String moved = iprevamped.api.IPShipPortalsAPI.mount(portal, iprevamped.api.IPShipPortalsAPI.End.NEAR, ship,
+                    plotPos.add(0.0, 0.0, 0.0), orientation);
+            final IPShipPortalDriver last = IPShipPortalAnchors.driverOf(holder, IPShipPortalAnchors.isHolderSide(portal, holder));
+            context.getSource().sendSuccess(() -> Component.literal(String.format(
+                    "API mountOf: near %s, plot pos given %s, matches %s; far %s; mounted again: %s, same driver %s; with the pose recomputed: %s, same driver %s",
+                    near == null ? "none" : near.carrier(), plotPos, near != null && near.plotPos().distanceTo(plotPos) < 1.0e-9,
+                    far == null ? "none" : far.carrier(), again == null ? "ok" : again, before == after,
+                    moved == null ? "ok" : moved, after == last)), true);
         }
         return done;
     }

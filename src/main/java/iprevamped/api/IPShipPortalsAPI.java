@@ -41,7 +41,8 @@ public final class IPShipPortalsAPI {
 
     /**
      * Mounts {@code end} of {@code portal}'s cluster on {@code carrier}, from the next tick on. Server only; clients are
-     * told with the portal. Mounting an end again moves it to the new ship or pose.
+     * told with the portal. Mounting an end again moves it to the new ship or pose; mounting it again on the ship and at
+     * the pose it already has ({@link #mountOf}) does nothing, so a mod may mount its portals each time it checks them.
      *
      * @param plotPos         the centre of that end in the carrier's plot
      * @param plotOrientation that end's orientation in the carrier's plot, in Immersive Portals' own type for portal
@@ -76,6 +77,26 @@ public final class IPShipPortalsAPI {
     @Nullable
     public static UUID carrierOf(final Portal portal, final End end) {
         return SableCheck.LOADED ? IPShipPortalsAPIImpl.carrierOf(portal, end == End.NEAR) : null;
+    }
+
+    /**
+     * Where {@code end} of {@code portal}'s cluster is mounted: the ship and the pose in its plot that {@link #mount} was
+     * given (mounting it again with these does nothing). A record mods read and never construct.
+     *
+     * @param carrier         the ship's UUID
+     * @param plotPos         the centre of that end in the carrier's plot
+     * @param plotOrientation that end's orientation in the carrier's plot, as {@link #mount} takes it
+     */
+    public record Mount(UUID carrier, Vec3 plotPos, DQuaternion plotOrientation) {
+    }
+
+    /**
+     * @return where {@code end} of {@code portal}'s cluster is mounted, or null when it is fixed in the world; server
+     * and client. A portal with a frame of blocks on an assembled ship answers too, with where its frame is on the ship
+     */
+    @Nullable
+    public static Mount mountOf(final Portal portal, final End end) {
+        return SableCheck.LOADED ? IPShipPortalsAPIImpl.mountOf(portal, end == End.NEAR) : null;
     }
 
     /**

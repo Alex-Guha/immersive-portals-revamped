@@ -31,6 +31,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * answers for it.
  */
 public final class IPShipPortalsAPIImpl {
+    /** How close [blocks, squared] a mount's plot position must be to count as the same. */
+    private static final double SAME_POSE_DISTANCE_SQ = 1.0e-10;
+    /** How close [blocks] a mount's plot size must be to count as the same. */
+    private static final double SAME_SIZE = 1.0e-6;
+
     private static final List<IPShipPortalsAPI.ShatterListener> SHATTER_LISTENERS = new CopyOnWriteArrayList<>();
     /** Listeners that threw once: logged once each, then still called. */
     private static final Set<IPShipPortalsAPI.ShatterListener> THREW = new HashSet<>();
@@ -81,8 +86,37 @@ public final class IPShipPortalsAPIImpl {
         final double scale = IPShipScale.of(carrier.logicalPose());
         final UnilateralPortalState plot = new UnilateralPortalState(world.dimension(), plotPos, plotOrientation,
                 world.width() / scale, world.height() / scale, world.thickness() / scale);
+        if (alreadyMounted(holder, thisSide, carrier.getUniqueId(), plot)) {
+            // mounting again where it is would rebuild the driver, reset the portal and resync it to every client
+            return null;
+        }
         IPShipPortalAnchors.attach(holder, thisSide, carrier.getUniqueId(), plot, DeltaUnilateralPortalState.fromDiff(plot, world));
         return null;
+    }
+
+    /** Whether that side of {@code holder} already rides {@code carrierId} at {@code plot} (its reference state). */
+    private static boolean alreadyMounted(final Portal holder, final boolean thisSide, final UUID carrierId,
+                                          final UnilateralPortalState plot) {
+        final IPShipPortalDriver driver = IPShipPortalAnchors.driverOf(holder, thisSide);
+        final UnilateralPortalState current = thisSide ? holder.animation.thisSideReferenceState
+                : holder.animation.otherSideReferenceState;
+        return driver != null && current != null && driver.carrier.equals(carrierId)
+                && current.position().distanceToSqr(plot.position()) < SAME_POSE_DISTANCE_SQ
+                && DQuaternion.isClose(current.orientation(), plot.orientation())
+                && Math.abs(current.width() - plot.width()) < SAME_SIZE
+                && Math.abs(current.height() - plot.height()) < SAME_SIZE;
+    }
+
+    /** @return where {@code portal}'s near end ({@code nearEnd}) or far end is mounted, or null */
+    @Nullable
+    public static IPShipPortalsAPI.Mount mountOf(final Portal portal, final boolean nearEnd) {
+        final Portal existing = portal.getAnimationHolder();
+        final Portal holder = existing != null ? existing : portal;
+        final boolean thisSide = nearEnd == IPShipPortalAnchors.isHolderSide(portal, holder);
+        final IPShipPortalDriver driver = IPShipPortalAnchors.driverOf(holder, thisSide);
+        final UnilateralPortalState plot = thisSide ? holder.animation.thisSideReferenceState
+                : holder.animation.otherSideReferenceState;
+        return driver == null || plot == null ? null : new IPShipPortalsAPI.Mount(driver.carrier, plot.position(), plot.orientation());
     }
 
     /** Takes both ends of {@code portal}'s cluster off their ships, leaving them where they are. @return null, or why not */

@@ -96,7 +96,7 @@ String refused = IPShipPortalsAPI.mount(portal, IPShipPortalsAPI.End.NEAR, ship,
 IPShipPortalsAPI.addShatterListener((portal, reason) -> { /* your portal is gone */ });
 ```
 
-`plotPos` and the axes are in the ship's plot (where its blocks are). `End.FAR` mounts the end the portal leads to. `mount` returns null when the portal is mounted, or the reason it couldn't be (words for a log or a player: don't branch on them). `unmount` and `carrierOf` do what they say; `isShipMounted` is true when either end of the portal's cluster rides a ship.
+`plotPos` and the axes are in the ship's plot (where its blocks are). `End.FAR` mounts the end the portal leads to. `mount` returns null when the portal is mounted, or the reason it couldn't be (words for a log or a player: don't branch on them). Mounting an end again where it already is does nothing, so you can mount your portals each time you check them; `mountOf` gives the ship and plot pose an end is mounted at. `unmount` and `carrierOf` do what they say; `isShipMounted` is true when either end of the portal's cluster rides a ship.
 
 **`IPPortalSettingsAPI`**: settings of your portal, saved with it: `setShips` (a `ShipUse`: `ALLOW`, `REFUSE`: ships can rest half through but not cross, `IGNORE`: they pass as if it weren't there), `setRim` (the invisible frame of portals in open air: `AUTO`, `ALWAYS`, `NEVER`) and `setMountable(false)` (stays off ships when the blocks under it are assembled). `IPStraddleAPI.shipsUsing(portal, asExit)` lists the ships part way through it, for a mod that waits before closing a portal. Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}`.
 
