@@ -40,7 +40,7 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("dev.ryanhcode.offroad.", "offroad"),
         Map.entry("dev.qwxon.tracks.", "tracks"),
         Map.entry("dev.qwxon.bitsntracks.", "bits_n_tracks"),
-        Map.entry("toni.sodiumdynamiclights.", "sodiumdynamiclights"),
+        Map.entry("toni.sodiumdynamiclights.", "sodiumdynamiclights|sodium_dynamic_lights"), // 1.0.x | 2.0
         Map.entry("top.leonx.dynlight.", "createdynlight"),
         Map.entry("net.createteleporters.", "createteleporters"),
         Map.entry("com.playsi.aero_cam_sync.", "aero_cam_sync"),
@@ -114,8 +114,14 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         return true;
     }
 
-    private static boolean isLoaded(String modId) {
-        return LoadingModList.get().getModFileById(modId) != null;
+    /** Whether the mod is loaded; {@code a|b} for a mod known by either id. */
+    private static boolean isLoaded(String modIds) {
+        for (String modId : modIds.split("\\|")) {
+            if (LoadingModList.get().getModFileById(modId) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

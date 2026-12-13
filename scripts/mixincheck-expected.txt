@@ -26,3 +26,7 @@ imm_ptl_sable_compat.mixins.json  MixinPocketSubLevelEvents_ShatterPortals  METH
 # ground rays in its own probes; require = 0, the same wrap matches computeMaxExtensionToTerrain in Create: Tracks.
 imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NOT FOUND  dev.qwxon.tracks.content.blocks.sable_track.SableTrackBlockEntity#tracks$probeForwardStep
 imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NOT FOUND  dev.qwxon.tracks.content.blocks.sable_track.SableTrackBlockEntity#tracks$verticalSampleProbe
+
+# SodiumDynamicLights 1.0.x names the call sodiumdynamiclights$updateDynamicLight, 2.0 (which we compile against)
+# sodium_dynamic_lights$updateDynamicLight: one wrap with both targets, each version has one of them (require = 0)
+imm_ptl_render_tweaks.mixins.json  MixinSodiumDynamicLights_PerDimensionUpdate  AT TARGET NOT FOUND  toni.sodiumdynamiclights.DynamicLightSource#sodiumdynamiclights$updateDynamicLight

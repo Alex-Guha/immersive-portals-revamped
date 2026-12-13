@@ -246,7 +246,10 @@ public final class IPStraddleDynLights {
         return found.isEmpty() ? Set.of() : Collections.unmodifiableSet(found);
     }
 
-    /** A lamp of a straddling ship, lit in the level it is drawn in. */
+    /**
+     * A lamp of a straddling ship, lit in the level it is drawn in. SodiumDynamicLights 2.0 renamed two of the
+     * interface's methods with its mod id: both names are here, the 1.0.x ones without {@code @Override}.
+     */
     private static final class StraddleLight implements DynamicLightSource {
         final ClientLevel level;
         private volatile double x;
@@ -319,8 +322,18 @@ public final class IPStraddleDynLights {
             return true;
         }
 
-        @Override
+        // SodiumDynamicLights 1.0.x
         public boolean sodiumdynamiclights$updateDynamicLight(@NotNull LevelRenderer renderer) {
+            return sodium_dynamic_lights$updateDynamicLight(renderer);
+        }
+
+        // SodiumDynamicLights 1.0.x
+        public void sodiumdynamiclights$scheduleTrackedChunksRebuild(@NotNull LevelRenderer renderer) {
+            sodium_dynamic_lights$scheduleTrackedChunksRebuild(renderer);
+        }
+
+        @Override
+        public boolean sodium_dynamic_lights$updateDynamicLight(@NotNull LevelRenderer renderer) {
             int currentLuminance = sdl$getLuminance();
             double cx = x;
             double cy = y;
@@ -367,7 +380,7 @@ public final class IPStraddleDynLights {
         }
 
         @Override
-        public void sodiumdynamiclights$scheduleTrackedChunksRebuild(@NotNull LevelRenderer renderer) {
+        public void sodium_dynamic_lights$scheduleTrackedChunksRebuild(@NotNull LevelRenderer renderer) {
             LevelRenderer own = ownRenderer();
             if (own != null) {
                 for (long section : trackedSections) {
