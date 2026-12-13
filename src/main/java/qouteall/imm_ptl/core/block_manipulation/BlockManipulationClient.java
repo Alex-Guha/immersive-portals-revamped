@@ -40,6 +40,12 @@ public class BlockManipulationClient {
     
     public static ResourceKey<Level> remotePointedDim;
     public static HitResult remoteHitResult;
+    /**
+     * Immersive Portals Revamped: the portal the remote target is seen through, when it is a block past one portal (not
+     * a ship or a far half); null otherwise
+     */
+    @Nullable
+    public static Portal remotePortal;
     
     public static boolean isPointingToPortal() {
         return remotePointedDim != null;
@@ -70,6 +76,7 @@ public class BlockManipulationClient {
         
         remotePointedDim = null;
         remoteHitResult = null;
+        remotePortal = null;
         // Immersive Aeronautics: forget the previous far-half target of a straddling ship
         IPShipBlockInteraction.onPickStart();
 
@@ -269,6 +276,7 @@ public class BlockManipulationClient {
             if (!world.getBlockState(((BlockHitResult) remoteHitResult).getBlockPos()).isAir()) {
                 client.hitResult = createMissedHitResult(from, to);
                 remotePointedDim = portal.getDestDim();
+                remotePortal = portal;
             }
         }
         

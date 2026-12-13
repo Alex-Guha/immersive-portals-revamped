@@ -80,6 +80,9 @@
     "MixinMultiMiningServerManager_Portals",
     "MixinClientboundMultiMiningSync_Portals",
     "MixinLaserSensorInteractor_Portals",
+    "MixinChainConveyorBlockEntity_Portals",
+    "MixinChainConveyorConnectionPacket_Portals",
+    "IPChainConveyorPackagesAccessor",
     "MixinEndSeaPhysicsData_Stack",
     "MixinOpticalSensor_Portals",
     "IPControlsContextAccessor",
@@ -106,6 +109,10 @@
     "defaultRequire": 0
   },
   "client": [
+    "MixinChainConveyorConnectionHandler_Portals",
+    "MixinChainConveyorRenderer_Portals",
+    "MixinChainConveyorVisual_Portals",
+    "MixinChainConveyorRidingHandler_Portals",
     "MixinElevatorPulleyRenderer_Portals",
     "MixinContraptionCollider_ShipSafetyLock",
     "MixinLevelRenderer_ElevatorFarCopy",

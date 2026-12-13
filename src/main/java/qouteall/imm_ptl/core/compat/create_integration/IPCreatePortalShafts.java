@@ -3,6 +3,10 @@
  */
 package qouteall.imm_ptl.core.compat.create_integration;
 
+import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
+import iprevamped.api.IPPortalLinkAPI;
+import qouteall.imm_ptl.core.compat.IPPortalLinks;
+
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPieceKind;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFaces;
@@ -110,8 +114,20 @@ public final class IPCreatePortalShafts {
     /** Cells looked at per portal at most (a 64x64 portal, two deep). */
     private static final int MAX_CELLS = 64 * 64 * 2;
 
-    /** A shaft face that opens onto a portal. */
-    record End(ResourceKey<Level> dimension, BlockPos pos, Direction side) {
+    /**
+     * A shaft face that opens onto a portal; or a chain conveyor's wheel at the end of a chain through a portal
+     * ({@code chain} its offset to the far wheel's image, {@code side} the horizontal side facing it: the driven wheel's
+     * Create source is that neighbour, which Create never joins to a wheel).
+     */
+    record End(ResourceKey<Level> dimension, BlockPos pos, Direction side, @Nullable BlockPos chain) {
+        End(final ResourceKey<Level> dimension, final BlockPos pos, final Direction side) {
+            this(dimension, pos, side, null);
+        }
+    }
+
+    /** The end of a chain through a portal at {@code wheel}, {@code offset} its link. */
+    static End chainEnd(final ResourceKey<Level> dimension, final BlockPos wheel, final BlockPos offset) {
+        return new End(dimension, wheel.immutable(), Direction.getNearest(offset.getX(), 0, offset.getZ()), offset.immutable());
     }
 
     /** The far end found through a portal, and the speed factor from the near face to it. */
@@ -257,6 +273,7 @@ public final class IPCreatePortalShafts {
                 scanPortal(level, portal, seen);
             }
         }
+        scanChains(seen);
 
         for (final Pair pair : new ArrayList<>(ALL)) {
             if (seen.contains(pair)) {
@@ -279,6 +296,29 @@ public final class IPCreatePortalShafts {
                 setShare(be, 0, 0);
             } else {
                 ORPHANS.put(be, missed + 1);
+            }
+        }
+    }
+
+    /**
+     * Chain conveyors through portals ({@link IPCreateChainPortals}): the two wheels of each chain as a pair, turning at
+     * the same speed, as Create turns two wheels joined by a chain.
+     */
+    private static void scanChains(final Set<Pair> seen) {
+        for (final ChainConveyorBlockEntity wheel : IPCreateChainPortals.linkedWheels()) {
+            if (wheel.isRemoved() || !(wheel.getLevel() instanceof final ServerLevel level)) {
+                continue;
+            }
+            for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
+                final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, link.getValue());
+                if (far == null || !(far.level() instanceof final ServerLevel farLevel)
+                    || !(farLevel.getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel)
+                    || !IPCreateChainPortals.links(farWheel).containsKey(link.getKey().multiply(-1))) {
+                    continue;
+                }
+                final End near = chainEnd(level.dimension(), wheel.getBlockPos(), link.getKey());
+                final End farEnd = chainEnd(farLevel.dimension(), far.pos(), link.getKey().multiply(-1));
+                found(level, wheel, near, new FarEnd(farLevel, farEnd, farWheel, 1, false), far.portal(), false, seen);
             }
         }
     }
@@ -579,6 +619,13 @@ public final class IPCreatePortalShafts {
                 return true;
             }
         }
+        if (be instanceof ChainConveyorBlockEntity) {
+            for (final End end : PAIRS.keySet()) {
+                if (end.chain() != null && end.dimension() == dimension && end.pos().equals(be.getBlockPos())) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
@@ -845,7 +892,8 @@ public final class IPCreatePortalShafts {
 
     private static void dissolve(final MinecraftServer server, final Pair pair, final String why) {
         if (pair.driver != null) {
-            release(pair, loadedEnd(server, pair.other(pair.driver)), why);
+            // the block there, whatever it still joins: a chain end is let go after its chain is gone
+            release(pair, kineticAt(server, pair.other(pair.driver)), why);
         }
         PAIRS.remove(pair.a, pair);
         PAIRS.remove(pair.b, pair);
@@ -1011,6 +1059,13 @@ public final class IPCreatePortalShafts {
         return level != null && level.isLoaded(end.pos());
     }
 
+    /** The kinetic block entity at the end, if loaded. */
+    private static @Nullable KineticBlockEntity kineticAt(final MinecraftServer server, final End end) {
+        final ServerLevel level = server.getLevel(end.dimension());
+        return level != null && level.isLoaded(end.pos()) && level.getBlockEntity(end.pos()) instanceof final KineticBlockEntity kinetic
+            && !kinetic.isRemoved() ? kinetic : null;
+    }
+
     /** The end's kinetic block entity if loaded and still with a shaft towards the portal, else null. */
     private static @Nullable KineticBlockEntity loadedEnd(final MinecraftServer server, final End end) {
         final ServerLevel level = server.getLevel(end.dimension());
@@ -1018,8 +1073,13 @@ public final class IPCreatePortalShafts {
             return null;
         }
         final BlockEntity be = level.getBlockEntity(end.pos());
-        if (!(be instanceof KineticBlockEntity kinetic) || kinetic.isRemoved()
-            || !(hasShaft(level, end.pos(), kinetic.getBlockState(), end.side()) || isBeltEnd(kinetic.getBlockState(), end.side()))) {
+        if (!(be instanceof KineticBlockEntity kinetic) || kinetic.isRemoved()) {
+            return null;
+        }
+        if (end.chain() != null) {
+            return kinetic instanceof ChainConveyorBlockEntity wheel && IPCreateChainPortals.links(wheel).containsKey(end.chain()) ? kinetic : null;
+        }
+        if (!(hasShaft(level, end.pos(), kinetic.getBlockState(), end.side()) || isBeltEnd(kinetic.getBlockState(), end.side()))) {
             return null;
         }
         return kinetic;

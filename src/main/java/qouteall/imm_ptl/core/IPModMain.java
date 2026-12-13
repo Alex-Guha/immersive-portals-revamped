@@ -158,6 +158,8 @@ public class IPModMain {
             qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalShafts.init();
             // Create's redstone links through portals
             qouteall.imm_ptl.core.compat.create_integration.IPCreateLinkPortals.init();
+            // Create's chain conveyors through portals: links broken when their portal goes
+            qouteall.imm_ptl.core.compat.create_integration.IPCreateChainPortals.init();
             // elevator shafts through portals: their places held for the players near any of them
             qouteall.imm_ptl.core.compat.create_integration.IPElevatorShaftLoading.init();
             // trains through portals within one dimension: their portal edges, synced to clients
@@ -176,6 +178,9 @@ public class IPModMain {
             qouteall.imm_ptl.core.compat.access.IPPortalAccessCommand.register(event.getDispatcher());
             qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcrossCommand.register(event.getDispatcher());
             qouteall.imm_ptl.core.compat.IPGlobalPortalsCommand.register(event.getDispatcher());
+            if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+                qouteall.imm_ptl.core.compat.create_integration.IPCreateChainPortals.registerCommand(event.getDispatcher());
+            }
             // Immersive Aeronautics: ship straddling switch (Sable classes only load with Sable present)
             if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
                 qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCommand.register(event.getDispatcher());

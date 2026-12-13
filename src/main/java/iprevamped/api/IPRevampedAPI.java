@@ -26,7 +26,7 @@ public final class IPRevampedAPI {
      * {@link IPShipPortalsAPI}, {@link IPPortalSettingsAPI}, {@link ShipUse}, {@link IPShipCrossingAPI},
      * {@link ShipPortalCheckEvent}, {@link IPPortalViewersAPI}, {@link IPPortalRayAPI}, {@link IPPortalAccessAPI},
      * {@link PortalAccessTarget}, {@link PortalAccessQueryEvent}, {@link PortalCrossingEvent},
-     * {@link PortalCreationEvent}, {@link IPPortalRenderAPI}, {@link PortalViewEvent}, {@link IPPortalNeighbourAPI} and {@link IPPortalReachAPI}.</li>
+     * {@link PortalCreationEvent}, {@link IPPortalRenderAPI}, {@link PortalViewEvent}, {@link IPPortalNeighbourAPI}, {@link IPPortalReachAPI} and {@link IPPortalLinkAPI}.</li>
      * </ul>
      */
     public static int version() {

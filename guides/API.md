@@ -124,6 +124,8 @@ The look comes from your block's own model: where it draws an arm towards the po
 
 **`IPPortalReachAPI`** (server): for things that reach a distance through anything (wireless links, receivers, range-limited networks). `distance(levelA, a, levelB, b, max)` is the shortest path from `a` to `b`, in a straight line in one level or through one portal (either way through it), when it is at most `max`. `portalsWithin(level, pos, max, to)` lists the portals near a point leading into a level, for a mod that keeps one network per dimension and needs to know which others touch it. Create's redstone links use it.
 
+**`IPPortalLinkAPI`** (server and client): for blocks that keep the position of another block (a chain's other end, a target, a paired block) and should keep one through a portal. Keep the far block as a `PortalTarget` (the portal's UUID, the far dimension and position; `save()` and `load(tag)` for NBT) and `resolve(level, target)` it when needed: the far level, block, portal and its `PortalMap`, or null when the portal is gone or leads elsewhere (the link is broken) or the far block isn't loaded (it is only waiting). `unfold(portal, far)` gives the far block seen back through the portal, in the near level: keep that offset and your mod's own geometry (lengths, angles, limits) works as if the portal weren't there, when `mapsBlocks(portal)` (unscaled, not turned, on the block grid). Create's chain conveyors use it.
+
 ## For modpacks: access rules
 
 No code needed: a datapack file `data/<namespace>/immersive_portals_revamped/access/<name>.json` closes a dimension, a dimension stack's floor or ceiling, or one portal generation until a requirement holds:
