@@ -73,12 +73,19 @@ public class MixinSodiumDynamicLights_PerDimensionUpdate {
         }
     }
 
+    // the call's name in SodiumDynamicLights 1.0.x, then in 2.0 (renamed with the mod id); each has one of them
     @WrapOperation(
         method = "updateAll",
-        at = @At(
-            value = "INVOKE",
-            target = "Ltoni/sodiumdynamiclights/DynamicLightSource;sodiumdynamiclights$updateDynamicLight(Lnet/minecraft/client/renderer/LevelRenderer;)Z"
-        )
+        at = {
+            @At(
+                value = "INVOKE",
+                target = "Ltoni/sodiumdynamiclights/DynamicLightSource;sodiumdynamiclights$updateDynamicLight(Lnet/minecraft/client/renderer/LevelRenderer;)Z"
+            ),
+            @At(
+                value = "INVOKE",
+                target = "Ltoni/sodiumdynamiclights/DynamicLightSource;sodium_dynamic_lights$updateDynamicLight(Lnet/minecraft/client/renderer/LevelRenderer;)Z"
+            )
+        }
     )
     private boolean ip_updateOwnDimensionOnly(
         DynamicLightSource source, LevelRenderer renderer, Operation<Boolean> original

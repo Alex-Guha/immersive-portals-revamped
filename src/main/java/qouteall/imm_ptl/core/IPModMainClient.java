@@ -49,7 +49,8 @@ public class IPModMainClient {
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class,
             e -> qouteall.imm_ptl.core.compat.IPMixinReport.report());
         // Immersive Aeronautics: a straddling ship's lamps light both sides (Create Dynamic Lights)
-        if (net.neoforged.fml.ModList.get().isLoaded("sable") && net.neoforged.fml.ModList.get().isLoaded("sodiumdynamiclights")
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")
+            && (net.neoforged.fml.ModList.get().isLoaded("sodiumdynamiclights") || net.neoforged.fml.ModList.get().isLoaded("sodium_dynamic_lights"))
             && net.neoforged.fml.ModList.get().isLoaded("createdynlight")) {
             qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleDynLights.init();
         }
