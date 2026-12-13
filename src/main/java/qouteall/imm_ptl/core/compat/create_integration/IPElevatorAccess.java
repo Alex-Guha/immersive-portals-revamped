@@ -19,8 +19,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPPortalLookup;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccessMessages;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -46,6 +48,9 @@ import java.util.UUID;
  * back to the nearest floor on its side of the portal before it gets there. Server only.
  */
 public final class IPElevatorAccess {
+    /** How far [blocks] from a seated rider's eye the portal they cross is looked for. */
+    private static final double RIDER_REACH = 3.0;
+
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Above the car's box [blocks] a player still counts as standing in it. */
     private static final double STANDING_HEIGHT = 2.0;
@@ -216,12 +221,31 @@ public final class IPElevatorAccess {
      * alone: without this, a car turned back while partly through still handed a refused rider to the far copy.
      */
     static boolean refusesRider(final ServerPlayer player, final ResourceKey<Level> target) {
-        final Component closed = refusal(player, null, target);
+        // the rider is at the plane they cross: its portal, so rules about that kind of portal or stack side hold too
+        final Portal portal = nearestInto(player, target);
+        final Component closed = refusal(player, portal, target);
         if (closed == null) {
             return false;
         }
-        IPPortalAccess.refused(player, target, null, closed);
+        IPPortalAccess.refused(player, target, portal, closed);
         return true;
+    }
+
+    /** The portal into {@code target} nearest {@code player}'s eye, within {@value #RIDER_REACH} blocks, or null. */
+    @Nullable
+    private static Portal nearestInto(final ServerPlayer player, final ResourceKey<Level> target) {
+        final Vec3 eye = player.getEyePosition();
+        Portal nearest = null;
+        double best = Double.MAX_VALUE;
+        for (final Portal portal : IPPortalLookup.touching(player.level(), new AABB(eye, eye).inflate(RIDER_REACH),
+                p -> target.equals(p.getDestDim()))) {
+            final double distance = portal.getDistanceToNearestPointInPortal(eye);
+            if (distance < best) {
+                best = distance;
+                nearest = portal;
+            }
+        }
+        return nearest;
     }
 
     @Nullable
