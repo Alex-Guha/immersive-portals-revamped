@@ -4,6 +4,8 @@
 package qouteall.imm_ptl.core.compat;
 
 import net.mehvahdjukaar.vista.common.broadcast.BroadcastManager;
+import net.mehvahdjukaar.vista.common.broadcast.IBroadcastLocation;
+import net.mehvahdjukaar.vista.common.broadcast.LevelBEBroadcastLocation;
 import net.mehvahdjukaar.vista.common.tv.TVBlockEntity;
 import net.mehvahdjukaar.vista.integration.sable.SableCompat;
 import net.minecraft.core.GlobalPos;
@@ -13,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.chunk_loading.ChunkLoader;
 import qouteall.imm_ptl.core.chunk_loading.ChunkVisibility;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
@@ -24,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
 
@@ -102,6 +106,7 @@ public final class IPVistaCameras {
         List<ChunkLoader> baseLoaders, Set<GlobalPos> found, Set<TVBlockEntity> visited, List<GlobalPos> newlyFound
     ) {
         BroadcastManager broadcasts = BroadcastManager.getInstance(level);
+        MinecraftServer server = level.getServer();
         for (TVBlockEntity tv : List.copyOf(tvs)) {
             if (tv.isRemoved() || visited.contains(tv)) {
                 continue;
@@ -111,18 +116,53 @@ public final class IPVistaCameras {
                 continue;
             }
             visited.add(tv);
-            GlobalPos viewfinder = IEVistaServerCameraChunkManager.ip_findViewFinderShownBy(tv, broadcasts, level.getServer());
-            if (viewfinder == null) {
+            Shown shown = findViewfinderShownBy(tv, broadcasts, server);
+            if (shown == null) {
                 continue;
             }
-            // already sent to the player with its surroundings, through its view or a portal's (as Vista skips one in view)
-            if (isCovered(baseLoaders, viewfinder)) {
+            // already sent to the player with its surroundings, through its view or a portal's (as Vista skips one in
+            // view); one on a ship is followed anyway, as Vista does from 6.0.5
+            if (!shown.onShip() && isCovered(baseLoaders, shown.viewfinder())) {
                 continue;
             }
-            if (found.add(viewfinder)) {
-                newlyFound.add(viewfinder);
+            if (found.add(shown.viewfinder())) {
+                newlyFound.add(shown.viewfinder());
             }
         }
+    }
+
+    /** A television's viewfinder, projected out of its ship if on one, and whether it is on a ship. */
+    private record Shown(GlobalPos viewfinder, boolean onShip) {
+    }
+
+    /**
+     * Vista's {@code findViewFinderShownBy} (up to 6.0.4) and {@code findViewFinderToSend} (6.0.5, which also tells
+     * whether the viewfinder is on a ship) through Vista's public API, so every Vista from 6.0.0 works.
+     */
+    private static @Nullable Shown findViewfinderShownBy(TVBlockEntity tv, BroadcastManager broadcasts, MinecraftServer server) {
+        UUID feedId = tv.getViewingFeedId();
+        if (feedId == null) {
+            return null;
+        }
+        IBroadcastLocation location = broadcasts.getFeedLocationById(feedId);
+        if (location == null) {
+            return null;
+        }
+        GlobalPos sendPos = location.getChunkSendPosition();
+        if (sendPos == null) {
+            return null;
+        }
+        ServerLevel level = server.getLevel(sendPos.dimension());
+        if (level == null) {
+            return new Shown(sendPos, false);
+        }
+        ChunkPos chunk = SableCompat.projectChunkOutOfSubLevel(level, sendPos.pos());
+        if (chunk == null) {
+            return null;
+        }
+        boolean onShip = location instanceof LevelBEBroadcastLocation blockEntity
+            && SableCompat.isOnSubLevel(level, blockEntity.globalPos().pos());
+        return new Shown(GlobalPos.of(sendPos.dimension(), chunk.getWorldPosition()), onShip);
     }
 
     private static boolean isCovered(List<ChunkLoader> loaders, GlobalPos pos) {
