@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.chunk_loading;
 
 import com.mojang.logging.LogUtils;
@@ -161,6 +168,8 @@ public class ImmPtlChunkTracking {
 
     public static void updateForPlayer(ServerPlayer player) {
         PlayerChunkLoading playerInfo = getPlayerInfo(player);
+        // Immersive Aeronautics: to send a world's synced attachments when the player starts seeing it (IPLevelAttachments)
+        Set<ResourceKey<Level>> wasVisible = Set.copyOf(playerInfo.visibleDimensions);
         playerInfo.visibleDimensions.clear();
         int lastLoadedChunks = playerInfo.loadedChunks;
         playerInfo.loadedChunks = 0;
@@ -233,6 +242,17 @@ public class ImmPtlChunkTracking {
                     return record;
                 });
             });
+        }
+
+        // Immersive Aeronautics: a world seen through a portal for the first time (or again after the client dropped
+        // it) gets its synced attachments; the player's own world got them on arrival
+        for (ResourceKey<Level> dimension : playerInfo.visibleDimensions) {
+            if (!wasVisible.contains(dimension) && dimension != player.level().dimension()) {
+                ServerLevel world = server.getLevel(dimension);
+                if (world != null) {
+                    IPLevelAttachments.sendAll(player, world);
+                }
+            }
         }
     }
 
