@@ -242,6 +242,7 @@ dependencies {
     compileOnly "maven.modrinth:create-pocket-sized:mLfFuwIk"  // Create: Pocket Sized 0.40.3; needs Pym, its own mod since Pym 0.8.0
     compileOnly "maven.modrinth:pym:TSTQQVIV"                  // Pym 0.8.0: scales ships (our hooks reach it by reflection and string targets)
     compileOnly "curse.maven:let-it-walk-1780503:9867986"       // Let it Walk! 1.0.0 (CurseForge only): walkers' piloting across portals
+    compileOnly "curse.maven:gravity-control-1255017:8332712"   // Gravity Control 2 (NeoForge 1.21.1, CurseForge only): Gravity Changer's API, for portals that turn gravity
     compileOnly "maven.modrinth:create-tracks:V4hhNZeU"         // Create: Tracks 1.0.1 (string targets; its fork Tracks+ shares the class): ground rays past portals
     compileOnly "maven.modrinth:bits-n-tracks-ce:tLjuPKdl"      // Bits 'n' Tracks Community Edition 3.1.0 (string targets): ground rays past portals
 
