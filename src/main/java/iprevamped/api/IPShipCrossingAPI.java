@@ -49,7 +49,9 @@ public final class IPShipCrossingAPI {
 
         /**
          * Every ship of a crossing has loaded in the destination, or failed ({@code stayed}), and has its new size (a
-         * portal of another scale resizes what goes through). Called for a ship crossing alone too.
+         * portal of another scale resizes what goes through). Called for a ship crossing alone too, and only for a
+         * crossing in which at least one ship got {@link #beforeMove}: a ship that cannot be moved (too tall for the
+         * destination, no free plot there) gets no {@code beforeMove}, and with every one refused so nothing is called.
          */
         default void afterMoved(GroupMoved moved) {
         }
@@ -108,7 +110,8 @@ public final class IPShipCrossingAPI {
      *
      * @param shifts the ships that arrived, each with its plot shift (often zero): add it to any plot position that names
      *               that ship, whichever ship saved it
-     * @param stayed the ships of the crossing that did not arrive: a tie to one of them now spans two places, break it
+     * @param stayed the ships of the crossing that did not arrive, refused before their move (no {@code beforeMove}) or
+     *               failed after it ({@code moveFailed}): a tie to one of them now spans two places, break it
      */
     public record GroupMoved(ServerLevel source, ServerLevel destination, Map<UUID, BlockPos> shifts, Set<UUID> stayed) {
     }

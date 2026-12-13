@@ -10,6 +10,7 @@ import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalIsometry;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalSimilarity;
+import qouteall.imm_ptl.core.portal.Mirror;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**
@@ -51,8 +52,13 @@ public final class PortalMap {
     /**
      * The map of {@code portal}, what Immersive Portals' {@code Portal.transformPoint} does: from the portal's side into
      * its destination, scale included.
+     *
+     * @throws IllegalArgumentException for a mirror (Immersive Portals' {@code Mirror}): a reflection is no turn
      */
     public static PortalMap of(final Portal portal) {
+        if (portal instanceof Mirror) {
+            throw new IllegalArgumentException("a mirror's reflection is no portal map: " + portal);
+        }
         return new PortalMap(IPPortalSimilarity.of(portal));
     }
 

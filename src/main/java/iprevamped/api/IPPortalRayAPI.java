@@ -22,7 +22,7 @@ import java.util.function.Predicate;
  * nothing: a portal is an entity, so a ray into one goes on through the world behind it. These follow it into the
  * destination, on the server and the client.
  * <ul>
- * <li>Through up to 4 portals; portals of another scale than 1 are passed as {@code Level.clip} would.</li>
+ * <li>Through up to 4 portals; portals of another scale than 1, and mirrors, are passed as {@code Level.clip} would.</li>
  * <li>A ray from a block of a straddling ship that is past the portal plane (the ship's far half) starts in the
  * destination, where that block is.</li>
  * <li>Ships straddling a portal are hit where they are seen: a ray in the destination hits a ship's far half, and never

@@ -186,6 +186,7 @@ final class IPStraddleController {
 
     static void tick(final MinecraftServer server, final long tick) {
         IPStraddleCompanions.beginTick(tick);
+        GONE_THIS_TICK.clear();
         final Set<IPStraddleSessions.Key> seen = new HashSet<>();
         final Set<UUID> live = new HashSet<>();
         final List<Handoff> handoffs = new ArrayList<>();
@@ -202,17 +203,30 @@ final class IPStraddleController {
                 }
             }
         }
-        // sessions whose portal was removed, turned off or sent elsewhere: settled before the ships are looked at
-        final Set<UUID> settled = new HashSet<>();
+        // sessions whose portal was removed, turned off or sent elsewhere: settled before the ships are looked at. A ship
+        // that finishes its crossing through such a portal is not looked at again this tick (its other sessions stay
+        // until its hand-off closes them); one that stays is, as any ship, but without that portal, so its sessions at
+        // other portals go on
+        final Set<UUID> handedOff = new HashSet<>();
         final List<IPStraddleSessions.Session> sessions = new ArrayList<>();
         IPStraddleSessions.forEach(sessions::add);
         for (final IPStraddleSessions.Session session : sessions) {
             IPStraddleSessions.followPortal(session);
             final String gone = goneReason(session);
             if (gone != null && !session.ship.isRemoved()) {
-                portalGone(session, gone, tick, seen, handoffs);
-                settled.add(session.ship.getUniqueId());
+                if (portalGone(session, gone, handoffs)) {
+                    handedOff.add(session.ship.getUniqueId());
+                } else {
+                    GONE_THIS_TICK.computeIfAbsent(session.ship.getUniqueId(), id -> new HashSet<>()).add(session.portal.getUUID());
+                }
             }
+        }
+        if (!handedOff.isEmpty()) {
+            IPStraddleSessions.forEach(session -> {
+                if (handedOff.contains(session.ship.getUniqueId())) {
+                    seen.add(session.key);
+                }
+            });
         }
         for (final ServerLevel level : server.getAllLevels()) {
             final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -224,7 +238,7 @@ final class IPStraddleController {
                     continue;
                 }
                 live.add(ship.getUniqueId());
-                if (settled.contains(ship.getUniqueId())) {
+                if (handedOff.contains(ship.getUniqueId())) {
                     continue;
                 }
                 try {
@@ -234,6 +248,7 @@ final class IPStraddleController {
                 }
             }
         }
+        GONE_THIS_TICK.clear();
 
         IPStraddleLoadHold.tick(server, tick);
         for (final IPStraddleSessions.Key key : IPStraddleSessions.keys()) {
@@ -1072,6 +1087,13 @@ final class IPStraddleController {
      * plane after its box has moved past the query area). Sorted by UUID for a stable face order. Breakable portals
      * whose blocks are gone are broken instead, as by the one-step crossing.
      */
+    /**
+     * Server thread only, within one {@link #tick}: the portals each ship stays in its own world at because they went
+     * ({@link #portalGone}), left out of its {@link #nearbyPortals} for that tick, so no new session opens at once at a
+     * portal that has just let it go.
+     */
+    private static final Map<UUID, Set<UUID>> GONE_THIS_TICK = new HashMap<>();
+
     private static List<Portal> nearbyPortals(final ServerLevel level, final ServerSubLevel ship, final AABB area) {
         final List<Portal> nearby = new ArrayList<>();
         for (final Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, area,
@@ -1083,6 +1105,10 @@ final class IPStraddleController {
                 continue;
             }
             nearby.add(portal);
+        }
+        final Set<UUID> gone = GONE_THIS_TICK.get(ship.getUniqueId());
+        if (gone != null) {
+            nearby.removeIf(portal -> gone.contains(portal.getUUID()));
         }
         final List<Portal> straddled = new ArrayList<>(1);
         IPStraddleSessions.forEach(session -> {
@@ -1265,13 +1291,14 @@ final class IPStraddleController {
      * past the plane it finishes the crossing now, by the session's own destination and map, as a player whose eye is
      * through finishes theirs; otherwise, or when it cannot go (tied to other ships, or refused), the session closes
      * and the ship stays in its own world. The client ends such a session at once (no retired far half).
+     *
+     * @return whether the ship finishes the crossing (its hand-off is queued)
      */
-    private static void portalGone(final IPStraddleSessions.Session session, final String gone, final long tick,
-                                   final Set<IPStraddleSessions.Key> seen, final List<Handoff> handoffs) {
+    private static boolean portalGone(final IPStraddleSessions.Session session, final String gone, final List<Handoff> handoffs) {
         final ServerSubLevel ship = session.ship;
         final Vector3dc com = ship.logicalPose().position();
         final double past = session.normal.dot(toVec3(com).subtract(session.origin));
-        String stays = null;
+        final String stays;
         if (past <= 0.0) {
             stays = "its centre of mass is before the plane";
         } else if (crossingGroup(session.source, ship).size() > 1) {
@@ -1282,13 +1309,13 @@ final class IPStraddleController {
         if (stays == null) {
             LOGGER.info("[IPStraddle] portal {} of ship {} {}: its centre of mass is {} past the plane, so it finishes the crossing",
                     session.portal.getUUID(), ship.getUniqueId(), gone, String.format("%.2f", past));
-            seen.add(session.key);
             handoffs.add(new Handoff(ship, session.source, session.portal, session.dest, session.map));
-            return;
+            return true;
         }
         IPStraddleSync.markPortalGone(session.key);
         IPStraddleSessions.close(session.key, "its portal " + gone + "; it stays in its own world (" + stays + ")");
         IPShipCrossingDetector.forget(ship.getUniqueId());
+        return false;
     }
 
     /**

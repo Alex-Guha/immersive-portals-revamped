@@ -46,7 +46,7 @@ Vec3 there = session == null ? worldPoint : session.map().mapPoint(worldPoint);
 
 `sessionsOf(ship)` lists them all. Works on the server and the client; ask again each tick rather than keeping a session.
 
-**`PortalMap`**: a map through a portal, scale included (`mapPoint`, `mapDisplacement` for differences and velocities, `mapDirection` for normals and axes, `mapPose`, `unmap...`, `inverse`, `then`). Displacements are scaled and directions are not: mixing them up shows only at a portal of another scale. `PortalMap.of(portal)` gives a portal's map, `PortalMap.of(origin, dest, rotation, scale)` rebuilds a saved one.
+**`PortalMap`**: a map through a portal, scale included (`mapPoint`, `mapDisplacement` for differences and velocities, `mapDirection` for normals and axes, `mapPose`, `unmap...`, `inverse`, `then`). Displacements are scaled and directions are not: mixing them up shows only at a portal of another scale. `PortalMap.of(portal)` gives a portal's map (not a mirror's: a reflection is no turn), `PortalMap.of(origin, dest, rotation, scale)` rebuilds a saved one.
 
 **`IPStraddleRenderAPI`** (client): a ship part way through a portal is drawn cut at the portal, its far half drawn again in the destination. Block entity renderers drawing into the buffer source they are given are cut for you; for the rest:
 
@@ -67,7 +67,7 @@ IPShipCrossingAPI.addListener(new IPShipCrossingAPI.Listener() {
 });
 ```
 
-`move.mapPoint(...)` maps a world position carried with the ship to where it ends up (`mapDisplacement` and `mapDirection` for vectors; a portal of another scale resizes the ship). `afterMoved` comes once per crossing, after every tied ship has moved and taken its new size. Ships tied by Sable's `getConnectionDependencies` or by a joint cross together; override `tieReach` if your ties hold ships further apart than their own size. Free physics objects (`BoxPhysicsObject` and the like) never cross; the Javadoc says how to carry one yourself.
+`move.mapPoint(...)` maps a world position carried with the ship to where it ends up (`mapDisplacement` and `mapDirection` for vectors; a portal of another scale resizes the ship). `afterMoved` comes once per crossing, after every tied ship has moved and taken its new size; a ship that cannot be moved at all (too tall for the destination, no free plot there) gets neither hook. Ships tied by Sable's `getConnectionDependencies` or by a joint cross together; override `tieReach` if your ties hold ships further apart than their own size. Free physics objects (`BoxPhysicsObject` and the like) never cross; the Javadoc says how to carry one yourself.
 
 **`ShipPortalCheckEvent`** (NeoForge bus): decide whether a ship may use a portal, each tick it is near one that our own rules let it use (it is not asked about a portal that already ignores ships, the ship's own portal, or one a player aboard is kept out of). `event.decide(ShipUse.REFUSE)` lets it rest half through but not cross; `ShipUse.IGNORE` makes the portal not exist for it. You can only make the answer stricter. Keep listeners cheap.
 
@@ -86,7 +86,7 @@ IPPortalRayAPI.Trace trace = IPPortalRayAPI.clip(level, start, end, ClipContext.
 BlockState seen = trace.level().getBlockState(trace.block().getBlockPos());
 ```
 
-Hit locations are on the straight line in your own world, so distances are path lengths; the block is in `trace.level()`. A ray from the part of a ship already through a portal starts in the destination. If you cast your own ray already, `continueThrough(...)` takes your hit and returns null when it stands.
+Hit locations are on the straight line in your own world, so distances are path lengths; the block is in `trace.level()`. A ray from the part of a ship already through a portal starts in the destination. Mirrors and portals of another scale than 1 are not followed: the ray meets what is behind them, as `Level.clip` would. If you cast your own ray already, `continueThrough(...)` takes your hit and returns null when it stands.
 
 **`IPShipPortalsAPI`**: mount a portal of your own on a ship, so it moves with the ship and is treated as a portal built on one:
 

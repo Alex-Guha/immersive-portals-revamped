@@ -26,12 +26,14 @@ import java.util.function.Consumer;
  * Calls the listeners of {@code iprevamped.api.IPShipCrossingAPI} (no promise: only the API class is one) at fixed points
  * of a move: {@link #beforeMove} after the refusal checks and before our own compat prepares the ship
  * ({@code IPSableBridge.moveThroughPortal}), {@link #afterMoved} once per crossing after our own fixes (joints, rope
- * anchors), {@link #moveFailed} after a failed load is restored. A listener that throws is logged once and skipped.
+ * anchors), only for one in which some ship got {@link #beforeMove}, {@link #moveFailed} after a failed load is restored. A listener that throws is logged once and skipped.
  */
 public final class IPShipCrossingHooks {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<IPShipCrossingAPI.Listener> LISTENERS = new CopyOnWriteArrayList<>();
     private static final Set<IPShipCrossingAPI.Listener> THREW = new HashSet<>();
+    /** The ships given {@link #beforeMove} whose crossing has not had its {@link #afterMoved} yet. */
+    private static final Set<UUID> STARTED = new HashSet<>();
 
     private IPShipCrossingHooks() {
     }
@@ -64,6 +66,7 @@ public final class IPShipCrossingHooks {
     }
 
     static void beforeMove(final IPShipCrossingAPI.ShipMove move) {
+        STARTED.add(move.ship().getUniqueId());
         fire("beforeMove", listener -> listener.beforeMove(move));
     }
 
@@ -73,7 +76,9 @@ public final class IPShipCrossingHooks {
 
     public static void afterMoved(final ServerLevel source, final ServerLevel destination, final Map<UUID, BlockPos> shifts,
                                   final Set<UUID> group) {
-        if (LISTENERS.isEmpty()) {
+        // only a crossing that started: none of its ships got beforeMove when every one was refused before its move
+        // (not movable, or the hand-off's last check), and nothing happened that a listener would need to finish
+        if (!STARTED.removeAll(group) || LISTENERS.isEmpty()) {
             return;
         }
         final Set<UUID> stayed = new HashSet<>(group);

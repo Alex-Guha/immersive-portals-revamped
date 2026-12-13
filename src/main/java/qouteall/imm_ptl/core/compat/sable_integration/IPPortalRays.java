@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.portal.Mirror;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalUtils;
 
@@ -193,12 +194,17 @@ public final class IPPortalRays {
     private record PortalHit(Portal portal, Vec3 at) {
     }
 
-    /** The nearest visible, unscaled portal the ray from {@code from} meets within {@code distance} (and a little). */
+    /**
+     * The nearest visible, unscaled portal the ray from {@code from} meets within {@code distance} (and a little). Not a
+     * mirror: a reflection is no turn, so neither the hits' places on the ray's straight line nor a {@link PortalMap} could
+     * say where the ray went; it is passed as {@code Level.clip} would, as without our mod.
+     */
     @Nullable
     private static PortalHit nearestPortal(final Level level, final Vec3 from, final Vec3 direction, final double distance) {
         // a little past the hit: a portal on a block's face counts (as in IP's own portal-aware raytrace)
         final Vec3 to = from.add(direction.scale(distance + 1.0e-4));
-        return PortalUtils.raytracePortals(level, from, to, true, portal -> portal.isVisible() && Math.abs(portal.getScale() - 1.0) < 1.0e-9)
+        return PortalUtils.raytracePortals(level, from, to, true, portal -> portal.isVisible() && !(portal instanceof Mirror)
+                && Math.abs(portal.getScale() - 1.0) < 1.0e-9)
                 .map(pair -> new PortalHit(pair.getFirst(), pair.getSecond().hitPos()))
                 .orElse(null);
     }
