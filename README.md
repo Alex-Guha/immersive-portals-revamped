@@ -1,6 +1,6 @@
 <div align="center">
 
-# Immersive Portals Revamped
+![Immersive Portals Revamped Title Banner](https://cdn.modrinth.com/data/jkNDQMu6/images/94c349da1cc89f6830e680354ec6f38ef7f00059.webp)
 
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1735987?style=flat-square&logo=curseforge&label=CurseForge&color=%23EB622B)](https://www.curseforge.com/minecraft/mc-mods/immersive-portals-aeronautics) [![Modrinth Downloads](https://img.shields.io/modrinth/dt/jkNDQMu6?style=flat-square&logo=modrinth&label=Modrinth&color=%2300AF5C)](https://modrinth.com/mod/immersive-portals-revamped) ![Static Badge](https://img.shields.io/badge/License-PolyForm%20Shield%201.0.0-blue?style=flat-square) [![Build](https://img.shields.io/github/actions/workflow/status/Alex-Guha/immersive-portals-revamped/build.yml?branch=main&style=flat-square&logo=github&label=Build)](https://github.com/Alex-Guha/immersive-portals-revamped/actions/workflows/build.yml) [![Discord](https://img.shields.io/discord/1558244213487829002?style=flat-square&logo=discord)](https://discord.gg/R6jjbqnThA)
 
