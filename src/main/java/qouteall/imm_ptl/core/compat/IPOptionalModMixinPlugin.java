@@ -34,6 +34,7 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("net.caffeinemc.mods.sodium.", "sodium"),
         Map.entry("team.lodestar.lodestone.", "lodestone"),
         Map.entry("com.cmdpro.databank.", "databank"),
+        Map.entry("dev.thekryzzz.livinghorizons.", "livinghorizons"),
         Map.entry("dev.ryanhcode.sable.", "sable"),
         Map.entry("dev.simulated_team.simulated.", "simulated"),
         Map.entry("dev.eriksonn.aeronautics.", "aeronautics"),
