@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 
 /**
- * Newer NeoForge 21.1 builds (after 21.1.152) handle {@code SyncAttachmentsPayload} in
+ * NeoForge handles {@code SyncAttachmentsPayload} in
  * {@link ClientPayloadHandler} by resolving entity, block entity, chunk and level targets via
  * {@code context.player().level()}. When IP handles a redirected packet for a portal-side
  * dimension, {@link Minecraft#level} is switched to that dimension's {@link ClientLevel} while
@@ -23,9 +23,6 @@ import qouteall.imm_ptl.core.ClientWorldLoader;
  * dimension's coordinates) and log
  * {@code Received synced attachments from unknown entity/block entity/chunk}. Resolve against the
  * switched client level while IP has the client world switched.
- * <p>
- * {@code require = 0} because we compile against NeoForge 21.1.152 where
- * {@code SyncAttachmentsPayload} does not exist yet.
  */
 @Mixin(value = ClientPayloadHandler.class, remap = false)
 public class MixinNeoForgeClientPayloadHandler_RedirectedAttachments {
@@ -35,8 +32,7 @@ public class MixinNeoForgeClientPayloadHandler_RedirectedAttachments {
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;level()Lnet/minecraft/world/level/Level;"
-        ),
-        require = 0
+        )
     )
     private static Level ip_resolveAttachmentTargetLevel(Player player, Operation<Level> original) {
         if (ClientWorldLoader.getIsWorldSwitched()) {

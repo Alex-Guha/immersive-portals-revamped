@@ -30,10 +30,3 @@ imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NO
 # SodiumDynamicLights 1.0.x names the call sodiumdynamiclights$updateDynamicLight, 2.0 (which we compile against)
 # sodium_dynamic_lights$updateDynamicLight: one wrap with both targets, each version has one of them (require = 0)
 imm_ptl_render_tweaks.mixins.json  MixinSodiumDynamicLights_PerDimensionUpdate  AT TARGET NOT FOUND  toni.sodiumdynamiclights.DynamicLightSource#sodiumdynamiclights$updateDynamicLight
-
-# NeoForge synced data attachments (AttachmentSync / SyncAttachmentsPayload) were added after NeoForge 21.1.152, which
-# we compile against; @Pseudo and require = 0 so the hooks skip on 21.1.152 and apply on newer 21.1 builds.
-imm_ptl.mixins.json  client.sync.MixinNeoForgeClientPayloadHandler_RedirectedAttachments  DESCRIPTOR NOT FOUND  net.neoforged.neoforge.network.handlers.ClientPayloadHandler#handle(net.neoforged.neoforge.network.payload.SyncAttachmentsPayload, net.neoforged.neoforge.network.handling.IPayloadContext)void
-imm_ptl.mixins.json  common.networking.MixinNeoForgeAttachmentSync_Redirect  AT OWNER NOT FOUND  net.neoforged.neoforge.attachment.AttachmentSync
-imm_ptl.mixins.json  common.networking.MixinNeoForgeAttachmentSync_Redirect  NOT COVERED  net.neoforged.neoforge.attachment.AttachmentSync (add its package to IPOptionalModMixinPlugin.MOD_BY_PACKAGE)
-imm_ptl.mixins.json  common.networking.MixinNeoForgeAttachmentSync_Redirect  TARGET CLASS NOT FOUND  net.neoforged.neoforge.attachment.AttachmentSync
