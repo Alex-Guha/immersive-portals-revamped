@@ -604,6 +604,8 @@ public class ServerTeleportationManager {
 
         // Immersive Aeronautics: the client keeps its world of toWorld, with the weather it had when the player left
         WorldInfoSender.sendWeather(player, toWorld);
+        // Immersive Aeronautics: and the world's synced attachments, which vanilla's dimension change sends in sendLevelInfo
+        qouteall.imm_ptl.core.chunk_loading.IPLevelAttachments.sendAll(player, toWorld);
 
         //update advancements
         ((IEServerPlayerEntity) player).portal_worldChanged(fromWorld, oldPos);

@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.mixin.common.networking;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import qouteall.imm_ptl.core.chunk_loading.IPLevelAttachments;
 import qouteall.imm_ptl.core.network.PacketRedirection;
 
 import java.util.List;
@@ -31,7 +33,8 @@ import java.util.List;
  * dropping the attachment and spamming {@code Received synced attachments from unknown entity}
  * warnings.
  * <p>
- * The attachments sent with a chunk ({@code onChunkSent}) need nothing: IP sends every chunk inside the redirection
+ * A world's own attachments are sent by IP as well ({@link IPLevelAttachments}): NeoForge sends them only on login and
+ * on a vanilla dimension change. The attachments sent with a chunk ({@code onChunkSent}) need nothing: IP sends every chunk inside the redirection
  * of its dimension ({@code PlayerChunkLoading.sendChunkPacket}), and those of an entity go in its pairing bundle.
  * <p>
  * Wrapping the inner {@code syncUpdate} calls rather than the outer entry points
@@ -80,6 +83,21 @@ public class MixinNeoForgeAttachmentSync_Redirect {
         } else {
             original.call(holder, type, players);
         }
+    }
+
+    /**
+     * A world's attachment changes go to the players in it, and also to those who see it through a portal
+     * ({@link IPLevelAttachments}).
+     */
+    @ModifyExpressionValue(
+        method = "syncLevelUpdate(Lnet/minecraft/server/level/ServerLevel;Lnet/neoforged/neoforge/attachment/AttachmentType;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerLevel;players()Ljava/util/List;"
+        )
+    )
+    private static List<ServerPlayer> ip_addPortalViewers(List<ServerPlayer> inLevel, @Local(argsOnly = true) ServerLevel level) {
+        return IPLevelAttachments.withPortalViewers(level, inLevel);
     }
 
     @Unique
