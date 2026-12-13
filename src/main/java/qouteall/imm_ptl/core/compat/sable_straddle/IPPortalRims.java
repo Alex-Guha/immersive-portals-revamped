@@ -136,12 +136,16 @@ final class IPPortalRims {
     }
 
     /**
-     * Whether {@code portal} gets a rim: no frame blocks, a plain portal entity (not a global one), a portal ships
-     * straddle ({@link IPStraddleController#carries}), and not set to have none (its mod's or a command's setting).
+     * Whether {@code portal} gets a rim: no frame blocks, a portal ships straddle ({@link IPStraddleController#carries}),
+     * and not set to have none (its mod's or a command's setting). A global portal only when set to have one
+     * ({@code ALWAYS}): a dimension stack's floor and ceiling are global portals spanning the world, with nothing to
+     * rest on at their edge, while a mod's global portals (a planet's faces) may want their edges framed.
      */
     static boolean wants(final Portal portal) {
-        return ENABLED && !(portal instanceof BreakablePortalEntity) && !portal.getIsGlobal()
-                && IPStraddleController.carries(portal) && rimSetting(portal) != iprevamped.api.IPPortalSettingsAPI.Rim.NEVER;
+        final iprevamped.api.IPPortalSettingsAPI.Rim setting = rimSetting(portal);
+        return ENABLED && !(portal instanceof BreakablePortalEntity)
+                && (!portal.getIsGlobal() || setting == iprevamped.api.IPPortalSettingsAPI.Rim.ALWAYS)
+                && IPStraddleController.carries(portal) && setting != iprevamped.api.IPPortalSettingsAPI.Rim.NEVER;
     }
 
     private static iprevamped.api.IPPortalSettingsAPI.Rim rimSetting(final Portal portal) {
