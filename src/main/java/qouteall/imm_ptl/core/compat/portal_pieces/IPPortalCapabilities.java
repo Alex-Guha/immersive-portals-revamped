@@ -19,10 +19,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.mixin.common.portal_pieces.IEBlockCapability_Proxyable;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 
 import java.util.HashSet;
@@ -38,7 +40,8 @@ import java.util.Set;
  * Nothing passes where another kind owns the space ({@link IPPortalPieceKind}: Create's parts keep their own ways), where
  * a ship is involved (no look there yet: a connection must be drawn where it works), through two portals, while a
  * lookup through a portal is already under way on this thread (a far block that asks its own neighbours), or for
- * hoppers and droppers when {@link IPGlobal#hoppersThroughPortals} is off. Blocks in {@link #NO_BRIDGE} never pass.
+ * hoppers and droppers when {@link IPGlobal#hoppersThroughPortals} is off. Blocks in {@link #NO_BRIDGE} never pass, nor
+ * do capabilities their mod marks non-proxyable ({@code RegisterCapabilitiesEvent.setNonProxyable}).
  */
 public final class IPPortalCapabilities {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -139,7 +142,9 @@ public final class IPPortalCapabilities {
      */
     static boolean passesThroughPortals(final BlockCapability<?, ?> capability) {
         return capability.contextClass() == Direction.class && !LEFT_OUT.contains(capability.name())
-            && !capability.name().getNamespace().equals(IPRevampedIds.MOD_ID);
+            && !capability.name().getNamespace().equals(IPRevampedIds.MOD_ID)
+            // its mod says forwarding it to another block is unsafe (one not marked either way is forwarded)
+            && ((IEBlockCapability_Proxyable) (Object) capability).ip_getProxyable() != TriState.FALSE;
     }
 
     /** Whether the block at {@code pos}, facing the portal on {@code toward}, may connect through it. */
