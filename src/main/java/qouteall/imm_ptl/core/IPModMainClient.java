@@ -42,6 +42,7 @@ public class IPModMainClient {
     public static void init() {
         // Immersive Aeronautics: portals closed for the local player are not drawn
         qouteall.imm_ptl.core.compat.access.IPPortalAccessClient.init();
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPiecesClient.init();
         // Immersive Aeronautics: client copy of the server's ship straddle sessions (Sable classes only with Sable present)
         if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
             qouteall.imm_ptl.core.compat.sable_straddle.client.IPStraddleClientSessions.init();

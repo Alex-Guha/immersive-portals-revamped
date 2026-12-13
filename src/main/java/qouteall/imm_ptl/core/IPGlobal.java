@@ -92,6 +92,15 @@ public class IPGlobal {
     
     // Immersive Aeronautics: vanilla hoppers and droppers reach the block across a portal block (IPPortalCapabilities)
     public static boolean hoppersThroughPortals = true;
+    // Immersive Aeronautics: the server's hoppersThroughPortals while this client is connected to one, null otherwise:
+    // the server decides what connects, so the client draws and aims by the same answer
+    public static volatile Boolean serverHoppersThroughPortals = null;
+
+    // Immersive Aeronautics: hoppersThroughPortals as it holds on this side: a client follows its server's
+    public static boolean hoppersThroughPortals(boolean clientSide) {
+        Boolean server = serverHoppersThroughPortals;
+        return clientSide && server != null ? server : hoppersThroughPortals;
+    }
 
     public static boolean enableDatapackPortalGen = true;
     

@@ -152,7 +152,7 @@ public final class IPPortalCapabilities {
         if (state.is(NO_BRIDGE) || IPPortalPieceKind.at(level, pos, state, toward) != IPPortalPieceKind.NONE) {
             return false;
         }
-        return IPGlobal.hoppersThroughPortals || !isHopperLike(state.getBlock());
+        return IPGlobal.hoppersThroughPortals(level.isClientSide()) || !isHopperLike(state.getBlock());
     }
 
     /** Vanilla's hoppers and droppers, which the config switch covers. */

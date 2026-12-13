@@ -35,7 +35,7 @@ public final class IPPortalHopperAim {
 
     /** Whether {@code player} holds what would be placed facing into a portal block (client worlds only). */
     public static boolean aims(final @Nullable Player player) {
-        if (player == null || !player.level().isClientSide() || !IPGlobal.hoppersThroughPortals) {
+        if (player == null || !player.level().isClientSide() || !IPGlobal.hoppersThroughPortals(true)) {
             return false;
         }
         final ItemStack main = player.getMainHandItem();
@@ -79,7 +79,7 @@ public final class IPPortalHopperAim {
      * null when it was not placed against one.
      */
     public static @Nullable Direction dropperFacing(final BlockPlaceContext context) {
-        if (!IPGlobal.hoppersThroughPortals) {
+        if (!IPGlobal.hoppersThroughPortals(context.getLevel().isClientSide())) {
             return null;
         }
         final Direction face = context.getClickedFace();

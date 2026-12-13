@@ -126,6 +126,7 @@ public class IPModMain {
         qouteall.imm_ptl.core.compat.IPLonePortalBlocks.init();
         // Immersive Aeronautics: what is closed for each player (the portal access query), known ahead and sent to clients
         qouteall.imm_ptl.core.compat.access.IPPortalAccessRules.init();
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPiecesSync.init();
         // Immersive Aeronautics: the shared lookup for parts connecting across a portal, with its change notices
         qouteall.imm_ptl.core.compat.portal_pieces.IPPortalAcross.init();
         qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities.init();

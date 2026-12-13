@@ -213,6 +213,8 @@ public class IPConfig {
         IPGlobal.enableSharedBlockMeshBuffers = sharedBlockMeshBufferOptimization;
         IPGlobal.enableDatapackPortalGen = enableDatapackPortalGen;
         IPGlobal.hoppersThroughPortals = hoppersThroughPortals;
+        // Immersive Aeronautics: a dedicated server tells its players (they draw and aim by its answer)
+        qouteall.imm_ptl.core.compat.portal_pieces.IPPortalPiecesSync.onConfigChanged();
         IPGlobal.enableCrossPortalView = enableCrossPortalView;
         IPGlobal.enableClippingMechanism = enableClippingMechanism;
         IPGlobal.lightVanillaNetherPortalWhenCrouching = lightVanillaNetherPortalWhenCrouching;
