@@ -156,6 +156,8 @@ public class IPModMain {
             // Create's parts as kinds facing portals: who owns the space between the two sides
             qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalPieces.init();
             qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalShafts.init();
+            // Create's redstone links through portals
+            qouteall.imm_ptl.core.compat.create_integration.IPCreateLinkPortals.init();
             // elevator shafts through portals: their places held for the players near any of them
             qouteall.imm_ptl.core.compat.create_integration.IPElevatorShaftLoading.init();
             // trains through portals within one dimension: their portal edges, synced to clients

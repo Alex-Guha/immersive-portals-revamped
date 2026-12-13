@@ -122,6 +122,8 @@ The look comes from your block's own model: where it draws an arm towards the po
 
 **`IPPortalNeighbourAPI`** (server): for parts that join the part next to them by looking it up (pipes linked pipe to pipe by block type, chains, wires), not through a capability. Where your part looks up its neighbour on a face, ask `across(level, pos, side)` too: it gives the block past the portal on that face (its level, position, its face towards you, the portal and its `PortalMap`), or null. The face is watched from then on: when the answer changes (a portal lit or broken, its far chunk loaded), both ends get a neighbour update, so rebuild as you do when a neighbour changes. `moving()` means a ship carries one end: ask again each tick.
 
+**`IPPortalReachAPI`** (server): for things that reach a distance through anything (wireless links, receivers, range-limited networks). `distance(levelA, a, levelB, b, max)` is the shortest path from `a` to `b`, in a straight line in one level or through one portal (either way through it), when it is at most `max`. `portalsWithin(level, pos, max, to)` lists the portals near a point leading into a level, for a mod that keeps one network per dimension and needs to know which others touch it. Create's redstone links use it.
+
 ## For modpacks: access rules
 
 No code needed: a datapack file `data/<namespace>/immersive_portals_revamped/access/<name>.json` closes a dimension, a dimension stack's floor or ceiling, or one portal generation until a requirement holds:
