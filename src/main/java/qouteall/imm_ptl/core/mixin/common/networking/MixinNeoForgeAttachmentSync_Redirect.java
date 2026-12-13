@@ -12,9 +12,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
+import net.neoforged.neoforge.attachment.AttachmentSync;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.network.PacketRedirection;
@@ -22,7 +22,7 @@ import qouteall.imm_ptl.core.network.PacketRedirection;
 import java.util.List;
 
 /**
- * Newer NeoForge 21.1 builds (after 21.1.152) include {@code AttachmentSync}, which broadcasts
+ * NeoForge's {@link AttachmentSync} broadcasts
  * synced data-attachment updates directly via {@code player.connection.send(packet)} to players
  * returned by {@code ChunkMap#getPlayersWatching} and {@code ChunkMap#getPlayers}. Because IP
  * widens those recipient lists to include players viewing entities, chunks and block entities
@@ -38,13 +38,8 @@ import java.util.List;
  * keeps unsynced attachments (whose {@code syncHandler == null} exits early) and empty recipient
  * lists off the redirection path, avoiding per-mutation overhead and off-thread redirect warnings
  * when worker threads touch unsynced attachments.
- * <p>
- * {@code @Pseudo} with {@code require = 0} because we compile against NeoForge 21.1.152 where
- * {@code AttachmentSync} does not exist yet; on newer NeoForge 21.1 builds all hooks apply at load
- * time.
  */
-@Pseudo
-@Mixin(targets = "net.neoforged.neoforge.attachment.AttachmentSync", remap = false)
+@Mixin(value = AttachmentSync.class, remap = false)
 public class MixinNeoForgeAttachmentSync_Redirect {
 
     @WrapOperation(
@@ -56,8 +51,7 @@ public class MixinNeoForgeAttachmentSync_Redirect {
         at = @At(
             value = "INVOKE",
             target = "Lnet/neoforged/neoforge/attachment/AttachmentSync;syncUpdate(Lnet/neoforged/neoforge/attachment/AttachmentHolder;Lnet/neoforged/neoforge/attachment/AttachmentType;Ljava/util/List;)V"
-        ),
-        require = 0
+        )
     )
     private static void ip_redirectHolderAttachmentUpdate(
         AttachmentHolder holder, AttachmentType<?> type, List<ServerPlayer> players, Operation<Void> original
@@ -75,8 +69,7 @@ public class MixinNeoForgeAttachmentSync_Redirect {
         at = @At(
             value = "INVOKE",
             target = "Lnet/neoforged/neoforge/attachment/AttachmentSync;syncUpdate(Lnet/neoforged/neoforge/attachment/AttachmentHolder;Lnet/neoforged/neoforge/attachment/AttachmentType;Ljava/util/List;)V"
-        ),
-        require = 0
+        )
     )
     private static void ip_redirectChunkAttachmentUpdate(
         AttachmentHolder holder, AttachmentType<?> type, List<ServerPlayer> players, Operation<Void> original,
