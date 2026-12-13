@@ -11,18 +11,19 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.compat.IPRevampedSavedData;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * Portals of shattered clusters that could not break with the rest: not loaded, or on a ship that is not. They finish
  * when they can ({@link IPShipPortalAnchors}, end of the server tick). Saved, so a restart in between loses nothing.
  */
-final class IPShipPortalBrokenLinks extends SavedData {
+final class IPShipPortalBrokenLinks extends IPRevampedSavedData {
     private final Set<UUID> portals = new HashSet<>();
 
     static IPShipPortalBrokenLinks of(final MinecraftServer server) {
@@ -36,13 +37,6 @@ final class IPShipPortalBrokenLinks extends SavedData {
             links.portals.add(NbtUtils.loadUUID(portal));
         }
         return links;
-    }
-
-    /** Writes the file, then removes 2.x's copy of it, if any ({@link IPRevampedIds#savedData}). */
-    @Override
-    public void save(final java.io.File file, final HolderLookup.Provider registries) {
-        super.save(file, registries);
-        IPRevampedIds.dropOldData(file);
     }
 
     @Override

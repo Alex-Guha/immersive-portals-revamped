@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipPortalRules;
 import qouteall.imm_ptl.core.portal.Portal;
 
 /**
@@ -25,6 +26,16 @@ public record IPPortalSimilarity(IPPortalIsometry rigid, double scale) {
 
     public static IPPortalSimilarity of(final Portal portal) {
         return new IPPortalSimilarity(IPPortalIsometry.of(portal), portal.getScale());
+    }
+
+    /**
+     * The map ships go through {@code portal} by, its scale included (docs/lessons/scaled-ships.md): rigid for an
+     * {@linkplain IPShipPortalRules#isUnscaled unscaled} portal, so unscaled portals keep the rigid image bit for bit. A
+     * portal on a ship that Create: Pocket Sized scales has its carriers' scales in it (its image's anchor follows, every
+     * tick).
+     */
+    public static IPPortalSimilarity forShips(final Portal portal) {
+        return IPShipPortalRules.isUnscaled(portal) ? rigid(IPPortalIsometry.of(portal)) : of(portal);
     }
 
     /**

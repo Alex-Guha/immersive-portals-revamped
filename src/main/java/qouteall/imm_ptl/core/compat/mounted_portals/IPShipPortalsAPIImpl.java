@@ -3,12 +3,11 @@
  */
 package qouteall.imm_ptl.core.compat.mounted_portals;
 
-import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import iprevamped.api.IPShipPortalsAPI;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPModListeners;
 import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import qouteall.imm_ptl.core.portal.Portal;
@@ -32,7 +31,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * answers for it.
  */
 public final class IPShipPortalsAPIImpl {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<IPShipPortalsAPI.ShatterListener> SHATTER_LISTENERS = new CopyOnWriteArrayList<>();
     /** Listeners that threw once: logged once each, then still called. */
     private static final Set<IPShipPortalsAPI.ShatterListener> THREW = new HashSet<>();
@@ -105,14 +103,7 @@ public final class IPShipPortalsAPIImpl {
 
     /** Tells the listeners that the cluster of {@code portal}, mounted on a ship, is shattered for {@code reason}. */
     static void fireShattered(final Portal portal, final String reason) {
-        for (final IPShipPortalsAPI.ShatterListener listener : SHATTER_LISTENERS) {
-            try {
-                listener.shattered(portal, reason);
-            } catch (final RuntimeException e) {
-                if (THREW.add(listener)) {
-                    LOGGER.error("[IPShipPortal] a mod's listener for shattered ship portals threw (logged once): {}", listener, e);
-                }
-            }
-        }
+        IPModListeners.callEach(SHATTER_LISTENERS, THREW, "listener for shattered ship portals",
+                listener -> listener.shattered(portal, reason));
     }
 }

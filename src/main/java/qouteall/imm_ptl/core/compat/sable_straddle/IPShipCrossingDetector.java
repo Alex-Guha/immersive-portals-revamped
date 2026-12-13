@@ -4,33 +4,36 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
-
-import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
-import org.joml.Vector3d;
+import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.physics.chunk.VoxelNeighborhoodState;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
-import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
-import dev.ryanhcode.sable.physics.chunk.VoxelNeighborhoodState;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import qouteall.imm_ptl.core.compat.create_integration.IPCreateShipContraptions;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -49,7 +52,7 @@ import java.util.UUID;
  */
 final class IPShipCrossingDetector {
     private static final double EPSILON = 1.0e-8;
-    private static final boolean CREATE_LOADED = net.neoforged.fml.ModList.get().isLoaded("create");
+    private static final boolean CREATE_LOADED = ModList.get().isLoaded("create");
     /** Distance from the plane at which a ship counts as touching it (entry) or clear of it (crossed). */
     static final double HYSTERESIS = 0.1;
     /** Ticks a ship's block list is reused before it is read again from the plot. */
@@ -112,7 +115,7 @@ final class IPShipCrossingDetector {
     /**
      * Drops the state of every ship not in {@code live}.
      */
-    static void retain(final java.util.Set<UUID> live) {
+    static void retain(final Set<UUID> live) {
         TRAILS.keySet().retainAll(live);
         VOLUMES.keySet().retainAll(live);
     }
@@ -232,7 +235,7 @@ final class IPShipCrossingDetector {
             return blocks;
         }
         final List<BlockPos> extra = new ArrayList<>();
-        if (!qouteall.imm_ptl.core.compat.create_integration.IPCreateShipContraptions.addBlocks(ship, extra)) {
+        if (!IPCreateShipContraptions.addBlocks(ship, extra)) {
             return blocks;
         }
         final List<BlockPos> all = new ArrayList<>(blocks.size() + extra.size());
@@ -303,7 +306,7 @@ final class IPShipCrossingDetector {
      * @param wholeBlock at a round opening, count only a block that fits inside the opening whole (for opening a session):
      *                   a block only partly in the circle meets the wall around it and cannot go through, and a ship with
      *                   no block that fits (as wide as the circle, at the bottom of a round portal in a wall) is held by
-     *                   that wall; with a session it opened and closed one every tick against the wall. Not for keeping
+     *                   that wall, and with a session it would open and close one every tick against it. Not for keeping
      *                   a session: a ship tipping as it goes through turns its blocks partly out of the circle
      */
     static boolean straddlesInsideAperture(final ServerSubLevel ship, final List<BlockPos> blocks, final Portal portal,
@@ -318,8 +321,12 @@ final class IPShipCrossingDetector {
         final IPPortalOpening opening = IPPortalOpening.of(portal);
         // the same band as the STRADDLING phase: a box within HYSTERESIS of the plane counts as touching it
         final double support = frame.obbSupport(normal.x, normal.y, normal.z) + HYSTERESIS;
-        final double blockW = opening.isRectangle() || !wholeBlock ? 0.0 : Math.max(frame.obbSupport(axisW.x, axisW.y, axisW.z) - FIT_TOLERANCE, 0.0);
-        final double blockH = opening.isRectangle() || !wholeBlock ? 0.0 : Math.max(frame.obbSupport(axisH.x, axisH.y, axisH.z) - FIT_TOLERANCE, 0.0);
+        final boolean wholeFit = wholeBlock && !opening.isRectangle();
+        // the opening grown by margin holds the block's box when the opening holds the box shrunk by it
+        final double fitW = wholeFit
+                ? Math.max(Math.max(frame.obbSupport(axisW.x, axisW.y, axisW.z) - FIT_TOLERANCE, 0.0) - margin, 0.0) : 0.0;
+        final double fitH = wholeFit
+                ? Math.max(Math.max(frame.obbSupport(axisH.x, axisH.y, axisH.z) - FIT_TOLERANCE, 0.0) - margin, 0.0) : 0.0;
         for (final BlockPos block : blocks) {
             final double dx = frame.centerX(block) - origin.x;
             final double dy = frame.centerY(block) - origin.y;
@@ -329,10 +336,7 @@ final class IPShipCrossingDetector {
             }
             final double w = dx * axisW.x + dy * axisW.y + dz * axisW.z;
             final double h = dx * axisH.x + dy * axisH.y + dz * axisH.z;
-            // the opening grown by margin holds the block's box when the opening holds the box shrunk by it
-            final double fitW = Math.max(blockW - margin, 0.0), fitH = Math.max(blockH - margin, 0.0);
-            if (opening.isRectangle() || !wholeBlock ? opening.contains(w, h, margin)
-                    : opening.containsBox(w - fitW, h - fitH, w + fitW, h + fitH)) {
+            if (wholeFit ? opening.containsBox(w - fitW, h - fitH, w + fitW, h + fitH) : opening.contains(w, h, margin)) {
                 return true;
             }
         }
@@ -390,7 +394,7 @@ final class IPShipCrossingDetector {
      */
     private static double frameContact(final Level level, final Level shipLevel, final List<BlockPos> blocks, final Portal portal,
                                        final Vec3 normal, final Frame cells,
-                                       @org.jetbrains.annotations.Nullable final Map<BlockPos, Double> out) {
+                                       @Nullable final Map<BlockPos, Double> out) {
         final Vec3 origin = portal.getOriginPos();
         final Vec3 axisW = portal.getAxisW();
         final Vec3 axisH = portal.getAxisH();
@@ -450,7 +454,7 @@ final class IPShipCrossingDetector {
                                 && Math.abs(bh) - worldH < halfH - EDGE_TOLERANCE
                                 : opening.containsBox(bw - worldW + EDGE_TOLERANCE, bh - worldH + EDGE_TOLERANCE,
                                 bw + worldW - EDGE_TOLERANCE, bh + worldH - EDGE_TOLERANCE)) {
-                            continue; // reaches into the opening: not frame
+                            continue; // reaches into the opening (a round one: lies wholly inside it): not frame
                         }
                         // A block only partly inside a round opening is frame for the ship blocks reaching beyond the
                         // circle (those wholly inside are skipped above): the wall around the circle holds ships
@@ -600,7 +604,7 @@ final class IPShipCrossingDetector {
         AABB plot = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1.0, box.maxY() + 1.0, box.maxZ() + 1.0);
         // Create contraptions on the ship reach past its plot's blocks
         final AABB contraptions = CREATE_LOADED
-                ? qouteall.imm_ptl.core.compat.create_integration.IPCreateShipContraptions.extent(ship) : null;
+                ? IPCreateShipContraptions.extent(ship) : null;
         if (contraptions != null) {
             plot = plot.minmax(contraptions);
         }
@@ -660,6 +664,10 @@ final class IPShipCrossingDetector {
                 + Math.max(from.aabbSupport(axisW.x, axisW.y, axisW.z), to.aabbSupport(axisW.x, axisW.y, axisW.z)) + margin;
         final double halfH = portal.getHeight() * 0.5
                 + Math.max(from.aabbSupport(axisH.x, axisH.y, axisH.z), to.aabbSupport(axisH.x, axisH.y, axisH.z)) + margin;
+        // how far the aperture is grown on each side (the blocks' reach and the margin), for a round opening's test
+        final IPPortalOpening opening = IPPortalOpening.of(portal);
+        final double growW = halfW - portal.getWidth() * 0.5;
+        final double growH = halfH - portal.getHeight() * 0.5;
         for (final BlockPos block : blocks) {
             final double fromX = from.centerX(block), fromY = from.centerY(block), fromZ = from.centerZ(block);
             final double toX = to.centerX(block), toY = to.centerY(block), toZ = to.centerZ(block);
@@ -684,8 +692,8 @@ final class IPShipCrossingDetector {
                 }
             }
             if (!segmentMeetsAperture(origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ, start, end, halfW, halfH)
-                    || !segmentMeetsOpening(IPPortalOpening.of(portal), origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ,
-                    start, end, halfW - portal.getWidth() * 0.5, halfH - portal.getHeight() * 0.5)) {
+                    || !segmentMeetsOpening(opening, origin, axisW, axisH, fromX, fromY, fromZ, toX, toY, toZ, start, end, growW,
+                    growH)) {
                 continue;
             }
 

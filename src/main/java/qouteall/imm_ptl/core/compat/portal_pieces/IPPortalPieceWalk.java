@@ -289,8 +289,8 @@ public final class IPPortalPieceWalk {
                                   final Map<ResourceKey<Level>, ClientLevel> worlds, final List<Scan> scans) {
         final boolean ship = IPShipPortals.isShipMounted(portal);
         final Vec3 normal = frame == null ? portal.getNormal() : frame.toLocalDirection(portal.getNormal()).normalize();
-        final Direction front = Direction.getNearest(normal.x, normal.y, normal.z);
-        if (Vec3.atLowerCornerOf(front.getNormal()).dot(normal) < (ship ? SHIP_COS : 1 - PLANE_EPSILON)) {
+        final Direction front = IPPortalFaces.axisFacing(normal, ship ? SHIP_COS : 1 - PLANE_EPSILON);
+        if (front == null) {
             return;
         }
         final Quaternionf toFarWorld = portal.getRotationD().toMcQuaternion();

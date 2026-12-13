@@ -149,7 +149,8 @@ public class ServerTeleportationManager {
         if (motion > 20) {
             return;
         }
-        // Immersive Aeronautics: NeoForge's travel event, as vanilla's changeDimension posts it
+        // Immersive Aeronautics: who may cross (our access query, our crossing event, then NeoForge's travel event, as
+        // vanilla's changeDimension posts it); a refused entity stays, and the portal is closed for it a while
         if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(entity, portal)) {
             return;
         }
@@ -204,14 +205,12 @@ public class ServerTeleportationManager {
         String failReason = validatePlayerTeleportationAndGetReason(
             player, dimensionBefore, oldFeetPos, portal
         );
-        // Immersive Aeronautics: NeoForge's travel event, as vanilla's changeDimension posts it, once the crossing is
-        // otherwise valid; a refusal is no error (IPPortalAccess has told the player and logged it)
-        boolean refusedByListener = false;
-        if (failReason == null && !qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(player, portal)) {
-            failReason = "refused by a travel event listener";
-            refusedByListener = true;
-        }
-        if (failReason == null) {
+        // Immersive Aeronautics: who may cross (our access query, our crossing event, then NeoForge's travel event, as
+        // vanilla's changeDimension posts it), once the crossing is otherwise valid; a refusal snaps the player back
+        // like an invalid crossing but is no error (IPPortalAccess has told the player and logged it)
+        boolean refusedByAccess = failReason == null
+            && !qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(player, portal);
+        if (failReason == null && !refusedByAccess) {
             if (isTeleporting(player)) {
                 LOGGER.info("{} is teleporting frequently", player);
             }
@@ -241,7 +240,7 @@ public class ServerTeleportationManager {
             
         }
         else {
-            if (!refusedByListener) {
+            if (!refusedByAccess) {
                 LOGGER.error(
                     "Player {} {} {} cannot teleport through portal {}\nReason: {}",
                     player, player.level().dimension().location(), player.position(),

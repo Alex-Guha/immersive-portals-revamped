@@ -3,16 +3,17 @@
  */
 package qouteall.imm_ptl.core.compat.portal_pieces;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 import qouteall.imm_ptl.core.portal.Portal;
-import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
-import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 /**
  * A block placed against a face that lies on a dimension stack's floor or ceiling, clicked from the other side of the
@@ -24,22 +25,22 @@ import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
  * client sends it as it is ({@code MixinMinecraft_B}), not moved onto this side as upstream did for every right-click.
  */
 public final class IPStackPlanePlacement {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     private IPStackPlanePlacement() {
     }
 
-    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
-
     /**
-     * Diagnostic: a placement into the space behind a stack plane that {@link #across} did not move (a block put past
-     * the Nether's roof, seen once in game and not understood): logged on whichever side it happens, with where the
-     * player was and what was clicked.
+     * Diagnostic: a placement into the space behind a stack plane that {@link #across} did not move, logged on
+     * whichever side it happens with what was clicked and where the player was. No placement should land there (a
+     * block put past the Nether's roof is lost to sight), so a line here shows a way past {@link #across} to look into.
      */
     public static void logIfHidden(final BlockPlaceContext context) {
         final Level level = context.getLevel();
         if (!IPStackPlaneCapabilities.isHidden(level, context.getClickedPos())) {
             return;
         }
-        final net.minecraft.world.entity.player.Player player = context.getPlayer();
+        final Player player = context.getPlayer();
         LOGGER.info("[IPStackPlace] {} places {} behind the stack plane at {} {} (clicked {} face {} at {}); player in {} eye {}",
             level.isClientSide() ? "client" : "server", context.getItemInHand().getItem(), level.dimension().location(),
             context.getClickedPos().toShortString(), BlockPos.containing(context.getClickLocation()).toShortString(), context.getClickedFace(),
@@ -56,18 +57,16 @@ public final class IPStackPlanePlacement {
             return null;
         }
         final Vec3 centre = Vec3.atCenterOf(cell);
-        for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
-            if (!(portal instanceof VerticalConnectingPortal) || !portal.isTeleportable()) {
-                continue;
-            }
+        for (final IPStackPlaneCapabilities.PlanePortal plane : IPStackPlaneCapabilities.planePortals(level)) {
+            final Portal portal = plane.portal();
             final double depth = portal.getDistanceToPlane(centre);
             if (depth >= 0 || depth < -1 || Math.abs(portal.getScale() - 1) > 1.0e-4) {
                 continue;
             }
             final Level far = portal.getDestWorld();
             final Vec3 out = portal.transformLocalVecNonScale(Vec3.atLowerCornerOf(face.getNormal()));
-            final Direction farFace = Direction.getNearest(out.x, out.y, out.z);
-            if (far == null || Vec3.atLowerCornerOf(farFace.getNormal()).dot(out) < 1 - IPPortalFaces.PLANE_EPSILON) {
+            final Direction farFace = IPPortalFaces.axisFacing(out);
+            if (far == null || farFace == null) {
                 return null; // rotated off the block grid
             }
             final BlockPos target = BlockPos.containing(portal.transformPoint(centre));

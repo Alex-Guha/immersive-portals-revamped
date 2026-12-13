@@ -23,6 +23,7 @@ import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelData;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelSerializer;
 import dev.ryanhcode.sable.util.SableNBTUtils;
+import iprevamped.api.IPShipCrossingAPI;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +39,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
@@ -110,7 +111,7 @@ public final class IPSableBridge {
         }
         if (srcContainer != null && dstContainer != null) {
             // other mods' hooks first: their block entities save what they want carried before ours prepare the ship
-            iprevamped.api.IPShipCrossingAPI.ShipMove move = IPShipCrossingHooks.any()
+            IPShipCrossingAPI.ShipMove move = IPShipCrossingHooks.any()
                 ? IPShipCrossingHooks.moveOf(sub, srcLevel, dstLevel, travelling, destPos, rotation, sizeFactor) : null;
             if (move != null) {
                 IPShipCrossingHooks.beforeMove(move);
@@ -561,7 +562,7 @@ public final class IPSableBridge {
 
     /**
      * Test switch: {@code -Dimmersive_portals_revamped.debug.keepMinSectionY=true} leaves Dimensional Sable's
-     * min_section_y} as saved, so a move between levels of different heights loses its blocks and
+     * {@code min_section_y} as saved, so a move between levels of different heights loses its blocks and
      * {@link IPShipLoadGuard} must undo it.
      */
     private static final boolean DEBUG_KEEP_MIN_SECTION = IPRevampedIds.flag("debug.keepMinSectionY");

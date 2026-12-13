@@ -43,7 +43,7 @@ import java.util.Set;
 public final class IPPortalCapabilities {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Blocks that never connect through a portal block (a part that misbehaves with the far side's capability). */
-    public static final TagKey<Block> NO_BRIDGE = TagKey.create(Registries.BLOCK, IPRevampedIds.id("no_bridge"));
+    static final TagKey<Block> NO_BRIDGE = TagKey.create(Registries.BLOCK, IPRevampedIds.id("no_bridge"));
 
     /** Whether this thread is inside a lookup through a portal. */
     private static final ThreadLocal<boolean[]> LOOKING = ThreadLocal.withInitial(() -> new boolean[1]);
@@ -68,7 +68,7 @@ public final class IPPortalCapabilities {
                 continue;
             }
             final BlockCapability<Object, Direction> sided = (BlockCapability<Object, Direction>) capability;
-            event.registerBlock(sided, (level, pos, state, blockEntity, side) -> across(sided, level, pos, state, side),
+            event.registerBlock(sided, (level, pos, state, blockEntity, side) -> fromPortalBlock(sided, level, pos, state, side),
                 PortalPlaceholderBlock.instance);
             count++;
         }
@@ -76,8 +76,9 @@ public final class IPPortalCapabilities {
     }
 
     /** The capability {@code capability} of the block across the portal from the portal block at {@code pos}, on {@code side}. */
-    private static @Nullable Object across(final BlockCapability<Object, Direction> capability, final Level level, final BlockPos pos,
-                                           final BlockState state, final @Nullable Direction side) {
+    private static @Nullable Object fromPortalBlock(final BlockCapability<Object, Direction> capability, final Level level,
+                                                    final BlockPos pos, final BlockState state,
+                                                    final @Nullable Direction side) {
         if (side == null || !(level instanceof final ServerLevel serverLevel)) {
             return null;
         }
@@ -86,11 +87,19 @@ public final class IPPortalCapabilities {
             return null;
         }
         final Object found = throughOpening(capability, serverLevel, pos.relative(side), toward);
-        return found == PASS ? null : found;
+        return isPass(found) ? null : found;
     }
 
     /** {@link #throughOpening}'s answer when the lookup is not ours to answer. */
     static final Object PASS = new Object();
+
+    /**
+     * Whether {@code answer} (from {@link #throughOpening} or a flush opening's {@code lookUp}) is {@link #PASS}: the
+     * lookup is not ours to answer, and is left to NeoForge.
+     */
+    public static boolean isPass(final @Nullable Object answer) {
+        return answer == PASS;
+    }
 
     /**
      * The capability {@code capability} of the block across the portal from the part at {@code part}, which faces the
@@ -102,7 +111,8 @@ public final class IPPortalCapabilities {
                                            final Direction toward) {
         final boolean[] looking = LOOKING.get();
         if (looking[0] || !level.getServer().isSameThread()) {
-            // a lookup from another thread: the watch behind the lookup through portals is the server thread's
+            // a far block asking through a portal in turn (never through two), or a lookup from another thread (the
+            // watch behind the lookup through portals is the server thread's)
             return PASS;
         }
         looking[0] = true;
@@ -138,16 +148,16 @@ public final class IPPortalCapabilities {
     }
 
     /** The same with its state at hand. Server and client. */
-    public static boolean passesHere(final Level level, final BlockPos pos, final BlockState state, final Direction toward) {
-        if (state.is(NO_BRIDGE) || IPPortalPieceKind.at(level, pos, toward) != IPPortalPieceKind.NONE) {
+    static boolean passesHere(final Level level, final BlockPos pos, final BlockState state, final Direction toward) {
+        if (state.is(NO_BRIDGE) || IPPortalPieceKind.at(level, pos, state, toward) != IPPortalPieceKind.NONE) {
             return false;
         }
-        return IPGlobal.hoppersThroughPortals || !isHopperLike(state);
+        return IPGlobal.hoppersThroughPortals || !isHopperLike(state.getBlock());
     }
 
     /** Vanilla's hoppers and droppers, which the config switch covers. */
-    public static boolean isHopperLike(final BlockState state) {
-        return state.getBlock() instanceof HopperBlock || state.getBlock() instanceof DropperBlock;
+    static boolean isHopperLike(final Block block) {
+        return block instanceof HopperBlock || block instanceof DropperBlock;
     }
 
     private static Set<ResourceLocation> leftOut() {

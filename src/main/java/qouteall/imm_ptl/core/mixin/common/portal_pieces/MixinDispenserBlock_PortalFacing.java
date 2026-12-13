@@ -14,9 +14,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim;
 
-/** A dropper placed against a portal block faces into the portal, as a hopper does ({@link IPPortalHopperAim}). */
+/**
+ * A dropper placed against a portal block, or against the face of a block a portal lies flush on, faces into the
+ * portal, as a hopper does ({@link IPPortalHopperAim#dropperFacing}).
+ */
 @Mixin(DispenserBlock.class)
-public class MixinDispenserBlock_PortalFacing {
+public abstract class MixinDispenserBlock_PortalFacing {
     @Inject(method = "getStateForPlacement", at = @At("RETURN"), cancellable = true, require = 1)
     private void ip_faceIntoPortal(final BlockPlaceContext context, final CallbackInfoReturnable<BlockState> cir) {
         final BlockState placed = cir.getReturnValue();

@@ -17,7 +17,8 @@ import qouteall.imm_ptl.core.compat.portal_pieces.IPStackPlaneCapabilities;
 /**
  * NeoForge's capability cache gives nothing for a cell that is not loaded, and a cell outside the build height never
  * is: a cell just behind a dimension stack's floor or ceiling counts as loaded while the part in front of it is, so the
- * lookup reaches {@link MixinBlockCapability_StackPlanes} and mods that cache their neighbours connect through the plane.
+ * lookup reaches {@link MixinBlockCapability_FlushOpenings} and mods that cache their neighbours connect through the
+ * plane.
  */
 @Mixin(value = BlockCapabilityCache.class, remap = false)
 public abstract class MixinBlockCapabilityCache_StackPlanes {

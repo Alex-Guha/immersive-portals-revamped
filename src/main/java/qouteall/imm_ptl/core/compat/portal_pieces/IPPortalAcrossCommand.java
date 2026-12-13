@@ -36,8 +36,7 @@ public final class IPPortalAcrossCommand {
                         }
                         final IPPortalAcross.Across across = IPPortalAcross.across(context.getSource().getLevel(), pos, side);
                         context.getSource().sendSuccess(() -> Component.literal("[IPPieces] across " + pos.toShortString() + " " + side + ": "
-                            + (across == null ? "nothing" : across.level().dimension().location() + " " + across.pos().toShortString()
-                            + " " + across.side() + (across.shipInvolved() ? " (ship)" : ""))), false);
+                            + IPPortalAcross.describe(across)), false);
                         return across == null ? 0 : 1;
                     }))))
                 .then(Commands.literal("watched").executes(context -> {

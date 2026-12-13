@@ -14,7 +14,7 @@ import qouteall.imm_ptl.core.compat.access.IPClosedStackFloor;
 /** A player standing on a closed stack floor is not floating ({@link IPClosedStackFloor}). */
 @Mixin(ServerGamePacketListenerImpl.class)
 public class MixinServerGamePacketListener_ClosedStackFloor {
-    @Inject(method = "noBlocksAround", at = @At("RETURN"), cancellable = true, require = 0)
+    @Inject(method = "noBlocksAround", at = @At("RETURN"), cancellable = true)
     private void ip_closedFloorIsGround(final Entity entity, final CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && IPClosedStackFloor.isOnClosedFloor(entity)) {
             cir.setReturnValue(false);

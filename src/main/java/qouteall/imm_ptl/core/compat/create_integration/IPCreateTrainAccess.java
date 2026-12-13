@@ -24,10 +24,10 @@ import qouteall.imm_ptl.core.portal.Mirror;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
 
 /**
  * A train with a player aboard who may not go through a portal (our rules about that portal, then NeoForge's travel
@@ -43,8 +43,8 @@ public final class IPCreateTrainAccess {
     private record Answer(ResourceKey<Level> target, long tick, boolean held) {
     }
 
-    /** Server thread only. */
-    private static final Map<UUID, Answer> LAST = new WeakHashMap<>();
+    /** Server thread only: the last answer for each train ({@code Train.id}), pruned of old answers. */
+    private static final Map<UUID, Answer> LAST = new HashMap<>();
 
     private IPCreateTrainAccess() {
     }
@@ -93,8 +93,11 @@ public final class IPCreateTrainAccess {
         }
         final long now = aboard.get(0).server.overworld().getGameTime();
         final Answer last = LAST.get(train.id);
-        if (last != null && last.target.equals(target) && now - last.tick >= 0 && now - last.tick < ASK_INTERVAL_TICKS) {
+        if (last != null && last.target.equals(target) && IPPortalAccess.within(now - last.tick, ASK_INTERVAL_TICKS)) {
             return last.held;
+        }
+        if (LAST.size() > 64) {
+            LAST.values().removeIf(answer -> !IPPortalAccess.within(now - answer.tick, ASK_INTERVAL_TICKS));
         }
         final ServerLevel level = aboard.get(0).server.getLevel(here);
         final TrackNodeLocation near = here.equals(first) ? portal.getFirst() : portal.getSecond();

@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim;
-import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 
 /**
  * The crosshair can be on a portal block: a Create part's lone bridge piece in it ({@code IPPortalPieceTargets}), or
@@ -37,7 +36,6 @@ public class MixinMultiPlayerGameMode_PortalBlockTargets {
 
     private static boolean isTarget(final BlockPos pos) {
         final Minecraft client = Minecraft.getInstance();
-        return client.level != null && client.level.getBlockState(pos).getBlock() == PortalPlaceholderBlock.instance
-            && (PortalPlaceholderBlock.bridgePiece(client.level, pos) != null || IPPortalHopperAim.aims(client.player));
+        return client.level != null && IPPortalHopperAim.isClickTarget(client.level, pos, client.player);
     }
 }

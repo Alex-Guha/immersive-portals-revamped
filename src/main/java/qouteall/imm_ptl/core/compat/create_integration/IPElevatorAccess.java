@@ -22,6 +22,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
+import qouteall.imm_ptl.core.compat.access.IPPortalAccessMessages;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalExtension;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
@@ -48,10 +49,6 @@ public final class IPElevatorAccess {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Above the car's box [blocks] a player still counts as standing in it. */
     private static final double STANDING_HEIGHT = 2.0;
-
-    private IPElevatorAccess() {
-    }
-
     /** How far ahead of a moving car [blocks, plus two ticks of its motion] a plane its riders are kept out of turns it back. */
     private static final double RIDE_LOOKAHEAD = 2.0;
     /** How long [ticks] an answer for a rider of a moving car holds (NeoForge's travel event is not asked every tick). */
@@ -67,6 +64,9 @@ public final class IPElevatorAccess {
     private static final Map<Asked, Answer> ASKED = new HashMap<>();
     /** Set while a car is sent back: the call is ours, past the gate. */
     private static boolean turningBack;
+
+    private IPElevatorAccess() {
+    }
 
     /**
      * While {@code car} moves: a plane of its shaft coming up within reach (or one the car already straddles) that a
@@ -101,7 +101,7 @@ public final class IPElevatorAccess {
                 }
                 final Asked key = new Asked(pulley.getBlockPos().immutable(), player.getUUID(), target);
                 Answer answer = ASKED.get(key);
-                if (answer == null || now - answer.tick() < 0 || now - answer.tick() >= RIDE_ASK_TICKS) {
+                if (answer == null || !IPPortalAccess.within(now - answer.tick(), RIDE_ASK_TICKS)) {
                     final Portal portal = crossed(level.getServer(), chain.get(i).portalId(), down, target);
                     answer = new Answer(now, refusal(player, portal, target));
                     ASKED.put(key, answer);
@@ -114,7 +114,7 @@ public final class IPElevatorAccess {
         }
         if (ASKED.size() > 64) {
             final long now = level.getGameTime();
-            ASKED.values().removeIf(a -> now - a.tick() >= RIDE_ASK_TICKS || now < a.tick());
+            ASKED.values().removeIf(a -> !IPPortalAccess.within(now - a.tick(), RIDE_ASK_TICKS));
         }
     }
 
@@ -139,7 +139,7 @@ public final class IPElevatorAccess {
         }
         LOGGER.info("[IPAccess] elevator {} in {} turns back to y {}: {} may not go to {}", pulley.getBlockPos().toShortString(),
             level.dimension().location(), best, refused.getName().getString(), target.location());
-        IPPortalAccess.tellVehicleRefused(refused, aboard, target, message, "immersive_portals_revamped.access.elevator_turned");
+        IPPortalAccessMessages.tellVehicleRefused(refused, aboard, target, message, "immersive_portals_revamped.access.elevator_turned");
         turningBack = true;
         try {
             column.target(best);
@@ -201,7 +201,8 @@ public final class IPElevatorAccess {
                 if (closed != null) {
                     LOGGER.info("[IPAccess] elevator {} in {} stays: {} may not go to {} (called to y {})", link.pulley().toShortString(),
                         link.pulleyLevel().dimension().location(), player.getName().getString(), target.location(), y);
-                    IPPortalAccess.tellVehicleRefused(player, aboard, target, closed, "immersive_portals_revamped.access.elevator_refused");
+                    IPPortalAccessMessages.tellVehicleRefused(player, aboard, target, closed,
+                        "immersive_portals_revamped.access.elevator_refused");
                     return true;
                 }
             }

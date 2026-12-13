@@ -121,22 +121,8 @@ public final class IPStraddleAPI {
      */
     @Nullable
     public static ShipSession sessionAt(final SubLevel ship, final Vec3 worldPoint) {
-        IPStraddleAPIImpl.Session best = null;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        for (final IPStraddleAPIImpl.Session session : IPStraddleAPIImpl.sessionsOf(ship)) {
-            final Vec3 offset = worldPoint.subtract(session.origin());
-            if (session.normal().dot(offset) <= 0.0) {
-                continue;
-            }
-            final double outW = Math.max(0.0, Math.abs(offset.dot(session.axisW())) - session.halfW());
-            final double outH = Math.max(0.0, Math.abs(offset.dot(session.axisH())) - session.halfH());
-            final double distance = outW * outW + outH * outH;
-            if (distance < bestDistance) {
-                best = session;
-                bestDistance = distance;
-            }
-        }
-        return best == null ? null : toApi(best);
+        final IPStraddleAPIImpl.Session session = IPStraddleAPIImpl.sessionAt(ship, worldPoint);
+        return session == null ? null : toApi(session);
     }
 
     private static ShipSession toApi(final IPStraddleAPIImpl.Session session) {

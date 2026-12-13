@@ -3,7 +3,6 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
-import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import iprevamped.api.IPShipCrossingAPI;
@@ -12,7 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
-import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPModListeners;
 
 import java.util.HashSet;
 import java.util.List;
@@ -26,10 +25,10 @@ import java.util.function.Consumer;
  * Calls the listeners of {@code iprevamped.api.IPShipCrossingAPI} (no promise: only the API class is one) at fixed points
  * of a move: {@link #beforeMove} after the refusal checks and before our own compat prepares the ship
  * ({@code IPSableBridge.moveThroughPortal}), {@link #afterMoved} once per crossing after our own fixes (joints, rope
- * anchors), only for one in which some ship got {@link #beforeMove}, {@link #moveFailed} after a failed load is restored. A listener that throws is logged once and skipped.
+ * anchors), only for one in which some ship got {@link #beforeMove}, {@link #moveFailed} after a failed load is
+ * restored. A listener that throws is logged once and skipped ({@link IPModListeners}).
  */
 public final class IPShipCrossingHooks {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<IPShipCrossingAPI.Listener> LISTENERS = new CopyOnWriteArrayList<>();
     private static final Set<IPShipCrossingAPI.Listener> THREW = new HashSet<>();
     /** The ships given {@link #beforeMove} whose crossing has not had its {@link #afterMoved} yet. */
@@ -89,31 +88,17 @@ public final class IPShipCrossingHooks {
 
     /** @return the longest reach [blocks] any listener gives the ties of {@code ship} (0 without listeners) */
     public static double tieReach(final ServerSubLevel ship) {
-        double reach = 0.0;
-        for (final IPShipCrossingAPI.Listener listener : LISTENERS) {
-            try {
-                final double r = listener.tieReach(ship);
-                if (Double.isFinite(r) && r > reach) {
-                    reach = r;
-                }
-            } catch (final RuntimeException e) {
-                if (THREW.add(listener)) {
-                    LOGGER.error("[IPShipPortal] a mod's ship crossing listener threw in tieReach (logged once): {}", listener, e);
-                }
+        final double[] reach = {0.0};
+        fire("tieReach", listener -> {
+            final double r = listener.tieReach(ship);
+            if (Double.isFinite(r) && r > reach[0]) {
+                reach[0] = r;
             }
-        }
-        return reach;
+        });
+        return reach[0];
     }
 
     private static void fire(final String hook, final Consumer<IPShipCrossingAPI.Listener> call) {
-        for (final IPShipCrossingAPI.Listener listener : LISTENERS) {
-            try {
-                call.accept(listener);
-            } catch (final RuntimeException e) {
-                if (THREW.add(listener)) {
-                    LOGGER.error("[IPShipPortal] a mod's ship crossing listener threw in {} (logged once): {}", hook, listener, e);
-                }
-            }
-        }
+        IPModListeners.callEach(LISTENERS, THREW, "ship crossing listener's " + hook, call);
     }
 }

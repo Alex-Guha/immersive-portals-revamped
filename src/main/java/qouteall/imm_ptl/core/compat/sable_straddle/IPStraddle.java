@@ -5,17 +5,24 @@ package qouteall.imm_ptl.core.compat.sable_straddle;
 
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
 import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
+import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Ships straddling portals (docs/lessons/straddling.md). Entry points for the rest of the mod; only called with Sable
@@ -28,7 +35,6 @@ import java.util.List;
  */
 public final class IPStraddle {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final String ENABLE_PROPERTY = IPRevampedIds.MOD_ID + ".straddle";
 
     /**
      * On by default; {@code -Dimmersive_portals_revamped.straddle=false} or {@code /immersive_portals_revamped straddle
@@ -53,15 +59,15 @@ public final class IPStraddle {
      * hand-off. One that keeps sizes is crossed in one step at the ship's size (a straddle would show the far half
      * resized, then shrink it back). A portal on a ship Create: Pocket Sized scaled is one too, and straddled.
      */
-    public static boolean straddlesScaledPortal(final qouteall.imm_ptl.core.portal.Portal portal) {
-        return SCALED_IMAGES_TEST || (qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat.isLoaded()
+    public static boolean straddlesScaledPortal(final Portal portal) {
+        return SCALED_IMAGES_TEST || (IPPymCompat.isLoaded()
                 && portal.isTeleportChangesScale());
     }
 
     /**
      * @return whether {@code ship} straddles a portal now (has a session)
      */
-    public static boolean straddles(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static boolean straddles(final SubLevel ship) {
         return IPStraddleSessions.anyOfShip(ship.getUniqueId());
     }
 
@@ -95,7 +101,7 @@ public final class IPStraddle {
     /**
      * @return the far sides of every portal {@code ship} straddles now (server), empty when it straddles none
      */
-    public static List<FarSide> farSidesOf(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static List<FarSide> farSidesOf(final SubLevel ship) {
         List<FarSide> sides = List.of();
         for (final IPStraddleSessions.Key key : IPStraddleSessions.keys()) {
             if (!key.ship().equals(ship.getUniqueId())) {
@@ -210,8 +216,7 @@ public final class IPStraddle {
             }
             // as Sable's own wake: the block grown by 0.1 against the ship's bounds, here mapped through the portal
             if (mapBounds(session.map, session.ship.boundingBox()).intersects(x - 0.1, y - 0.1, z - 0.1, x + 1.1, y + 1.1, z + 1.1)) {
-                final dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem system =
-                        dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem.get(session.source);
+                final SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(session.source);
                 if (system != null) {
                     system.getPipeline().wakeUp(session.ship);
                 }
@@ -223,14 +228,14 @@ public final class IPStraddle {
      * Players near the far half of {@code ship} in a destination dimension: they need the ship on their client to draw
      * and stand on that far half, whatever chunks they view through portals.
      */
-    public static void forEachFarHalfViewer(final dev.ryanhcode.sable.sublevel.ServerSubLevel ship,
-                                            final java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> viewer) {
+    public static void forEachFarHalfViewer(final ServerSubLevel ship,
+                                            final Consumer<ServerPlayer> viewer) {
         IPStraddleSessions.forEach(session -> {
             if (session.ship != ship || session.dest == session.source) {
                 return;
             }
             final AABB area = mapBounds(session.map, ship.boundingBox()).inflate(FAR_HALF_VIEW_DISTANCE);
-            for (final net.minecraft.server.level.ServerPlayer player : session.dest.players()) {
+            for (final ServerPlayer player : session.dest.players()) {
                 if (area.contains(player.position())) {
                     viewer.accept(player);
                 }

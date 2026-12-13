@@ -26,11 +26,11 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * The access rule files of the loaded datapacks ({@link IPAccessRule}), and our built-in listener of

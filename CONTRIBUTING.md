@@ -24,7 +24,7 @@ See "Building from source" in the [README](README.md). For work that doesn't tou
 | Path | What |
 |---|---|
 | `src/main/java/qouteall/` | Immersive Portals, with this project's changes |
-| `src/main/java/qouteall/imm_ptl/core/compat/` | Compatibility with other mods. The Sable work is in `sable_integration`, `mixin_sable`, `sable_physics` and `sable_straddle`; Create's in `create_integration` and `mixin_create`; portals on ships in `ship_portals` |
+| `src/main/java/qouteall/imm_ptl/core/compat/` | Compatibility with other mods. The Sable work is in `sable_integration`, `mixin_sable`, `sable_physics` and `sable_straddle`; Create's in `create_integration` and `mixin_create`; portals on ships in `mounted_portals` |
 | `src/main/java/ipaeronautics/rapier/` | Java bindings for the physics library's functions beyond Sable's |
 | `natives/` | The physics library (Rust): Sable's, with IPSable's changes and ours, and a vendored copy of the Rapier engine |
 | `scripts/` | Build helpers and checks: physics libraries, nested dependencies, licence list, file headers, mixin targets, the static checks (`check.sh`), the twice-weekly dependency check |

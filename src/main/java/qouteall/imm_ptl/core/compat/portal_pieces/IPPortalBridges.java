@@ -14,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.Level;
@@ -25,7 +24,6 @@ import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
 import org.jetbrains.annotations.Nullable;
-import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
 
@@ -70,13 +68,11 @@ public final class IPPortalBridges {
     private static final class Piece {
         final BlockPos cell;
         final List<Coloured> quads;
-        final Rule rule;
         final long signature;
 
-        Piece(final BlockPos cell, final List<Coloured> quads, final Rule rule) {
+        Piece(final BlockPos cell, final List<Coloured> quads) {
             this.cell = cell;
             this.quads = quads;
-            this.rule = rule;
             long hash = cell.asLong();
             for (final Coloured quad : quads) {
                 hash = hash * 31 + Arrays.hashCode(quad.drawn().quad().getVertices());
@@ -132,10 +128,8 @@ public final class IPPortalBridges {
             if (!mayBridge(world, near, state, toward)) {
                 return;
             }
-            final boolean hopper = IPPortalCapabilities.isHopperLike(state);
-            if (hopper && !IPGlobal.hoppersThroughPortals) {
-                return;
-            }
+            // a hopper or dropper got past mayBridge only with hoppersThroughPortals on
+            final boolean hopper = IPPortalCapabilities.isHopperLike(state.getBlock());
             final List<IPPortalArms.Drawn> model = IPPortalArms.quadsOf(world, near, state);
             final List<IPPortalArms.Arm> arms = IPPortalArms.armsOf(model, toward);
             if (arms.isEmpty()) {
@@ -164,9 +158,14 @@ public final class IPPortalBridges {
             }
             final List<IPPortalArms.Drawn> nearHalf = new ArrayList<>();
             final List<IPPortalArms.Drawn> farHalf = new ArrayList<>();
-            if (rule == Rule.HOPPER) {
+            if (hopper) {
+                // a hopper's spout is drawn as a second hopper in the portal (players know it from hopper chains; its
+                // spout run on through looked wrong): the whole of it, or, where the far block draws its own arm (a pipe
+                // facing in), its near half meeting that arm
                 nearHalf.addAll(IPPortalArms.wholeBlock(model, toward, 0, 0.5f));
-                farHalf.addAll(IPPortalArms.wholeBlock(model, toward, 0.5f, 1));
+                if (rule == Rule.HOPPER) {
+                    farHalf.addAll(IPPortalArms.wholeBlock(model, toward, 0.5f, 1));
+                }
             } else {
                 for (final IPPortalArms.Arm arm : arms) {
                     nearHalf.addAll(IPPortalArms.repeated(arm, toward, 0, 0.5f));
@@ -176,15 +175,15 @@ public final class IPPortalBridges {
                 }
             }
             final BlockColors colours = Minecraft.getInstance().getBlockColors();
-            add(world.dimension(), cell, colour(nearHalf, colours, state, world, near), rule);
+            add(world.dimension(), cell, colour(nearHalf, colours, state, world, near));
             if (!farHalf.isEmpty()) {
-                add(farWorld.dimension(), far.cell(), colour(IPPortalArms.turned(farHalf, far.turn()), colours, state, world, near), rule);
+                add(farWorld.dimension(), far.cell(), colour(IPPortalArms.turned(farHalf, far.turn()), colours, state, world, near));
             }
         }
 
-        private void add(final ResourceKey<Level> dimension, final BlockPos cell, final List<Coloured> quads, final Rule rule) {
+        private void add(final ResourceKey<Level> dimension, final BlockPos cell, final List<Coloured> quads) {
             if (!quads.isEmpty()) {
-                IPPortalSectionPieces.add(found, dimension, cell.immutable(), new Piece(cell.immutable(), List.copyOf(quads), rule));
+                IPPortalSectionPieces.add(found, dimension, cell.immutable(), new Piece(cell.immutable(), List.copyOf(quads)));
             }
         }
 
@@ -219,16 +218,12 @@ public final class IPPortalBridges {
                                          final ClientLevel world, final BlockPos pos) {
         final List<Coloured> out = new ArrayList<>(quads.size());
         for (final IPPortalArms.Drawn drawn : quads) {
-            float r = 1;
-            float g = 1;
-            float b = 1;
             if (drawn.quad().isTinted()) {
                 final int tint = colours.getColor(state, world, pos, drawn.quad().getTintIndex());
-                r *= (tint >> 16 & 0xFF) / 255f;
-                g *= (tint >> 8 & 0xFF) / 255f;
-                b *= (tint & 0xFF) / 255f;
+                out.add(new Coloured(drawn, (tint >> 16 & 0xFF) / 255f, (tint >> 8 & 0xFF) / 255f, (tint & 0xFF) / 255f));
+            } else {
+                out.add(new Coloured(drawn, 1, 1, 1));
             }
-            out.add(new Coloured(drawn, r, g, b));
         }
         return out;
     }

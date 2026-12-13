@@ -8,11 +8,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableCompatHelper;
-import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalExtension;
@@ -31,9 +31,9 @@ import java.util.UUID;
  * Portals mounted on ships (docs/lessons/ship-mounted-portals.md). Entry points for the rest of the mod; only called with
  * Sable present.
  * <p>
- * The switch is the config option {@code shipPortalMode}: off, limited (nether portals break past {@code shipPortalRangeChunks}
- * of link strain, {@link #linkStrain}) or unlimited.
- * -Dimmersive_portals_revamped.shipPortals=true|false|limited} overrides it for the JVM;
+ * The switch is the config option {@code shipPortalMode}: off, limited (nether portals break past
+ * {@code shipPortalRangeChunks} of link strain, {@link #linkStrain}) or unlimited.
+ * {@code -Dimmersive_portals_revamped.shipPortals=true|false|limited} overrides it for the JVM;
  * {@code /immersive_portals_revamped shipportals on|off|limited} changes the option and saves the config file. Off is
  * the behaviour before the feature: no portal can exist on a ship, and a lit portal assembled into a ship breaks
  * ({@code IPShipPortalAssemblyGuard}).
@@ -129,7 +129,7 @@ public final class IPShipPortals {
 
     /** Where the centre of a block in a ship's plot is in the world, or null when no loaded ship owns that position. */
     @Nullable
-    public static net.minecraft.world.phys.Vec3 worldPositionOfPlotBlock(final ServerLevel level, final BlockPos plotPos) {
+    public static Vec3 worldPositionOfPlotBlock(final ServerLevel level, final BlockPos plotPos) {
         if (!SABLE || IPShipPortalGeneration.whyNotOnShip(level, plotPos) != null) {
             return null;
         }

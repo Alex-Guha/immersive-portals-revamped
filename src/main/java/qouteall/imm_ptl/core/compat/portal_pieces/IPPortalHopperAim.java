@@ -9,11 +9,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.block.DropperBlock;
-import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
@@ -42,15 +42,36 @@ public final class IPPortalHopperAim {
         return main.isEmpty() ? isHopperItem(player.getOffhandItem()) : isHopperItem(main);
     }
 
-    /** The same for the entity of a raytrace's collision context. */
-    public static boolean aims(final CollisionContext context) {
-        return context instanceof final EntityCollisionContext entityContext
-            && entityContext.getEntity() instanceof final Player player && aims(player);
+    private static boolean isHopperItem(final ItemStack stack) {
+        return stack.getItem() instanceof final BlockItem item && IPPortalCapabilities.isHopperLike(item.getBlock());
     }
 
-    private static boolean isHopperItem(final ItemStack stack) {
-        return stack.getItem() instanceof final BlockItem item
-            && (item.getBlock() instanceof HopperBlock || item.getBlock() instanceof DropperBlock);
+    /**
+     * Whether the crosshair stops at the block at {@code pos} as at a portal block it can click (client worlds): a
+     * portal block holding a Create part's lone bridge piece ({@code IPPortalPieceTargets}), or any portal block for a
+     * player who {@link #aims}.
+     */
+    public static boolean isClickTarget(final BlockGetter level, final BlockPos pos, final @Nullable Player player) {
+        final BlockState state = level.getBlockState(pos);
+        return state.getBlock() == PortalPlaceholderBlock.instance && clickShape(level, pos, state, player) != null;
+    }
+
+    /**
+     * What the crosshair hits in the portal block at {@code pos}, {@code state}: the lone bridge piece in it, else the
+     * portal block's own shape for a player who {@link #aims}; null when it passes into the portal.
+     */
+    public static @Nullable VoxelShape clickShape(final BlockGetter level, final BlockPos pos, final BlockState state,
+                                                  final @Nullable Player player) {
+        final VoxelShape piece = PortalPlaceholderBlock.bridgePiece(level, pos);
+        return piece != null || !aims(player) ? piece : state.getShape(level, pos);
+    }
+
+    /** The same for the entity of a raytrace's collision context. */
+    public static @Nullable VoxelShape clickShape(final BlockGetter level, final BlockPos pos, final BlockState state,
+                                                  final CollisionContext context) {
+        final Player player = context instanceof final EntityCollisionContext entityContext
+            && entityContext.getEntity() instanceof final Player entity ? entity : null;
+        return clickShape(level, pos, state, player);
     }
 
     /**
@@ -58,17 +79,16 @@ public final class IPPortalHopperAim {
      * null when it was not placed against one.
      */
     public static @Nullable Direction dropperFacing(final BlockPlaceContext context) {
+        if (!IPGlobal.hoppersThroughPortals) {
+            return null;
+        }
         final Direction face = context.getClickedFace();
         final BlockPos clicked = context.getClickedPos().relative(face.getOpposite());
         final BlockState state = context.getLevel().getBlockState(clicked);
-        if (IPGlobal.hoppersThroughPortals && state.getBlock() != PortalPlaceholderBlock.instance
-            && IPWallPortalCapabilities.coveredAt(context.getLevel(), clicked, face)) {
-            return face.getOpposite(); // into a portal laid on the block clicked
+        if (state.getBlock() == PortalPlaceholderBlock.instance) {
+            return state.getValue(PortalPlaceholderBlock.AXIS) == face.getAxis() ? face.getOpposite() : null;
         }
-        if (state.getBlock() != PortalPlaceholderBlock.instance || !IPGlobal.hoppersThroughPortals
-            || state.getValue(PortalPlaceholderBlock.AXIS) != face.getAxis()) {
-            return null;
-        }
-        return face.getOpposite();
+        // into a portal laid on the block clicked
+        return IPWallPortalCapabilities.coveredAt(context.getLevel(), clicked, face) ? face.getOpposite() : null;
     }
 }

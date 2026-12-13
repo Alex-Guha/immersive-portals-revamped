@@ -59,7 +59,7 @@ final class IPStraddleCompanions {
         }
         final IPStraddleSessions.Key key = new IPStraddleSessions.Key(ship.getUniqueId(), portal.getUUID());
         final Companion old = COMPANIONS.get(key);
-        final IPPortalSimilarity map = IPStraddleSessions.mapOf(portal);
+        final IPPortalSimilarity map = IPPortalSimilarity.forShips(portal);
         final Vec3 origin = portal.getOriginPos();
         final boolean same = old != null && old.ship() == ship && old.origin().distanceToSqr(origin) < 1.0e-10
                 && old.normal().distanceToSqr(normal) < 1.0e-10 && old.map().sameAs(map);

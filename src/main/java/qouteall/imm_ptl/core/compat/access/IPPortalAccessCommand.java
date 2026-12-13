@@ -4,23 +4,23 @@
 package qouteall.imm_ptl.core.compat.access;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.logging.LogUtils;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.minecraft.commands.arguments.EntityArgument;
+import com.mojang.logging.LogUtils;
+import iprevamped.api.PortalAccessQueryEvent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import iprevamped.api.PortalAccessQueryEvent;
-import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
@@ -129,7 +129,7 @@ public final class IPPortalAccessCommand {
     private static String describe(final IPAccessRule rule) {
         return rule.describeTarget() + ", gates " + (rule.gatesEnter() ? "enter" : "") + (rule.gatesEnter() && rule.gatesCreate() ? "+" : "")
             + (rule.gatesCreate() ? "create" : "") + ", " + (rule.allEntities() ? "all entities" : "players")
-            + ", unlock " + (rule.unlock() == null ? "never" : rule.unlock().toString())
+            + ", unlock " + (rule.unlock() == null ? "never" : rule.unlock().describe())
             + (rule.bypassCreative() ? "" : ", no creative bypass");
     }
 

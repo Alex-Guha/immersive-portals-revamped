@@ -287,7 +287,7 @@ public class CustomPortalGeneration {
      * {@code PortalCreationEvent}); forms call it before anything in the world changes.
      */
     public boolean mayCreate(ServerLevel fromWorld, BlockPos pos, ServerLevel toWorld, @Nullable Entity triggeringEntity) {
-        return qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCreate(fromWorld, pos, toWorld, triggeringEntity, identifier);
+        return qouteall.imm_ptl.core.compat.access.IPPortalCreationAccess.mayCreate(fromWorld, pos, toWorld, triggeringEntity, identifier);
     }
     
     public void onPortalsGenerated(Portal[] portals) {

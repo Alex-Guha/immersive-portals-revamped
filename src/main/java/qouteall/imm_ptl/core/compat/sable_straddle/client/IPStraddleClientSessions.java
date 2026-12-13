@@ -6,19 +6,29 @@ package qouteall.imm_ptl.core.compat.sable_straddle.client;
 
 import com.mojang.logging.LogUtils;
 import de.nick1st.imm_ptl.events.ClientCleanupEvent;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPGlobal;
-import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.McHelper;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalIsometry;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPPortalSimilarity;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
+import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl;
+import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCut;
+import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.q_misc_util.my_util.DQuaternion;
 
 import java.util.ArrayList;
@@ -84,8 +94,8 @@ public final class IPStraddleClientSessions {
         if (mount == null) {
             return asDrawn(session);
         }
-        final dev.ryanhcode.sable.companion.math.Pose3dc source = mount.hasSource() ? renderPose(mount.sourceDim(), mount.source()) : null;
-        final dev.ryanhcode.sable.companion.math.Pose3dc dest = mount.hasDest() ? renderPose(mount.destDim(), mount.dest()) : null;
+        final Pose3dc source = mount.hasSource() ? renderPose(mount.sourceDim(), mount.source()) : null;
+        final Pose3dc dest = mount.hasDest() ? renderPose(mount.destDim(), mount.dest()) : null;
         if ((mount.hasSource() && source == null) || (mount.hasDest() && dest == null)) {
             return session;
         }
@@ -121,9 +131,9 @@ public final class IPStraddleClientSessions {
      * session as it is.
      */
     private static Session asDrawn(final Session session) {
-        final net.minecraft.client.multiplayer.ClientLevel level = qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(session.shipDim());
+        final ClientLevel level = ClientWorldLoader.getOptionalWorld(session.shipDim());
         if (level == null
-                || !(qouteall.imm_ptl.core.McHelper.getEntityByUUID(level, session.portal()) instanceof final qouteall.imm_ptl.core.portal.Portal portal)
+                || !(McHelper.getEntityByUUID(level, session.portal()) instanceof final Portal portal)
                 || portal.isRemoved() || portal.getDestDim() != session.destDim()) {
             return session;
         }
@@ -137,9 +147,7 @@ public final class IPStraddleClientSessions {
                 && portal.getDestPos().distanceToSqr(session.destOrigin()) <= DRAWN_SAME * DRAWN_SAME) {
             return session;
         }
-        // the server's map is rigid within IP's tolerance of 1 (IPStraddleSessions.mapOf), so is this one
-        final IPPortalSimilarity map = Math.abs(portal.getScale() - 1.0) <= 1.0E-4
-                ? IPPortalSimilarity.rigid(IPPortalIsometry.of(portal)) : IPPortalSimilarity.of(portal);
+        final IPPortalSimilarity map = IPPortalSimilarity.forShips(portal);
         return new Session(session.ship(), session.shipDim(), session.portal(), session.destDim(), origin, normal,
                 portal.getAxisW(), portal.getAxisH(), halfW, halfH, map);
     }
@@ -148,12 +156,11 @@ public final class IPStraddleClientSessions {
     private static final double DRAWN_SAME = 1.0e-6;
 
     /** A carrier's render pose on this client, or null when it is not here. */
-    @org.jetbrains.annotations.Nullable
-    private static dev.ryanhcode.sable.companion.math.Pose3dc renderPose(final ResourceKey<Level> dimension, final UUID carrier) {
-        final net.minecraft.client.multiplayer.ClientLevel level = qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(dimension);
-        final dev.ryanhcode.sable.api.sublevel.SubLevelContainer container =
-                level == null ? null : dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
-        return container != null && container.getSubLevel(carrier) instanceof final dev.ryanhcode.sable.sublevel.ClientSubLevel ship
+    @Nullable
+    private static Pose3dc renderPose(final ResourceKey<Level> dimension, final UUID carrier) {
+        final ClientLevel level = ClientWorldLoader.getOptionalWorld(dimension);
+        final SubLevelContainer container = level == null ? null : SubLevelContainer.getContainer(level);
+        return container != null && container.getSubLevel(carrier) instanceof final ClientSubLevel ship
                 && !ship.isRemoved() ? ship.renderPose() : null;
     }
 
@@ -229,7 +236,7 @@ public final class IPStraddleClientSessions {
         return result;
     }
 
-    public static List<Session> renderSessionsOf(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static List<Session> renderSessionsOf(final SubLevel ship) {
         if (isEmpty()) {
             return List.of();
         }
@@ -247,9 +254,9 @@ public final class IPStraddleClientSessions {
      * frames ({@code K} of {@link #current}), or null for a portal fixed at both sides
      */
     @Nullable
-    public static qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl.Carriers carriersOf(final Session session) {
+    public static IPStraddleAPIImpl.Carriers carriersOf(final Session session) {
         final Mount mount = MOUNTS.get(new Key(session.ship(), session.portal()));
-        return mount == null ? null : new qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleAPIImpl.Carriers(
+        return mount == null ? null : new IPStraddleAPIImpl.Carriers(
                 mount.hasSource() ? mount.source() : null, mount.hasDest() ? mount.dest() : null,
                 new IPPortalSimilarity(new IPPortalIsometry(mount.plotOrigin(), mount.kDest(), mount.kRotation()), mount.plotScale()));
     }
@@ -270,25 +277,23 @@ public final class IPStraddleClientSessions {
     /**
      * @return the ships of other dimensions whose far half is in {@code level} (active or recently ended sessions)
      */
-    public static List<qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCut.Projection> projectionsInto(final Level level) {
+    public static List<IPStraddleCut.Projection> projectionsInto(final Level level) {
         if (isEmpty()) {
             return List.of();
         }
-        final List<qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCut.Projection> result = new ArrayList<>(1);
+        final List<IPStraddleCut.Projection> result = new ArrayList<>(1);
         for (final Session session : renderSessionsInto(level.dimension())) {
             if (session.shipDim().equals(level.dimension())) {
                 continue;
             }
-            final net.minecraft.client.multiplayer.ClientLevel shipLevel =
-                    qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(session.shipDim());
+            final ClientLevel shipLevel = ClientWorldLoader.getOptionalWorld(session.shipDim());
             if (shipLevel == null) {
                 continue;
             }
-            final dev.ryanhcode.sable.api.sublevel.SubLevelContainer container =
-                    dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(shipLevel);
-            final dev.ryanhcode.sable.sublevel.SubLevel ship = container == null ? null : container.getSubLevel(session.ship());
+            final SubLevelContainer container = SubLevelContainer.getContainer(shipLevel);
+            final SubLevel ship = container == null ? null : container.getSubLevel(session.ship());
             if (ship != null && !ship.isRemoved()) {
-                result.add(new qouteall.imm_ptl.core.compat.sable_straddle.IPStraddleCut.Projection(
+                result.add(new IPStraddleCut.Projection(
                         ship, session.map(), session.destOrigin(), session.destNormal(), session.portal()));
             }
         }
@@ -299,7 +304,7 @@ public final class IPStraddleClientSessions {
      * @return {px, py, pz, nx, ny, nz} per session (active or recently ended) of {@code ship} out of its own dimension:
      * the side of its portal plane that is kept, {@code n . (x - p) >= 0}
      */
-    public static List<double[]> keepPlanesOf(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static List<double[]> keepPlanesOf(final SubLevel ship) {
         final List<double[]> planes = new ArrayList<>(1);
         for (final Session session : renderSessionsOf(ship)) {
             planes.add(new double[]{session.origin().x, session.origin().y, session.origin().z,
@@ -323,7 +328,7 @@ public final class IPStraddleClientSessions {
      * @return the sessions (active or recently ended) {@code ship}'s copy here came out of: into its dimension from
      * another
      */
-    public static List<Session> arrivedThrough(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static List<Session> arrivedThrough(final SubLevel ship) {
         if (isEmpty()) {
             return List.of();
         }
@@ -345,7 +350,7 @@ public final class IPStraddleClientSessions {
      * @return whether {@code ship} (a copy in its own dimension) straddles, or just stopped straddling, a portal in a
      * way that may be a hand-off: a session of it is active, or its last one ended in a hand-off
      */
-    public static boolean mayBeHandingOff(final dev.ryanhcode.sable.sublevel.SubLevel ship) {
+    public static boolean mayBeHandingOff(final SubLevel ship) {
         final Long handedOff = HANDED_OFF.get(ship.getUniqueId());
         // only the copy in the dimension the ship left: a removal misrouted to the destination must never hold the new copy
         if (handedOff != null && System.currentTimeMillis() - handedOff < 10_000L
@@ -388,10 +393,9 @@ public final class IPStraddleClientSessions {
         if (!session.shipDim().equals(session.destDim())) {
             return false;
         }
-        final net.minecraft.client.multiplayer.ClientLevel level = qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(session.shipDim());
-        final dev.ryanhcode.sable.api.sublevel.SubLevelContainer container =
-                level == null ? null : dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
-        final dev.ryanhcode.sable.sublevel.SubLevel copy = container == null ? null : container.getSubLevel(key.ship());
+        final ClientLevel level = ClientWorldLoader.getOptionalWorld(session.shipDim());
+        final SubLevelContainer container = level == null ? null : SubLevelContainer.getContainer(level);
+        final SubLevel copy = container == null ? null : container.getSubLevel(key.ship());
         if (copy == null || copy.isRemoved()) {
             return false;
         }

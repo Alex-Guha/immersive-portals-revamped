@@ -59,9 +59,9 @@ public final class IPShipPortalRules {
 
     /**
      * What the portal is, whatever the ship: teleportable, with a destination, flat (a box-shaped portal is not), not
-     * meant for one player only, not set to be ignored by ships (its mod's or a command's setting), and unscaled, or scaled with Pym there to
-     * resize the ship (docs/lessons/scaled-ships.md); the headless switch {@link IPStraddle#SCALED_IMAGES_TEST} opens
-     * scaled portals to straddling without Pym.
+     * meant for one player only, not set to be ignored by ships (its mod's or a command's setting), and unscaled, or
+     * scaled with Pym there to resize the ship (docs/lessons/scaled-ships.md); the headless switch
+     * {@link IPStraddle#SCALED_IMAGES_TEST} opens scaled portals to straddling without Pym.
      */
     public static boolean takesShips(final Portal portal) {
         return portal.isTeleportable() && portal.getDestDim() != null && portal.getPortalShape().isPlanar()
@@ -97,6 +97,7 @@ public final class IPShipPortalRules {
         return !IPShipPortalAnchors.isShipMounted(portal) && (isUnscaled(portal) || IPPymCompat.isLoaded());
     }
 
+    /** Whether {@code portal} keeps sizes: its scale within {@value #UNSCALED_EPSILON} of 1. */
     public static boolean isUnscaled(final Portal portal) {
         return Math.abs(portal.getScale() - 1.0) <= UNSCALED_EPSILON;
     }

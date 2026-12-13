@@ -95,6 +95,6 @@ public final class IPWalkerTerrain {
     /** A portal a ship could straddle into another world: as the crossings take, unscaled, a mirror excepted. */
     private static boolean walkable(final Portal portal) {
         return portal.getTeleportable() && portal.getDestDim() != null && IPPhysicsStaffPortals.isMappable(portal)
-            && Math.abs(portal.getScale() - 1.0) <= 1.0e-4 && !IPShipPortalAnchors.isShipMounted(portal);
+            && IPShipPortalRules.isUnscaled(portal) && !IPShipPortalAnchors.isShipMounted(portal);
     }
 }

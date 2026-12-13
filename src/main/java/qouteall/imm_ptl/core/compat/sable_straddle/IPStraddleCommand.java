@@ -3,36 +3,61 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
-import net.minecraft.commands.arguments.coordinates.Vec3Argument;
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
-import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import qouteall.imm_ptl.core.compat.IPMixinReport;
-import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
-import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
-import qouteall.imm_ptl.core.compat.sable_integration.IPShipRopeCompat;
-import qouteall.imm_ptl.core.compat.sable_integration.IPWalkerCompat;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.logging.LogUtils;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import iprevamped.api.IPShipCrossingAPI;
+import iprevamped.api.IPStraddleAPI;
+import iprevamped.api.ShipPortalCheckEvent;
+import iprevamped.api.ShipUse;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPMixinReport;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.compat.create_integration.IPElevatorPortals;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
+import qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipRopeCompat;
+import qouteall.imm_ptl.core.compat.sable_integration.IPWalkerCompat;
 import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
 /**
- * {@code /immersive_portals_revamped straddle on|off|status}, {@code /immersive_portals_revamped straddle debug on|off}
- * and the test hooks {@code /immersive_portals_revamped straddle debug rope <from> <to>}, {@code debug swivel},
- * {@code debug joints}, {@code debug walker <type> <pos> [facing]}, {@code debug walkers}, {@code debug walkerdrive
- * <keys>}, {@code debug simassemble <assembler> <from>}, {@code debug reroot <n>}, {@code debug assembler <pos>},
- * {@code debug elevator <pulley> [floor]} and {@code debug pymdrive <scale> <ticks>} (operators only).
+ * {@code /immersive_portals_revamped compat}, {@code /immersive_portals_revamped straddle on|off|status},
+ * {@code /immersive_portals_revamped straddle debug on|off} and the test hooks under
+ * {@code /immersive_portals_revamped straddle debug}: {@code rope <from> <to>}, {@code swivel}, {@code dock},
+ * {@code joints}, {@code plotpos write <pos>|read}, {@code sessions}, {@code check ignore|refuse|off},
+ * {@code api on|off}, {@code walkers}, {@code ragdolls}, {@code ragdoll <pos> [velocity]}, {@code walkerdrive <keys>},
+ * {@code walker <type> <pos> [facing]}, {@code simassemble <assembler> <from>}, {@code assembler <pos>},
+ * {@code elevator <pulley> [floor]}, {@code reroot <index>} and {@code pymdrive <scale> <ticks>} (operators only).
  * Registered only with Sable present.
  */
 public final class IPStraddleCommand {
@@ -58,13 +83,13 @@ public final class IPStraddleCommand {
                                 .then(Commands.literal("dock").executes(IPStraddleCommand::dockConnectors))
                                 .then(Commands.literal("joints").executes(IPStraddleCommand::listJoints))
                                 .then(Commands.literal("plotpos")
-                                        .then(Commands.literal("write").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3(false))
-                                                .executes(context -> plotPositions(context, true))))
+                                        .then(Commands.literal("write").then(Commands.argument("pos", Vec3Argument.vec3(false))
+                                                .executes(IPStraddleCommand::writePlotPositions)))
                                         .then(Commands.literal("read").executes(IPStraddleCommand::readPlotPositions)))
                                 .then(Commands.literal("sessions").executes(IPStraddleCommand::listSessions))
                                 .then(Commands.literal("check")
-                                        .then(Commands.literal("ignore").executes(context -> setCheck(context, iprevamped.api.ShipUse.IGNORE)))
-                                        .then(Commands.literal("refuse").executes(context -> setCheck(context, iprevamped.api.ShipUse.REFUSE)))
+                                        .then(Commands.literal("ignore").executes(context -> setCheck(context, ShipUse.IGNORE)))
+                                        .then(Commands.literal("refuse").executes(context -> setCheck(context, ShipUse.REFUSE)))
                                         .then(Commands.literal("off").executes(context -> setCheck(context, null))))
                                 .then(Commands.literal("api")
                                         .then(Commands.literal("on").executes(context -> setApiLog(context, true)))
@@ -190,8 +215,8 @@ public final class IPStraddleCommand {
     /** Test hook: clicks a Create elevator pulley, as a player does to start or stop it. */
     private static int clickElevator(final CommandContext<CommandSourceStack> context) {
         final BlockPos pulley = BlockPosArgument.getBlockPos(context, "pulley");
-        if (!net.neoforged.fml.ModList.get().isLoaded("create")
-            || !qouteall.imm_ptl.core.compat.create_integration.IPElevatorPortals.debugClick(context.getSource().getLevel(), pulley)) {
+        if (!ModList.get().isLoaded("create")
+            || !IPElevatorPortals.debugClick(context.getSource().getLevel(), pulley)) {
             context.getSource().sendFailure(Component.literal("No elevator pulley at " + pulley.toShortString()));
             return 0;
         }
@@ -202,8 +227,8 @@ public final class IPStraddleCommand {
     /** Test hook: picks the n-th floor from the bottom on a Create elevator's car, as its controls do. */
     private static int targetElevator(final CommandContext<CommandSourceStack> context) {
         final BlockPos pulley = BlockPosArgument.getBlockPos(context, "pulley");
-        final String done = net.neoforged.fml.ModList.get().isLoaded("create")
-            ? qouteall.imm_ptl.core.compat.create_integration.IPElevatorPortals.debugTarget(
+        final String done = ModList.get().isLoaded("create")
+            ? IPElevatorPortals.debugTarget(
                 context.getSource().getLevel(), pulley, IntegerArgumentType.getInteger(context, "floor"))
             : null;
         if (done == null) {
@@ -227,8 +252,8 @@ public final class IPStraddleCommand {
         final int ticks = IntegerArgumentType.getInteger(context, "ticks");
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(context.getSource().getLevel());
         int count = 0;
-        for (final ServerSubLevel ship : container == null ? java.util.List.<ServerSubLevel>of() : container.getAllSubLevels()) {
-            final String error = qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat.debugDrive(ship, scale, ticks);
+        for (final ServerSubLevel ship : container == null ? List.<ServerSubLevel>of() : container.getAllSubLevels()) {
+            final String error = IPPymCompat.debugDrive(ship, scale, ticks);
             if (error != null) {
                 context.getSource().sendFailure(Component.literal("Not driven: " + error));
                 return count;
@@ -267,36 +292,35 @@ public final class IPStraddleCommand {
         return done ? 1 : 0;
     }
 
-    /** Test hook: lists the ships of the command's dimension joined to other ships, with their partners. */
     /**
-     * Every ship's sessions as the public API gives them ({@code iprevamped.api.IPStraddleAPI}), with which session
+     * Test hook: every ship's sessions as the public API gives them ({@code IPStraddleAPI}), with which session
      * the corners of its world box furthest past and furthest before each plane belong to ({@code sessionAt}).
      */
     private static int listSessions(final CommandContext<CommandSourceStack> context) {
         int count = 0;
-        for (final net.minecraft.server.level.ServerLevel level : context.getSource().getServer().getAllLevels()) {
+        for (final ServerLevel level : context.getSource().getServer().getAllLevels()) {
             final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
             if (container == null) {
                 continue;
             }
             for (final ServerSubLevel ship : container.getAllSubLevels()) {
-                final var box = qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge.worldAabb(ship);
+                final var box = IPSableBridge.worldAabb(ship);
                 final int planes = IPStraddleCut.sourceLocalPlanes(level, ship, ship.logicalPose()).size();
-                for (final iprevamped.api.IPStraddleAPI.ShipSession session : iprevamped.api.IPStraddleAPI.sessionsOf(ship)) {
+                for (final IPStraddleAPI.ShipSession session : IPStraddleAPI.sessionsOf(ship)) {
                     count++;
-                    net.minecraft.world.phys.Vec3 far = null;
-                    net.minecraft.world.phys.Vec3 near = null;
+                    Vec3 far = null;
+                    Vec3 near = null;
                     for (int corner = 0; corner < 8; corner++) {
-                        final var c = new net.minecraft.world.phys.Vec3((corner & 1) == 0 ? box.minX : box.maxX,
+                        final var c = new Vec3((corner & 1) == 0 ? box.minX : box.maxX,
                                 (corner & 2) == 0 ? box.minY : box.maxY, (corner & 4) == 0 ? box.minZ : box.maxZ);
                         final double d = session.planeNormal().dot(c.subtract(session.planePoint()));
                         far = far == null || d > session.planeNormal().dot(far.subtract(session.planePoint())) ? c : far;
                         near = near == null || d < session.planeNormal().dot(near.subtract(session.planePoint())) ? c : near;
                     }
-                    final var farAt = iprevamped.api.IPStraddleAPI.sessionAt(ship, far);
-                    final var nearAt = iprevamped.api.IPStraddleAPI.sessionAt(ship, near);
+                    final var farAt = IPStraddleAPI.sessionAt(ship, far);
+                    final var nearAt = IPStraddleAPI.sessionAt(ship, near);
                     final var carriers = session.carriers();
-                    final String line = String.format(java.util.Locale.ROOT,
+                    final String line = String.format(Locale.ROOT,
                             "Session of ship %s in %s: portal %s to %s, plane %.2f %.2f %.2f normal %.3f %.3f %.3f, half %.2f x %.2f, scale %.3f, carriers %s; far corner past %s (%s), near corner past %s (%s); %d cut plane(s)",
                             ship.getUniqueId(), level.dimension().location(), session.portal(), session.destDim().location(),
                             session.planePoint().x, session.planePoint().y, session.planePoint().z,
@@ -315,18 +339,18 @@ public final class IPStraddleCommand {
         return sessions;
     }
 
-    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
-    @org.jetbrains.annotations.Nullable
-    private static iprevamped.api.ShipUse checkAnswer;
+    private static final Logger LOGGER = LogUtils.getLogger();
+    @Nullable
+    private static ShipUse checkAnswer;
     private static boolean checkRegistered;
 
-    /** Test hook: answers every {@code iprevamped.api.ShipPortalCheckEvent} with {@code answer}, as a mod's listener would (null: no answer). */
+    /** Test hook: answers every {@code ShipPortalCheckEvent} with {@code answer}, as a mod's listener would (null: no answer). */
     private static int setCheck(final CommandContext<CommandSourceStack> context,
-                                @org.jetbrains.annotations.Nullable final iprevamped.api.ShipUse answer) {
+                                @Nullable final ShipUse answer) {
         checkAnswer = answer;
         if (answer != null && !checkRegistered) {
             checkRegistered = true;
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(iprevamped.api.ShipPortalCheckEvent.class, event -> {
+            NeoForge.EVENT_BUS.addListener(ShipPortalCheckEvent.class, event -> {
                 if (checkAnswer != null) {
                     event.decide(checkAnswer);
                 }
@@ -340,18 +364,18 @@ public final class IPStraddleCommand {
     private static boolean apiLogRegistered;
 
     /**
-     * Test hook: logs every call of {@code iprevamped.api.IPShipCrossingAPI}'s listeners (a listener registered once, as a
+     * Test hook: logs every call of {@code IPShipCrossingAPI}'s listeners (a listener registered once, as a
      * mod would, that logs while this is on).
      */
     private static int setApiLog(final CommandContext<CommandSourceStack> context, final boolean on) {
         apiLog = on;
         if (on && !apiLogRegistered) {
             apiLogRegistered = true;
-            iprevamped.api.IPShipCrossingAPI.addListener(new iprevamped.api.IPShipCrossingAPI.Listener() {
+            IPShipCrossingAPI.addListener(new IPShipCrossingAPI.Listener() {
                 @Override
-                public void beforeMove(final iprevamped.api.IPShipCrossingAPI.ShipMove move) {
+                public void beforeMove(final IPShipCrossingAPI.ShipMove move) {
                     if (apiLog) {
-                        final net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(move.oldPose().position().x(),
+                        final Vec3 at = new Vec3(move.oldPose().position().x(),
                                 move.oldPose().position().y(), move.oldPose().position().z());
                         LOGGER.info("[IPStraddleAPI] beforeMove ship {} {} -> {}, travelling {}, centre maps to {}", move.ship().getUniqueId(),
                                 move.source().dimension().location(), move.destination().dimension().location(), move.travelling().size(),
@@ -360,7 +384,7 @@ public final class IPStraddleCommand {
                 }
 
                 @Override
-                public void afterMoved(final iprevamped.api.IPShipCrossingAPI.GroupMoved moved) {
+                public void afterMoved(final IPShipCrossingAPI.GroupMoved moved) {
                     if (apiLog) {
                         LOGGER.info("[IPStraddleAPI] afterMoved {} -> {}, shifts {}, stayed {}", moved.source().dimension().location(),
                                 moved.destination().dimension().location(), moved.shifts(), moved.stayed());
@@ -368,8 +392,8 @@ public final class IPStraddleCommand {
                 }
 
                 @Override
-                public void moveFailed(final iprevamped.api.IPShipCrossingAPI.ShipMove move,
-                                       final dev.ryanhcode.sable.sublevel.ServerSubLevel restored, final net.minecraft.core.BlockPos shift) {
+                public void moveFailed(final IPShipCrossingAPI.ShipMove move,
+                                       final ServerSubLevel restored, final BlockPos shift) {
                     if (apiLog) {
                         LOGGER.info("[IPStraddleAPI] moveFailed ship {}, restored {}, shift {}", move.ship().getUniqueId(),
                                 restored != null, shift);
@@ -382,19 +406,19 @@ public final class IPStraddleCommand {
     }
 
     /**
-     * Test hook for the saved plot positions pass ({@code IPSavedPlotPositions}): {@code write} saves the position of the
-     * block entity on the ship at world position {@code pos} into its NeoForge data in every form a mod might use (an
-     * {@code int[3]}, an {@code {X,Y,Z}} compound, a long, an item stack's custom data, a list of {@code {x,y,z}}) plus a
-     * control far outside the plot; {@code read}, after a move, says whether each still names the block entity.
+     * Test hook for the saved plot positions pass ({@code IPSavedPlotPositions}), {@code plotpos write <pos>}: saves the
+     * position of the block entity on the ship at world position {@code pos} into its NeoForge data in every form a mod
+     * might use (an {@code int[3]}, an {@code {X,Y,Z}} compound, a long, an item stack's custom data, a list of
+     * {@code {x,y,z}}, a {@code GlobalPos} in its own dimension and one in another) plus a control far outside the plot.
      */
-    private static int plotPositions(final CommandContext<CommandSourceStack> context, final boolean write) {
-        final net.minecraft.server.level.ServerLevel level = context.getSource().getLevel();
-        final net.minecraft.world.phys.Vec3 at = net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(context, "pos");
-        net.minecraft.world.level.block.entity.BlockEntity found = null;
+    private static int writePlotPositions(final CommandContext<CommandSourceStack> context) {
+        final ServerLevel level = context.getSource().getLevel();
+        final Vec3 at = Vec3Argument.getVec3(context, "pos");
+        BlockEntity found = null;
         final ServerSubLevelContainer ships = SubLevelContainer.getContainer(level);
-        for (final dev.ryanhcode.sable.sublevel.SubLevel ship : ships == null ? java.util.List.<ServerSubLevel>of() : ships.getAllSubLevels()) {
-            final net.minecraft.core.BlockPos plot = net.minecraft.core.BlockPos.containing(ship.logicalPose().transformPositionInverse(at));
-            final net.minecraft.world.level.block.entity.BlockEntity blockEntity = level.getBlockEntity(plot);
+        for (final SubLevel ship : ships == null ? List.<ServerSubLevel>of() : ships.getAllSubLevels()) {
+            final BlockPos plot = BlockPos.containing(ship.logicalPose().transformPositionInverse(at));
+            final BlockEntity blockEntity = level.getBlockEntity(plot);
             if (blockEntity != null) {
                 found = blockEntity;
             }
@@ -403,56 +427,57 @@ public final class IPStraddleCommand {
             context.getSource().sendFailure(Component.literal("No block entity on a ship at " + at));
             return 0;
         }
-        final net.minecraft.core.BlockPos own = found.getBlockPos();
-        final net.minecraft.nbt.CompoundTag data = found.getPersistentData();
-        {
-            data.putIntArray("ipTestArray", new int[]{own.getX(), own.getY(), own.getZ()});
-            final net.minecraft.nbt.CompoundTag upper = new net.minecraft.nbt.CompoundTag();
-            upper.putInt("X", own.getX());
-            upper.putInt("Y", own.getY());
-            upper.putInt("Z", own.getZ());
-            data.put("ipTestUpper", upper);
-            data.putLong("ipTestLong", own.asLong());
-            final net.minecraft.nbt.CompoundTag stack = new net.minecraft.nbt.CompoundTag();
-            stack.putString("id", "minecraft:stick");
-            final net.minecraft.nbt.CompoundTag custom = new net.minecraft.nbt.CompoundTag();
-            custom.putIntArray("link", new int[]{own.getX(), own.getY(), own.getZ()});
-            stack.put("custom", custom);
-            data.put("ipTestStack", stack);
-            final net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-            final net.minecraft.nbt.CompoundTag lower = new net.minecraft.nbt.CompoundTag();
-            lower.putInt("x", own.getX());
-            lower.putInt("y", own.getY());
-            lower.putInt("z", own.getZ());
-            list.add(lower);
-            data.put("ipTestList", list);
-            data.putIntArray("ipTestControl", new int[]{own.getX() + 1_000_000, own.getY(), own.getZ()});
-            // a GlobalPos: the dimension beside the position follows the ship; one naming another dimension stays
-            final net.minecraft.nbt.CompoundTag global = new net.minecraft.nbt.CompoundTag();
-            global.putString("dimension", found.getLevel().dimension().location().toString());
-            global.putIntArray("pos", new int[]{own.getX(), own.getY(), own.getZ()});
-            data.put("ipTestGlobal", global);
-            final net.minecraft.nbt.CompoundTag otherGlobal = new net.minecraft.nbt.CompoundTag();
-            otherGlobal.putString("dimension", "minecraft:the_nether");
-            otherGlobal.putIntArray("pos", new int[]{own.getX(), own.getY(), own.getZ()});
-            data.put("ipTestGlobalOther", otherGlobal);
-            found.setChanged();
-            context.getSource().sendSuccess(() -> Component.literal("Saved plot position " + own.toShortString() + " in six forms"), true);
-            return 1;
-        }
+        final BlockPos own = found.getBlockPos();
+        final CompoundTag data = found.getPersistentData();
+        data.putIntArray("ipTestArray", new int[]{own.getX(), own.getY(), own.getZ()});
+        final CompoundTag upper = new CompoundTag();
+        upper.putInt("X", own.getX());
+        upper.putInt("Y", own.getY());
+        upper.putInt("Z", own.getZ());
+        data.put("ipTestUpper", upper);
+        data.putLong("ipTestLong", own.asLong());
+        final CompoundTag stack = new CompoundTag();
+        stack.putString("id", "minecraft:stick");
+        final CompoundTag custom = new CompoundTag();
+        custom.putIntArray("link", new int[]{own.getX(), own.getY(), own.getZ()});
+        stack.put("custom", custom);
+        data.put("ipTestStack", stack);
+        final ListTag list = new ListTag();
+        final CompoundTag lower = new CompoundTag();
+        lower.putInt("x", own.getX());
+        lower.putInt("y", own.getY());
+        lower.putInt("z", own.getZ());
+        list.add(lower);
+        data.put("ipTestList", list);
+        data.putIntArray("ipTestControl", new int[]{own.getX() + 1_000_000, own.getY(), own.getZ()});
+        // a GlobalPos: the dimension beside the position follows the ship; one naming another dimension stays
+        final CompoundTag global = new CompoundTag();
+        global.putString("dimension", found.getLevel().dimension().location().toString());
+        global.putIntArray("pos", new int[]{own.getX(), own.getY(), own.getZ()});
+        data.put("ipTestGlobal", global);
+        final CompoundTag otherGlobal = new CompoundTag();
+        otherGlobal.putString("dimension", "minecraft:the_nether");
+        otherGlobal.putIntArray("pos", new int[]{own.getX(), own.getY(), own.getZ()});
+        data.put("ipTestGlobalOther", otherGlobal);
+        found.setChanged();
+        context.getSource().sendSuccess(() -> Component.literal("Saved plot position " + own.toShortString() + " in six forms"), true);
+        return 1;
     }
 
-    /** Test hook, the other half of {@code plotpos write}: finds the block entity on any ship that holds the test data, and checks it. */
+    /**
+     * Test hook, {@code plotpos read}, the other half of {@code plotpos write} after a move: finds every block entity on a
+     * ship that holds the test data, and says whether each form still names it.
+     */
     private static int readPlotPositions(final CommandContext<CommandSourceStack> context) {
         int found = 0;
-        for (final net.minecraft.server.level.ServerLevel level : context.getSource().getServer().getAllLevels()) {
+        for (final ServerLevel level : context.getSource().getServer().getAllLevels()) {
             final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
             if (container == null) {
                 continue;
             }
             for (final ServerSubLevel ship : container.getAllSubLevels()) {
                 for (final var holder : ship.getPlot().getLoadedChunks()) {
-                    for (final net.minecraft.world.level.block.entity.BlockEntity blockEntity : holder.getChunk().getBlockEntities().values()) {
+                    for (final BlockEntity blockEntity : holder.getChunk().getBlockEntities().values()) {
                         if (blockEntity.getPersistentData().contains("ipTestArray")) {
                             found++;
                             checkPlotPositions(context, blockEntity);
@@ -467,44 +492,47 @@ public final class IPStraddleCommand {
         return found;
     }
 
-    private static int checkPlotPositions(final CommandContext<CommandSourceStack> context,
-                                          final net.minecraft.world.level.block.entity.BlockEntity found) {
-        final net.minecraft.core.BlockPos own = found.getBlockPos();
-        final net.minecraft.nbt.CompoundTag data = found.getPersistentData();
-        final java.util.List<String> wrong = new java.util.ArrayList<>();
+    /** Says whether each form of the test data on {@code found} still names it (and where the controls point). */
+    private static void checkPlotPositions(final CommandContext<CommandSourceStack> context, final BlockEntity found) {
+        final BlockPos own = found.getBlockPos();
+        final CompoundTag data = found.getPersistentData();
+        final List<String> wrong = new ArrayList<>();
         final int[] array = data.getIntArray("ipTestArray");
-        if (!java.util.Arrays.equals(array, new int[]{own.getX(), own.getY(), own.getZ()})) {
-            wrong.add("int[3] " + java.util.Arrays.toString(array));
+        if (!Arrays.equals(array, new int[]{own.getX(), own.getY(), own.getZ()})) {
+            wrong.add("int[3] " + Arrays.toString(array));
         }
-        final net.minecraft.nbt.CompoundTag upper = data.getCompound("ipTestUpper");
+        final CompoundTag upper = data.getCompound("ipTestUpper");
         if (upper.getInt("X") != own.getX() || upper.getInt("Y") != own.getY() || upper.getInt("Z") != own.getZ()) {
             wrong.add("{X,Y,Z} " + upper);
         }
         if (data.getLong("ipTestLong") != own.asLong()) {
-            wrong.add("long " + net.minecraft.core.BlockPos.of(data.getLong("ipTestLong")).toShortString());
+            wrong.add("long " + BlockPos.of(data.getLong("ipTestLong")).toShortString());
         }
-        if (!java.util.Arrays.equals(data.getCompound("ipTestStack").getCompound("custom").getIntArray("link"), new int[]{own.getX(), own.getY(), own.getZ()})) {
+        if (!Arrays.equals(data.getCompound("ipTestStack").getCompound("custom").getIntArray("link"), new int[]{own.getX(), own.getY(), own.getZ()})) {
             wrong.add("stack " + data.getCompound("ipTestStack"));
         }
-        final net.minecraft.nbt.CompoundTag lower = data.getList("ipTestList", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0);
+        final CompoundTag lower = data.getList("ipTestList", Tag.TAG_COMPOUND).getCompound(0);
         if (lower.getInt("x") != own.getX() || lower.getInt("y") != own.getY() || lower.getInt("z") != own.getZ()) {
             wrong.add("list " + lower);
         }
         if (data.contains("ipTestGlobal")) {
-            final net.minecraft.nbt.CompoundTag global = data.getCompound("ipTestGlobal");
-            if (!java.util.Arrays.equals(global.getIntArray("pos"), new int[]{own.getX(), own.getY(), own.getZ()})
+            final CompoundTag global = data.getCompound("ipTestGlobal");
+            if (!Arrays.equals(global.getIntArray("pos"), new int[]{own.getX(), own.getY(), own.getZ()})
                     || !global.getString("dimension").equals(found.getLevel().dimension().location().toString())) {
                 wrong.add("GlobalPos " + global);
             }
         }
         final int[] control = data.getIntArray("ipTestControl");
         final String text = "Plot position " + own.toShortString() + " in " + found.getLevel().dimension().location() + ": "
-                + (wrong.isEmpty() ? "all forms match" : "wrong: " + wrong) + "; control " + java.util.Arrays.toString(control)
+                + (wrong.isEmpty() ? "all forms match" : "wrong: " + wrong) + "; control " + Arrays.toString(control)
                 + ", other GlobalPos " + data.getCompound("ipTestGlobalOther").getString("dimension");
         context.getSource().sendSuccess(() -> Component.literal(text), true);
-        return wrong.isEmpty() ? 1 : 0;
     }
 
+    /**
+     * Test hook: lists the ships of the command's dimension joined to other ships, with their partners, and the springs
+     * between them.
+     */
     private static int listJoints(final CommandContext<CommandSourceStack> context) {
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(context.getSource().getLevel());
         int jointed = 0;

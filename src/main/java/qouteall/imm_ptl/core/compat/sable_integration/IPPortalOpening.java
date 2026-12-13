@@ -72,7 +72,10 @@ public final class IPPortalOpening {
         return this.mesh == null;
     }
 
-    /** @return whether the point ({@code w}, {@code h}) is in the opening grown by {@code margin} blocks */
+    /**
+     * @return whether the point ({@code w}, {@code h}) is in the opening grown by {@code margin} blocks. A negative
+     * margin shrinks the rectangle around the opening only: a mesh is then tested for the point itself, not shrunk
+     */
     public boolean contains(final double w, final double h, final double margin) {
         if (Math.abs(w) > this.halfW + margin || Math.abs(h) > this.halfH + margin) {
             return false;
@@ -101,8 +104,11 @@ public final class IPPortalOpening {
         return this.mesh == null || (meshHas(w0, h0) && meshHas(w0, h1) && meshHas(w1, h0) && meshHas(w1, h1));
     }
 
-    /** @return whether a world box's projection on the portal's plane reaches into the opening */
-    public boolean meetsProjection(final Portal portal, final AABB box) {
+    /**
+     * @return whether a world box's projection on the portal's plane reaches into a mesh opening (a round portal's
+     * circle); true for a rectangle, untested: callers test the portal's bounding box first, which is the rectangle's
+     */
+    public boolean meshMeetsProjection(final Portal portal, final AABB box) {
         if (this.mesh == null) {
             return true;
         }
@@ -162,7 +168,7 @@ public final class IPPortalOpening {
     /**
      * @return how far [blocks] each strip is grown for the clip regions of a round opening: one row's height, so the
      * strips (inscribed, in steps) reach the circle and pass it by no more than a row. The rectangle's margin (half a
-     * block) would make a small round opening a block wider than players see it: a 3-block circle let a 3-wide ship
+     * block) would make a small round opening a block wider than players see it, a 3-block circle letting a 3-wide ship
      * through. Not used for a rectangle.
      */
     public double stripMargin() {

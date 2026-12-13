@@ -77,8 +77,8 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
             throw new IllegalArgumentException("a rule must be an object");
         }
         final JsonObject object = json.getAsJsonObject();
-        final JsonObject target = object.getAsJsonObject("target");
-        if (target == null || target.size() != 1) {
+        final JsonObject target = requiredObject(object, "target");
+        if (target.size() != 1) {
             throw new IllegalArgumentException("\"target\" needs exactly one of dimension, stack_side, generation");
         }
         Kind kind;
@@ -87,19 +87,19 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
         String generation = null;
         if (target.has("dimension")) {
             kind = Kind.DIMENSION;
-            dimension = dimension(target.get("dimension").getAsString());
+            dimension = dimension(requiredString(target, "dimension"));
         } else if (target.has("stack_side")) {
             kind = Kind.STACK_SIDE;
-            final JsonObject side = target.getAsJsonObject("stack_side");
-            dimension = dimension(side.get("dimension").getAsString());
-            final String which = side.get("side").getAsString();
+            final JsonObject side = requiredObject(target, "stack_side");
+            dimension = dimension(requiredString(side, "dimension"));
+            final String which = requiredString(side, "side");
             if (!which.equals("floor") && !which.equals("ceiling")) {
                 throw new IllegalArgumentException("stack_side.side is floor or ceiling, not " + which);
             }
             floor = which.equals("floor");
         } else if (target.has("generation")) {
             kind = Kind.GENERATION;
-            generation = ResourceLocation.parse(target.get("generation").getAsString()).toString();
+            generation = ResourceLocation.parse(requiredString(target, "generation")).toString();
         } else {
             throw new IllegalArgumentException("unknown target " + target.keySet() + " (dimension, stack_side, generation)");
         }
@@ -108,8 +108,12 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
         if (object.has("gates")) {
             enter = false;
             create = false;
-            for (final JsonElement gate : object.getAsJsonArray("gates")) {
-                switch (gate.getAsString()) {
+            final JsonElement gates = object.get("gates");
+            if (!gates.isJsonArray()) {
+                throw new IllegalArgumentException("\"gates\" must be a list (enter, create), not " + gates);
+            }
+            for (final JsonElement gate : gates.getAsJsonArray()) {
+                switch (string(gate, "gates")) {
                     case "enter" -> enter = true;
                     case "create" -> {
                         if (kind == Kind.STACK_SIDE) {
@@ -120,11 +124,14 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
                     default -> throw new IllegalArgumentException("unknown gate " + gate + " (enter, create)");
                 }
             }
+            if (!enter && !create) {
+                throw new IllegalArgumentException("\"gates\" is empty: the rule would gate nothing (enter, create)");
+            }
         }
         final IPAccessRequirement unlock = object.has("unlock") ? IPAccessRequirement.parse(object.get("unlock")) : null;
         boolean all = kind == Kind.STACK_SIDE;
         if (object.has("entities")) {
-            final String entities = object.get("entities").getAsString();
+            final String entities = requiredString(object, "entities");
             if (!entities.equals("players") && !entities.equals("all")) {
                 throw new IllegalArgumentException("entities is players or all, not " + entities);
             }
@@ -139,7 +146,7 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
         }
         boolean bypass = true;
         if (object.has("bypass")) {
-            final String b = object.get("bypass").getAsString();
+            final String b = requiredString(object, "bypass");
             if (!b.equals("creative_and_spectator") && !b.equals("none")) {
                 throw new IllegalArgumentException("bypass is creative_and_spectator or none, not " + b);
             }
@@ -150,5 +157,34 @@ record IPAccessRule(ResourceLocation id, Kind kind, @Nullable ResourceKey<Level>
 
     private static ResourceKey<Level> dimension(final String id) {
         return ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(id));
+    }
+
+    /** {@code object}'s {@code key}, which must be there. */
+    private static JsonElement required(final JsonObject object, final String key) {
+        final JsonElement value = object.get(key);
+        if (value == null || value.isJsonNull()) {
+            throw new IllegalArgumentException("missing \"" + key + "\"");
+        }
+        return value;
+    }
+
+    private static JsonObject requiredObject(final JsonObject object, final String key) {
+        final JsonElement value = required(object, key);
+        if (!value.isJsonObject()) {
+            throw new IllegalArgumentException("\"" + key + "\" must be an object, not " + value);
+        }
+        return value.getAsJsonObject();
+    }
+
+    private static String requiredString(final JsonObject object, final String key) {
+        return string(required(object, key), key);
+    }
+
+    /** {@code value} of {@code key} as a string: a list or object there is an error, not an exception of Gson's. */
+    static String string(final JsonElement value, final String key) {
+        if (!value.isJsonPrimitive()) {
+            throw new IllegalArgumentException("\"" + key + "\" must be a string, not " + value);
+        }
+        return value.getAsString();
     }
 }

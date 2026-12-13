@@ -42,6 +42,17 @@ public final class IPPortalFaces {
     private IPPortalFaces() {
     }
 
+    /** The axis direction {@code normal} (a unit vector) points along, within {@link #PLANE_EPSILON}; else null. */
+    public static @Nullable Direction axisFacing(final Vec3 normal) {
+        return axisFacing(normal, 1 - PLANE_EPSILON);
+    }
+
+    /** The direction {@code normal} (a unit vector) points along, at least {@code cos} towards it; else null. */
+    public static @Nullable Direction axisFacing(final Vec3 normal, final double cos) {
+        final Direction nearest = Direction.getNearest(normal.x, normal.y, normal.z);
+        return Vec3.atLowerCornerOf(nearest.getNormal()).dot(normal) < cos ? null : nearest;
+    }
+
     /** A portal block (IP's nether-style portals) whose portal plane faces a block face on {@code side}. Any thread. */
     public static boolean facesPortalBlock(final BlockState neighbour, final Direction side) {
         return neighbour.getBlock() == PortalPlaceholderBlock.instance
@@ -184,11 +195,11 @@ public final class IPPortalFaces {
     private static <T> @Nullable T farIn(final Opening opening, final @Nullable IPPortalFrame frame, final FarBlock<T> match) {
         final Vec3 dir = frame == null ? opening.farDir() : frame.toLocalDirection(opening.farDir()).normalize();
         final Vec3 plane = frame == null ? opening.farOnPlane() : frame.toLocal(opening.farOnPlane());
-        final Direction out = Direction.getNearest(dir.x, dir.y, dir.z);
-        final Vec3 outNormal = Vec3.atLowerCornerOf(out.getNormal());
-        if (outNormal.dot(dir) < opening.cos()) {
+        final Direction out = axisFacing(dir, opening.cos());
+        if (out == null) {
             return null; // rotated off the block grid
         }
+        final Vec3 outNormal = Vec3.atLowerCornerOf(out.getNormal());
         for (final double reach : new double[]{0.5, 1.5}) {
             final BlockPos candidate = BlockPos.containing(plane.add(outNormal.scale(reach)));
             final double gap = Vec3.atCenterOf(candidate).subtract(outNormal.scale(0.5)).subtract(plane).dot(outNormal);

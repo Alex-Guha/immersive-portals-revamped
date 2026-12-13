@@ -5,25 +5,33 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import ipaeronautics.rapier.RapierExt;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.shape.PortalShape;
+import qouteall.imm_ptl.core.portal.shape.SpecialFlatPortalShape;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -76,7 +84,7 @@ final class IPStraddleSessions {
         double height;
         Vec3 axisW;
         Vec3 axisH;
-        Object shape;
+        PortalShape shape;
         double[] realClip;
         long imageHandle = -1L;
         /** The ship's scale when its image was made ({@link #rebuildImageIfResized}). */
@@ -128,7 +136,24 @@ final class IPStraddleSessions {
         boolean openingChanged(final Portal portal) {
             return Math.abs(this.width - portal.getWidth()) > 1.0e-6 || Math.abs(this.height - portal.getHeight()) > 1.0e-6
                     || this.axisW.distanceToSqr(portal.getAxisW()) > 1.0e-10 || this.axisH.distanceToSqr(portal.getAxisH()) > 1.0e-10
-                    || this.shape != portal.getPortalShape();
+                    || !this.sameShape(portal.getPortalShape());
+        }
+
+        /**
+         * Whether {@code shape} is the one noted. A portal whose data is read again (its entity reloaded with its chunk)
+         * has a new shape object with the same mesh: that is no change, and it is noted instead, so the next test is by
+         * identity again.
+         */
+        private boolean sameShape(final PortalShape shape) {
+            if (shape == this.shape) {
+                return true;
+            }
+            if (this.shape instanceof final SpecialFlatPortalShape noted && shape instanceof final SpecialFlatPortalShape now
+                    && noted.mesh.toTag().equals(now.mesh.toTag())) {
+                this.shape = shape;
+                return true;
+            }
+            return false;
         }
     }
 
@@ -141,7 +166,7 @@ final class IPStraddleSessions {
         if (!session.portal.isRemoved()) {
             return;
         }
-        final net.minecraft.world.entity.Entity live = session.source.getEntity(session.key.portal());
+        final Entity live = session.source.getEntity(session.key.portal());
         if (live instanceof final Portal portal && live != session.portal && !portal.isRemoved()) {
             session.portal = portal;
         }
@@ -186,18 +211,6 @@ final class IPStraddleSessions {
     private IPStraddleSessions() {
     }
 
-    /**
-     * The map a session through {@code portal} uses, its scale included (docs/lessons/scaled-ships.md). Rigid for a
-     * portal within IP's tolerance of 1, so unscaled portals keep the rigid image bit for bit. A portal on a ship that
-     * Create: Pocket Sized scales has its carriers' scales in it (its image's anchor follows, every tick).
-     */
-    static IPPortalSimilarity mapOf(final Portal portal) {
-        if (Math.abs(portal.getScale() - 1.0) <= 1.0E-4) {
-            return IPPortalSimilarity.rigid(IPPortalIsometry.of(portal));
-        }
-        return IPPortalSimilarity.of(portal);
-    }
-
     static boolean anyOfShip(final UUID shipId) {
         return SESSIONS.keySet().stream().anyMatch(key -> key.ship().equals(shipId));
     }
@@ -205,7 +218,7 @@ final class IPStraddleSessions {
     /**
      * @return whether a ship of {@code level} straddles a portal out of it
      */
-    static boolean anyFrom(final net.minecraft.world.level.Level level) {
+    static boolean anyFrom(final Level level) {
         for (final Session session : SESSIONS.values()) {
             if (session.source == level) {
                 return true;
@@ -272,7 +285,7 @@ final class IPStraddleSessions {
 
         // a ship carrying portals going through a portal shatters them first (docs/lessons/ship-mounted-portals.md)
         IPShipPortalAnchors.shatterCarriedPortals(ship.getUniqueId(), "its ship is going through a portal");
-        final IPPortalSimilarity map = mapOf(portal);
+        final IPPortalSimilarity map = IPPortalSimilarity.forShips(portal);
         checkAgainstPortal(map, portal);
         final IPShipPortalAnchors.Mount mount = IPShipPortalAnchors.mountFor(portal);
         final Session session = new Session(key, ship, portal, source, dest, map, normal, mount);
@@ -398,7 +411,7 @@ final class IPStraddleSessions {
     }
 
     private static void refreshIfMoved(final Session session, final Portal portal, final Vec3 normal) {
-        final IPPortalSimilarity fresh = mapOf(portal);
+        final IPPortalSimilarity fresh = IPPortalSimilarity.forShips(portal);
         final boolean isometryMoved = !fresh.sameAs(session.map);
         final boolean scaled = fresh.isScaled() || session.map.isScaled();
         // a resize or a spin in its own plane (an opening animation, a command) changes the cut and the clients'
@@ -456,9 +469,8 @@ final class IPStraddleSessions {
         final double halfH = portal.getHeight() * 0.5 + APERTURE_MARGIN;
         // the ship's own world is cut only inside the opening: strips inscribed in a round one, so the wall around a
         // round portal stays solid where players see it (a rectangle is one strip, the opening itself)
-        final qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening opening =
-                qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening.of(portal);
-        final java.util.List<double[]> strips = opening.strips();
+        final IPPortalOpening opening = IPPortalOpening.of(portal);
+        final List<double[]> strips = opening.strips();
         final double margin = opening.isRectangle() ? APERTURE_MARGIN : opening.stripMargin();
         final double[] real = new double[strips.size() * RapierExt.CLIP_REGION_DOUBLES];
         for (int i = 0; i < strips.size(); i++) {
@@ -493,7 +505,7 @@ final class IPStraddleSessions {
      * Lets {@code ship} through the given frame blocks of its own level (world block positions) until the next call;
      * an empty list ends it. Re-sends the clip regions of its body and of its images.
      */
-    static void setGhosts(final ServerSubLevel ship, final ServerLevel level, final List<net.minecraft.core.BlockPos> frameBlocks) {
+    static void setGhosts(final ServerSubLevel ship, final ServerLevel level, final List<BlockPos> frameBlocks) {
         final UUID id = ship.getUniqueId();
         if (frameBlocks.isEmpty()) {
             if (GHOSTS.remove(id) == null) {
@@ -501,7 +513,7 @@ final class IPStraddleSessions {
             }
         } else {
             final List<AABB> boxes = new ArrayList<>(frameBlocks.size());
-            for (final net.minecraft.core.BlockPos pos : frameBlocks) {
+            for (final BlockPos pos : frameBlocks) {
                 boxes.add(new AABB(pos).inflate(GHOST_MARGIN));
             }
             GHOSTS.put(id, boxes);
@@ -519,7 +531,7 @@ final class IPStraddleSessions {
     }
 
     /** Drops the let-through frame blocks of every ship not in {@code live}, without native calls (their bodies are gone). */
-    static void retainGhosts(final java.util.Set<UUID> live) {
+    static void retainGhosts(final Set<UUID> live) {
         GHOSTS.keySet().retainAll(live);
     }
 
@@ -561,7 +573,7 @@ final class IPStraddleSessions {
         if (b.length == 0) {
             return a;
         }
-        final double[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+        final double[] out = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, out, a.length, b.length);
         return out;
     }
@@ -627,12 +639,19 @@ final class IPStraddleSessions {
      * box around what can be straddling rather than everything behind the portal.
      */
     private static double clipDepth(final ServerSubLevel ship) {
+        return worldDiagonal(ship) + APERTURE_MARGIN;
+    }
+
+    /**
+     * The diagonal [blocks] of {@code ship}'s plot in the world: plot blocks are s wide on a ship Create: Pocket Sized
+     * scales.
+     */
+    static double worldDiagonal(final ServerSubLevel ship) {
         final BoundingBox3ic box = ship.getPlot().getBoundingBox();
         final double dx = box.maxX() - box.minX() + 1.0;
         final double dy = box.maxY() - box.minY() + 1.0;
         final double dz = box.maxZ() - box.minZ() + 1.0;
-        // plot blocks are s wide in the world on a ship Create: Pocket Sized scales
-        return Math.sqrt(dx * dx + dy * dy + dz * dz) * IPShipScale.of(ship.logicalPose()) + APERTURE_MARGIN;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) * IPShipScale.of(ship.logicalPose());
     }
 
     private static double[] clipRegion(final Vec3 point, final Vec3 normal, final Vec3 axisW, final Vec3 axisH,

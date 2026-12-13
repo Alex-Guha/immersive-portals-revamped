@@ -7,35 +7,37 @@ import com.mojang.logging.LogUtils;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.simulated_team.simulated.content.blocks.rope.RopeStrandHolderBehavior;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.RopeAttachment;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.RopeAttachmentPoint;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerLevelRopeManager;
 import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerRopeStrand;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.fml.ModList;
-import org.slf4j.Logger;
-import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
+import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Create Aeronautics ropes and ship crossings.
@@ -53,8 +55,9 @@ import java.util.UUID;
  * off as a group) travel instead. The strand is saved by its owning holder's block entity ({@code Strand}: points in
  * world space, anchors as sub-level UUID + plot block position) and the other holder keeps the rope's UUID, so the
  * ship's own serialization carries the rope; Aeronautics rebuilds it when the holder loads. The crossing only maps the
- * saved points like the ship ({@link #mapSavedStrands}) and shifts anchors whose ship moved plot
- * ({@link #shiftSavedAnchors}, {@link #shiftLoadedAnchors}).
+ * saved points like the ship ({@link #mapSavedStrands}); anchors whose ship moved plot are shifted with every other
+ * saved plot position ({@link IPSavedPlotPositions}), and those on the other ships of a group once all have loaded
+ * ({@link #shiftLoadedAnchors}).
  */
 public final class IPShipRopeCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -119,18 +122,6 @@ public final class IPShipRopeCompat {
         } catch (Throwable e) {
             LOGGER.warn("[IPShipPortal] aeronautics: mapping the saved ropes failed: {}", e.toString());
             return 0;
-        }
-    }
-
-    /** In a ship's serialized plot: moves the anchors on ship {@code shipId} of every saved strand by {@code shift}. */
-    public static void shiftSavedAnchors(CompoundTag plotTag, UUID shipId, BlockPos shift, ServerLevel level) {
-        if (!SIMULATED_LOADED || shift.equals(BlockPos.ZERO)) {
-            return;
-        }
-        try {
-            Impl.editSavedStrands(plotTag, strand -> Impl.shiftAnchors(level, strand, Map.of(shipId, shift)));
-        } catch (Throwable e) {
-            LOGGER.warn("[IPShipPortal] aeronautics: shifting the saved ropes of ship {} failed: {}", shipId, e.toString());
         }
     }
 
@@ -313,7 +304,7 @@ public final class IPShipRopeCompat {
         }
 
         /** Decodes every strand saved in the plot's block entities, lets {@code edit} change it and saves it back. */
-        static int editSavedStrands(CompoundTag plotTag, java.util.function.Consumer<ServerRopeStrand> edit) {
+        static int editSavedStrands(CompoundTag plotTag, Consumer<ServerRopeStrand> edit) {
             int edited = 0;
             CompoundTag chunks = plotTag.getCompound("chunks");
             for (String chunkKey : chunks.getAllKeys()) {
@@ -361,7 +352,7 @@ public final class IPShipRopeCompat {
                 if (!(container.getSubLevel(owner) instanceof ServerSubLevel ship)) {
                     continue;
                 }
-                Map<UUID, BlockPos> others = new java.util.HashMap<>(shifts);
+                Map<UUID, BlockPos> others = new HashMap<>(shifts);
                 // the owner's own anchors were shifted in its saved data
                 others.remove(owner);
                 for (var holder : ship.getPlot().getLoadedChunks()) {

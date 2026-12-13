@@ -18,10 +18,12 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPPortalLookup;
 import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals;
 import qouteall.imm_ptl.core.portal.Portal;
 
@@ -38,7 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * ({@link IPStackPlaneCapabilities}), with no portal block to lend them ({@link IPPortalCapabilities}). A part in front
  * of such a portal asks for its neighbour's capability at the block the portal lies on; that lookup, on the face the
  * portal covers, is answered with the capability of the block across the portal instead
- * ({@code MixinBlockCapability_StackPlanes}). The block the portal lies on keeps its own capabilities on its other faces.
+ * ({@code MixinBlockCapability_FlushOpenings}). The block the portal lies on keeps its own capabilities on its other
+ * faces.
  * <p>
  * Every capability lookup in the game passes the hook, so the faces covered are kept in an index per level, worked out
  * again only when a portal appears, moves, changes or goes ({@link #tick}); a lookup reads it without locking (an
@@ -66,9 +69,12 @@ public final class IPWallPortalCapabilities {
         final List<Portal> joined = new ArrayList<>();
     }
 
-    /** Server thread only. */
+    /** Server thread only. A level's entry goes when it unloads. */
     private static final Map<ServerLevel, LevelPortals> PORTALS = new IdentityHashMap<>();
-    /** Each level's covered faces: the block a portal lies on, and a bit per face it covers ({@code 1 << side}). */
+    /**
+     * Each level's covered faces: the block a portal lies on, and a bit per face it covers ({@code 1 << side}). Written
+     * on the server thread, read on any; a level's entry goes when it unloads.
+     */
     private static final Map<ServerLevel, Long2ByteMap> COVERED = new ConcurrentHashMap<>();
     /** Whether any level has a covered face: the hook's first test. */
     private static volatile boolean any;
@@ -83,6 +89,14 @@ public final class IPWallPortalCapabilities {
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tick(event.getServer()));
+        // a dimension a mod removes while the server runs is not held on to
+        NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> {
+            if (event.getLevel() instanceof final ServerLevel level) {
+                PORTALS.remove(level);
+                COVERED.remove(level);
+                any = !COVERED.isEmpty();
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
             PORTALS.clear();
             COVERED.clear();
@@ -204,9 +218,8 @@ public final class IPWallPortalCapabilities {
         if (!portal.isTeleportable() || portal.getIsGlobal() || IPShipPortals.isShipMounted(portal) || !IPPortalFaces.blockForBlock(portal, 1.0)) {
             return null;
         }
-        final Vec3 normal = portal.getNormal();
-        final Direction front = Direction.getNearest(normal.x, normal.y, normal.z);
-        if (Vec3.atLowerCornerOf(front.getNormal()).dot(normal) < 1 - 1.0e-6) {
+        final Direction front = IPPortalFaces.axisFacing(portal.getNormal());
+        if (front == null) {
             return null;
         }
         final int step = front.getAxisDirection().getStep();
@@ -229,7 +242,7 @@ public final class IPWallPortalCapabilities {
     /** Whether a portal lies flush on {@code block}'s face {@code side} in {@code level}. Server and client. */
     public static boolean coveredAt(final Level level, final BlockPos block, final Direction side) {
         final Vec3 centre = Vec3.atCenterOf(block).add(Vec3.atLowerCornerOf(side.getNormal()).scale(0.5));
-        for (final Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, AABB.ofSize(centre, 0.2, 0.2, 0.2),
+        for (final Portal portal : IPPortalLookup.touching(level, AABB.ofSize(centre, 0.2, 0.2, 0.2),
             p -> p.isTeleportable() && !p.isRemoved())) {
             if (covers(portal, block, side)) {
                 return true;

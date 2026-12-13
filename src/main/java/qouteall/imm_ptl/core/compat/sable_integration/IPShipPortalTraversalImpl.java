@@ -8,7 +8,6 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
-import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -17,6 +16,7 @@ import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import iprevamped.api.ShipUse;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos.MutableBlockPos;
@@ -37,12 +38,15 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
-import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPPortalLookup;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.sable_physics.IPPhysicsBackend;
+import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.nether_portal.BreakablePortalEntity;
@@ -157,7 +161,7 @@ public final class IPShipPortalTraversalImpl {
             return;
         }
 
-        java.util.function.Function<ServerSubLevel, Predicate<Portal>> oneStep = ship -> ANY_PORTAL;
+        Function<ServerSubLevel, Predicate<Portal>> oneStep = ship -> ANY_PORTAL;
         if (IPStraddle.isAvailable()) {
             // ships straddle portals and are handed off once through (docs/lessons/straddling.md); replaces the scan below
             guarded("straddling", tick, () -> IPStraddle.tick(server, tick));
@@ -229,10 +233,10 @@ public final class IPShipPortalTraversalImpl {
     private static final Predicate<Portal> ANY_PORTAL = portal -> true;
     /** Scaled portals straddling leaves to the one-step crossing (one that keeps sizes: teleportChangesScale off). */
     private static final Predicate<Portal> SCALED_PORTAL = portal -> !isUnscaled(portal)
-        && !qouteall.imm_ptl.core.compat.sable_straddle.IPStraddle.straddlesScaledPortal(portal);
+        && !IPStraddle.straddlesScaledPortal(portal);
 
     private static void scanLevel(MinecraftServer server, ServerLevel level, long tick, Set<UUID> seenShips,
-                                  java.util.function.Function<ServerSubLevel, Predicate<Portal>> oneStep) {
+                                  Function<ServerSubLevel, Predicate<Portal>> oneStep) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             return;
@@ -288,7 +292,7 @@ public final class IPShipPortalTraversalImpl {
         }
 
         List<Portal> candidates = overlappingPortals(level, hull,
-            portal -> IPShipPortalRules.decide(sub, portal) != iprevamped.api.ShipUse.IGNORE && wanted.test(portal));
+            portal -> IPShipPortalRules.decide(sub, portal) != ShipUse.IGNORE && wanted.test(portal));
         if (candidates.isEmpty()) {
             SUPPRESSED_UNTIL_CLEAR.remove(shipId);
             STUCK_SINCE.remove(shipId);
@@ -333,7 +337,7 @@ public final class IPShipPortalTraversalImpl {
      */
     private static void moveThroughPortal(ServerLevel level, ServerLevel destLevel, ServerSubLevel sub, Portal portal, long tick) {
         UUID shipId = sub.getUniqueId();
-        if (IPShipPortalRules.decide(sub, portal) == iprevamped.api.ShipUse.REFUSE) {
+        if (IPShipPortalRules.decide(sub, portal) == ShipUse.REFUSE) {
             LOGGER.info("[IPShipPortal] ship {} is moving into {}, which does not let it through; crossing refused", shipId, portal);
             LAST_MOVE_TICK.put(shipId, tick);
             pushBackOutOfPortal(sub, portal);
@@ -342,7 +346,7 @@ public final class IPShipPortalTraversalImpl {
         // a ship carrying portals going through a portal shatters them first (docs/lessons/ship-mounted-portals.md)
         // a scaled portal resizes the ship by its scale, as IP does entities (Pym; docs/lessons/scaled-ships.md)
         double sizeFactor = !isUnscaled(portal) && portal.isTeleportChangesScale() ? portal.getScale() : 1.0;
-        double fromScale = qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale.of(sub.logicalPose());
+        double fromScale = IPShipScale.of(sub.logicalPose());
         double toScale = fromScale * sizeFactor;
         if (sizeFactor != 1.0) {
             // the arrival clearance below judges where it arrives; no resize on top of one Pym is running
@@ -431,7 +435,7 @@ public final class IPShipPortalTraversalImpl {
      */
     private static List<AABB> portalBoxes(ServerLevel level, Vec3 center, AABB hull) {
         List<AABB> boxes = new ArrayList<>();
-        for (Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, searchArea(center, hull), portal -> true)) {
+        for (Portal portal : IPPortalLookup.touching(level, searchArea(center, hull), portal -> true)) {
             if (carries(portal)) {
                 boxes.add(portal.getBoundingBox().inflate(1.0));
             }
@@ -595,9 +599,9 @@ public final class IPShipPortalTraversalImpl {
      */
     private static List<Portal> overlappingPortals(ServerLevel level, AABB hull, Predicate<Portal> wanted) {
         List<Portal> result = new ArrayList<>();
-        for (Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, hull, portal -> true)) {
+        for (Portal portal : IPPortalLookup.touching(level, hull, portal -> true)) {
             if (carries(portal) && wanted.test(portal) && portal.getBoundingBox().intersects(hull)
-                    && IPPortalOpening.of(portal).meetsProjection(portal, hull)) {
+                    && IPPortalOpening.of(portal).meshMeetsProjection(portal, hull)) {
                 if (portal instanceof BreakablePortalEntity breakable && !breakable.isIntactNow()) {
                     // its blocks are gone (e.g. assembled into this very ship): never carry a ship through a dead portal
                     LOGGER.info("[IPShipPortal] ignoring and breaking {}: its portal blocks are no longer in place", portal);

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalCapabilities;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPStackPlaneCapabilities;
 import qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities;
 
@@ -22,19 +23,19 @@ import qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities;
  * ({@link IPWallPortalCapabilities}). Any other lookup is left alone after a check of the context, the height and an index.
  */
 @Mixin(value = BlockCapability.class, remap = false)
-public abstract class MixinBlockCapability_StackPlanes {
+public abstract class MixinBlockCapability_FlushOpenings {
     @Inject(
         method = "getCapability(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/lang/Object;)Ljava/lang/Object;",
         at = @At("HEAD"), cancellable = true
     )
-    private void ip_acrossStackPlane(final Level level, final BlockPos pos, final BlockState state, final BlockEntity blockEntity,
-                                     final Object context, final CallbackInfoReturnable<Object> cir) {
+    private void ip_acrossFlushOpening(final Level level, final BlockPos pos, final BlockState state, final BlockEntity blockEntity,
+                                       final Object context, final CallbackInfoReturnable<Object> cir) {
         final BlockCapability<?, ?> capability = (BlockCapability<?, ?>) (Object) this;
         Object answer = IPStackPlaneCapabilities.lookUp(capability, level, pos, context);
-        if (IPStackPlaneCapabilities.isPass(answer)) {
+        if (IPPortalCapabilities.isPass(answer)) {
             answer = IPWallPortalCapabilities.lookUp(capability, level, pos, context);
         }
-        if (!IPStackPlaneCapabilities.isPass(answer)) {
+        if (!IPPortalCapabilities.isPass(answer)) {
             cir.setReturnValue(answer);
         }
     }

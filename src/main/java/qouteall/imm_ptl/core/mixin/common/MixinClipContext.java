@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
+import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim;
 import qouteall.imm_ptl.core.ducks.IERayTraceContext;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
@@ -92,10 +93,7 @@ public abstract class MixinClipContext implements IERayTraceContext {
                         || qouteall.imm_ptl.core.compat.sable_integration.IPShipBlockInteraction.isShipPortalBlock(world, blockPos)) {
                         // Immersive Aeronautics: except a Create part's lone bridge piece in it, which the crosshair hits,
                         // and the portal block itself for a player with a hopper in hand (IPPortalHopperAim)
-                        VoxelShape piece = PortalPlaceholderBlock.bridgePiece(world, blockPos);
-                        if (piece == null && qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(collisionContext)) {
-                            piece = blockState.getShape(world, blockPos, collisionContext);
-                        }
+                        VoxelShape piece = IPPortalHopperAim.clickShape(world, blockPos, blockState, collisionContext);
                         cir.setReturnValue(piece != null ? piece : Shapes.empty());
                     }
                 }

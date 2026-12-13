@@ -78,10 +78,15 @@ public final class IPPortalPieceKind {
 
     /** What faces {@code side} (towards the portal) at {@code pos}: the highest-ranked kind that does, or {@link #NONE}. */
     public static IPPortalPieceKind at(final Level level, final BlockPos pos, final Direction side) {
-        if (!level.isLoaded(pos)) {
-            return NONE;
-        }
-        final BlockState state = level.getBlockState(pos);
+        return level.isLoaded(pos) ? highestFacing(level, pos, level.getBlockState(pos), side) : NONE;
+    }
+
+    /** The same with the block's state at hand. */
+    public static IPPortalPieceKind at(final Level level, final BlockPos pos, final BlockState state, final Direction side) {
+        return level.isLoaded(pos) ? highestFacing(level, pos, state, side) : NONE;
+    }
+
+    private static IPPortalPieceKind highestFacing(final Level level, final BlockPos pos, final BlockState state, final Direction side) {
         for (final IPPortalPieceKind kind : byRank) {
             if (kind.faces.faces(level, pos, state, side)) {
                 return kind;

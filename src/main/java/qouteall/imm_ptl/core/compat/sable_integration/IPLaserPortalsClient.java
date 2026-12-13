@@ -3,9 +3,6 @@
  */
 package qouteall.imm_ptl.core.compat.sable_integration;
 
-import iprevamped.api.IPPortalRayAPI;
-import iprevamped.api.IPStraddleRenderAPI;
-import iprevamped.api.PortalMap;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -14,12 +11,16 @@ import dev.simulated_team.simulated.content.blocks.lasers.AbstractLaserRenderer;
 import dev.simulated_team.simulated.content.blocks.lasers.LaserBehaviour;
 import dev.simulated_team.simulated.content.blocks.lasers.laser_pointer.LaserPointerRenderer;
 import dev.simulated_team.simulated.index.SimRenderTypes;
+import iprevamped.api.IPPortalRayAPI;
+import iprevamped.api.IPStraddleRenderAPI;
+import iprevamped.api.PortalMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -125,7 +126,7 @@ public final class IPLaserPortalsClient {
             // the block's ship drawn in another world (its far half in the destination): the beam's first leg is in the
             // ship's own world, and the leg in this world is drawn already (drawLaterLegs); drawn here too, the two lay
             // over each other and flickered
-            return new IPPlaneClippingBufferSource(source, new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(0.0f, 1.0e9f, 0.0f));
+            return drawsNothing(source);
         }
         if (first.level() != blockEntity.getLevel()) {
             // a beam from a far half starts in the destination: drawn there, where the far half is drawn (its pose is
@@ -133,7 +134,7 @@ public final class IPLaserPortalsClient {
             final boolean inFirstLegWorld = Minecraft.getInstance().level == first.level()
                     && Sable.HELPER.getContaining(blockEntity) instanceof final ClientSubLevel ship && IPStraddleRenderAPI.isProjected(ship);
             if (!inFirstLegWorld) {
-                return new IPPlaneClippingBufferSource(source, new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(0.0f, 1.0e9f, 0.0f));
+                return drawsNothing(source);
             }
         }
         final Portal exit = first.exit();
@@ -143,6 +144,11 @@ public final class IPLaserPortalsClient {
         final Vec3 normal = keepToward(exit.getNormal(), first.from().subtract(first.to()));
         final Vector3f[] drawing = drawingPlane(blockEntity, pose, first.to(), normal);
         return new IPPlaneClippingBufferSource(source, drawing[0], drawing[1]);
+    }
+
+    /** {@code source} with everything cut away: only what lies above a clip plane at y = 1e9 is kept. */
+    private static MultiBufferSource drawsNothing(final MultiBufferSource source) {
+        return new IPPlaneClippingBufferSource(source, new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(0.0f, 1.0e9f, 0.0f));
     }
 
     /**
@@ -162,8 +168,8 @@ public final class IPLaserPortalsClient {
         for (final IPPortalRayAPI.Leg leg : trace.legs()) {
             length += leg.from().distanceTo(leg.to());
         }
-        final net.minecraft.world.phys.HitResult closest = trace.closest();
-        final boolean hit = closest != null && closest.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+        final HitResult closest = trace.closest();
+        final boolean hit = closest != null && closest.getType() != HitResult.Type.MISS;
         return (float) Math.min(laser.getRange(), hit ? length - 0.1 : length);
     }
 

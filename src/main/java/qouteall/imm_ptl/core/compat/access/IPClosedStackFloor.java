@@ -10,11 +10,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 import java.util.Map;
 import java.util.WeakHashMap;
-import qouteall.imm_ptl.core.portal.Portal;
-import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
 /**
  * A dimension stack's floor closed for an entity is solid for it: a closed floor does not take or collide with the
@@ -28,8 +28,10 @@ import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
  * same way from below: an entity rising into it stops with its head at the plane ({@link #underCeiling}).
  */
 public final class IPClosedStackFloor {
-    /** How close above the plane [blocks] counts as standing on it. */
+    /** How close above the plane [blocks] counts as standing on it, and under a ceiling's as touching it. */
     private static final double ON_PLANE = 0.05;
+    /** How far above the world's bottom [blocks] the floor is looked for at all; higher up, a move costs nothing more. */
+    private static final double FLOOR_REACH = 1.0;
     /** How long [ticks] off a closed floor counts as having left it: landing again tells again. */
     private static final int LEFT_TICKS = 40;
     /** Server thread only: the last tick each entity was held by a closed floor. */
@@ -50,21 +52,15 @@ public final class IPClosedStackFloor {
             underCeiling(entity, level);
             return;
         }
-        if (entity.getY() >= level.getMinBuildHeight() + 1.0) {
-            return;
-        }
-        final Portal floor = VerticalConnectingPortal.getConnectingPortal(level, VerticalConnectingPortal.ConnectorType.floor);
-        if (floor == null || floor.getDestDim() == null) {
-            return;
-        }
-        final double plane = floor.getOriginPos().y;
-        if (entity.getY() >= plane + ON_PLANE) {
+        final Portal floor = floorUnder(entity, level);
+        if (floor == null) {
             return;
         }
         final Component closed = closedFor(entity, floor);
         if (closed == null) {
             return;
         }
+        final double plane = floor.getOriginPos().y;
         if (entity.getY() < plane) {
             entity.setPos(entity.getX(), plane, entity.getZ());
             final Vec3 motion = entity.getDeltaMovement();
@@ -76,8 +72,8 @@ public final class IPClosedStackFloor {
         }
         if (!level.isClientSide()) {
             final Integer last = LAST_HELD.put(entity, entity.tickCount);
-            if (last == null || entity.tickCount - last < 0 || entity.tickCount - last > LEFT_TICKS) {
-                IPPortalAccess.tellAt(entity, floor, closed);
+            if (last == null || !IPPortalAccess.within(entity.tickCount - last, LEFT_TICKS)) {
+                IPPortalAccessMessages.tellAt(entity, floor, closed);
             }
         }
     }
@@ -110,21 +106,35 @@ public final class IPClosedStackFloor {
         }
         if (!level.isClientSide()) {
             final Integer last = LAST_HELD.put(entity, entity.tickCount);
-            if (last == null || entity.tickCount - last < 0 || entity.tickCount - last > LEFT_TICKS) {
-                IPPortalAccess.tellAt(entity, ceiling, closed);
+            if (last == null || !IPPortalAccess.within(entity.tickCount - last, LEFT_TICKS)) {
+                IPPortalAccessMessages.tellAt(entity, ceiling, closed);
             }
         }
     }
 
-    /** Whether {@code entity} stands on a closed floor: for the server's floating check. */
+    /**
+     * Whether {@code entity} stands on a closed floor: for the server's floating check, which runs after the move has
+     * put it back on the plane ({@link #afterMove}).
+     */
     public static boolean isOnClosedFloor(final Entity entity) {
-        final Level level = entity.level();
-        if (entity.getY() > level.getMinBuildHeight() + 1.0) {
-            return false;
+        final Portal floor = floorUnder(entity, entity.level());
+        return floor != null && closedFor(entity, floor) != null;
+    }
+
+    /**
+     * The connected floor of {@code level}'s dimension stack when {@code entity} is on its plane (within
+     * {@link #ON_PLANE} above it) or under it, else null.
+     */
+    @Nullable
+    private static Portal floorUnder(final Entity entity, final Level level) {
+        if (entity.getY() >= level.getMinBuildHeight() + FLOOR_REACH) {
+            return null;
         }
         final Portal floor = VerticalConnectingPortal.getConnectingPortal(level, VerticalConnectingPortal.ConnectorType.floor);
-        return floor != null && floor.getDestDim() != null && Math.abs(entity.getY() - floor.getOriginPos().y) < 0.1
-            && closedFor(entity, floor) != null;
+        if (floor == null || floor.getDestDim() == null || entity.getY() >= floor.getOriginPos().y + ON_PLANE) {
+            return null;
+        }
+        return floor;
     }
 
     /** Why {@code side} (a floor or ceiling) is closed for {@code entity}: our rules, else a refusal at its crossing. */

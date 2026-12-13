@@ -20,12 +20,13 @@ import net.minecraft.server.level.ServerPlayer;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.VerticalConnectingPortal;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A ship kept out of a dimension stack's floor by the players aboard, or with nobody aboard by its crew ({@link IPShipAccess}), passes the floor's plane
@@ -49,13 +50,6 @@ public final class IPClosedFloorSea {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** How long [ticks] after it was last held a ship straddling the floor still gets its crossing opened. */
     private static final long RELEASE_TICKS = 200;
-
-    /** A floor or ceiling a ship was held at, and the game time it last was. */
-    private record Held(UUID side, long gameTime) {
-    }
-
-    private static final Map<UUID, Held> HELD = new ConcurrentHashMap<>();
-
     /** Where the sea starts [blocks above the floor's plane]: as the Aether's, one block above its world's bottom. */
     private static final double ABOVE_PLANE = 1.0;
     private static final double DEPTH_GRADIENT = 1.0;
@@ -73,6 +67,13 @@ public final class IPClosedFloorSea {
     private static final double CEILING_DRAG = 3.0;
     private static final double DRAG = 1.0;
 
+    /** A floor or ceiling a ship was held at, and the game time it last was. */
+    private record Held(UUID side, long gameTime) {
+    }
+
+    /** Server thread only: Sable's pre-physics tick runs on the level's tick thread. */
+    private static final Map<UUID, Held> HELD = new HashMap<>();
+
     private IPClosedFloorSea() {
     }
 
@@ -85,8 +86,7 @@ public final class IPClosedFloorSea {
         if (held == null) {
             return false;
         }
-        final long since = level.getGameTime() - held.gameTime();
-        if (since < 0 || since > RELEASE_TICKS) {
+        if (!IPPortalAccess.within(level.getGameTime() - held.gameTime(), RELEASE_TICKS)) {
             HELD.remove(ship.getUniqueId());
             return false;
         }
@@ -154,7 +154,8 @@ public final class IPClosedFloorSea {
                 continue;
             }
             final Held before = HELD.put(ship.getUniqueId(), new Held(side.getUUID(), level.getGameTime()));
-            if (before == null || !before.side().equals(side.getUUID()) || level.getGameTime() - before.gameTime() > RELEASE_TICKS) {
+            if (before == null || !before.side().equals(side.getUUID())
+                    || !IPPortalAccess.within(level.getGameTime() - before.gameTime(), RELEASE_TICKS)) {
                 LOGGER.info("[IPAccess] ship {} held at the {} of {} (plane y {}): centre of mass y {}, hull y {} to {} (pushed back from {})",
                         ship.getUniqueId(), gradient > 0.0 ? "floor" : "ceiling", level.dimension().location(),
                         String.format("%.2f", side.getOriginPos().y), String.format("%.2f", pose.position().y),

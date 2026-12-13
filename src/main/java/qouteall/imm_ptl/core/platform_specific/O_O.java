@@ -214,8 +214,9 @@ public class O_O {
     }
 
     public static boolean allowTeleportingEntity(Entity entity, Portal portal) {
-        // Immersive Aeronautics: NeoForge's travel event is posted at the crossing itself (IPPortalAccess), not here,
-        // where it would run every tick for collision and rendering; a portal it refused stays closed a while
+        // Immersive Aeronautics: false while the portal is closed for the entity: by its closed set (our access query,
+        // asked ahead), or a while after a refusal at its crossing. The crossing events themselves are posted at the
+        // crossing (IPPortalAccess.mayCross), not here, where this runs every tick for collision and rendering
         return qouteall.imm_ptl.core.compat.access.IPPortalAccess.allows(entity, portal);
     }
     

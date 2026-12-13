@@ -4,14 +4,15 @@
  */
 package qouteall.imm_ptl.core.compat.sable_straddle;
 
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
-import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.companion.math.Pose3d;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import iprevamped.api.ShipUse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -23,12 +24,18 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.compat.IPPortalLookup;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortalAnchors;
+import qouteall.imm_ptl.core.compat.sable_integration.IPClosedFloorSea;
 import qouteall.imm_ptl.core.compat.sable_integration.IPPhysicsStaffHooks;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
 import qouteall.imm_ptl.core.compat.sable_integration.IPSableBridge;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipCrossingHooks;
+import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipPortalRules;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipRagdollGuard;
-import qouteall.imm_ptl.core.compat.sable_integration.IPPymCompat;
-import qouteall.imm_ptl.core.compat.sable_integration.IPShipJoints;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipRopeCompat;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipThroughPortalSync;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipCrossingDetector.Direction;
@@ -48,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Runs once per server tick, after every level ticked (the physics of this tick is done: {@code lastPose ->
@@ -130,13 +138,20 @@ final class IPStraddleController {
     private static final boolean DEBUG_REFUSE_HANDOFF = IPRevampedIds.flag("debug.refuseHandoff");
 
     /**
-     * @param dest the destination, or null for the portal's; @param map the map into it, or null for the portal's: a
-     *             session whose portal is gone is handed off by its own ({@link #portalGone})
+     * @param dest the destination, or null for the portal's: a session whose portal is gone is handed off by its own
+     *             ({@link #portalGone})
+     * @param map  the map into it, or null for the portal's
      */
     private record Handoff(ServerSubLevel ship, ServerLevel level, Portal portal, @Nullable ServerLevel dest,
                            @Nullable IPPortalSimilarity map) {
         Handoff(final ServerSubLevel ship, final ServerLevel level, final Portal portal) {
             this(ship, level, portal, null, null);
+        }
+
+        /** The level the ship is handed off to: {@link #dest}, else the portal's destination (null when not loaded). */
+        @Nullable
+        ServerLevel destLevel(final MinecraftServer server) {
+            return dest != null ? dest : server.getLevel(portal.getDestDim());
         }
     }
 
@@ -264,7 +279,7 @@ final class IPStraddleController {
         IPPortalRims.retainLetThrough(live);
         IPPortalRims.tick(tick);
 
-        WAITING_SINCE.keySet().retainAll(handoffs.stream().map(h -> h.ship().getUniqueId()).collect(java.util.stream.Collectors.toSet()));
+        WAITING_SINCE.keySet().retainAll(handoffs.stream().map(h -> h.ship().getUniqueId()).collect(Collectors.toSet()));
         List<Arrival> arrivals = handOffAll(server, handoffs, tick);
         // A ship just handed off takes its first physics step in the destination before the next detection. A fast one
         // reaches the next portal in that step (portals stacked a few blocks apart, a loop) and, with no session for it
@@ -356,9 +371,9 @@ final class IPStraddleController {
                 LOGGER.info("[IPStraddle] {} ships tied together crossed as one group", shifts.size());
             }
             // other mods' hook once per crossing, after our own fixes, failed members included
-            final ServerLevel to = dest != null ? dest : handoff.dest() != null ? handoff.dest() : server.getLevel(handoff.portal().getDestDim());
+            final ServerLevel to = dest != null ? dest : handoff.destLevel(server);
             if (to != null) {
-                qouteall.imm_ptl.core.compat.sable_integration.IPShipCrossingHooks.afterMoved(handoff.level(), to, shifts, group);
+                IPShipCrossingHooks.afterMoved(handoff.level(), to, shifts, group);
             }
         }
         return arrivals;
@@ -605,7 +620,7 @@ final class IPStraddleController {
      */
     private static boolean samePassage(final Portal a, final Portal b) {
         return a.getUUID().equals(b.getUUID())
-                || (a.getDestDim().equals(b.getDestDim()) && IPStraddleSessions.mapOf(a).sameAs(IPStraddleSessions.mapOf(b))
+                || (a.getDestDim().equals(b.getDestDim()) && IPPortalSimilarity.forShips(a).sameAs(IPPortalSimilarity.forShips(b))
                 && a.getNormal().dot(b.getNormal()) > 0.999 && a.getOriginPos().distanceToSqr(b.getOriginPos()) < 1.0e-6);
     }
 
@@ -634,12 +649,7 @@ final class IPStraddleController {
             if (member.equals(handoff.ship().getUniqueId()) || !(container.getSubLevel(member) instanceof final ServerSubLevel ship)) {
                 continue;
             }
-            final dev.ryanhcode.sable.companion.math.BoundingBox3ic box = ship.getPlot().getBoundingBox();
-            final double dx = box.maxX() - box.minX() + 1.0;
-            final double dy = box.maxY() - box.minY() + 1.0;
-            final double dz = box.maxZ() - box.minZ() + 1.0;
-            reach += Math.sqrt(dx * dx + dy * dy + dz * dz) * IPShipScale.of(ship.logicalPose())
-                    + qouteall.imm_ptl.core.compat.sable_integration.IPShipCrossingHooks.tieReach(ship);
+            reach += IPStraddleSessions.worldDiagonal(ship) + IPShipCrossingHooks.tieReach(ship);
         }
         return reach;
     }
@@ -757,20 +767,22 @@ final class IPStraddleController {
 
             // Opening one segment early is neutral for a ship still in front of the plane (the clip regions only
             // remove contacts past it) and lets a fast ship meet an already open doorway.
-            // Not for a ship about to hit the frame: a ship wider than the opening (its middle headed into it) opened a
-            // session that its rest against the frame kept for good (2.0.7).
+            // Not for a ship about to hit the frame: a ship wider than the opening (its middle headed into it) would open
+            // a session that its rest against the frame keeps for good.
             final boolean predicted = !haveSession && (state.phase() == Phase.APPROACHING
                     || (arrivalHop > 0 && state.phase() == Phase.STRADDLING && state.maxDistance() < 0.0))
                     && IPShipCrossingDetector.willEnter(ship, blocks, portal, normal, DETECTION_MARGIN, EARLY_OPEN_SEGMENTS)
                     && IPShipCrossingDetector.frameContactAhead(level, ship, blocks, portal, normal, EARLY_OPEN_SEGMENTS) < -FRAME_TOUCHING;
-            // at a round opening a session opens only for a ship with a block that fits the circle whole
-            // (straddlesInsideAperture); one that is open is kept by the usual tests
             // a ship held at a closed stack floor or ceiling sits partly past its plane: let go, it goes on (IPClosedFloorSea)
             final boolean heldAtFloor = !haveSession && state.phase() == Phase.STRADDLING
-                    && qouteall.imm_ptl.core.compat.sable_integration.IPClosedFloorSea.wasHeld(level, ship, portal);
-            final boolean straddling = (state.phase() == Phase.STRADDLING && (haveSession || restored || heldAtFloor || state.sweptThroughAperture())
-                    && (haveSession || restored || heldAtFloor || qouteall.imm_ptl.core.compat.sable_integration.IPPortalOpening.of(portal).isRectangle()
-                    || IPShipCrossingDetector.straddlesInsideAperture(ship, blocks, portal, normal, DETECTION_MARGIN, true)))
+                    && IPClosedFloorSea.wasHeld(level, ship, portal);
+            // a session that is open, restored or let go at a floor is kept by the usual tests; a new one opens for a ship
+            // swept into the opening, at a round opening only for one with a block that fits the circle whole
+            // (straddlesInsideAperture)
+            final boolean kept = haveSession || restored || heldAtFloor;
+            final boolean straddling = (state.phase() == Phase.STRADDLING && (kept || (state.sweptThroughAperture()
+                    && (IPPortalOpening.of(portal).isRectangle()
+                    || IPShipCrossingDetector.straddlesInsideAperture(ship, blocks, portal, normal, DETECTION_MARGIN, true)))))
                     || predicted;
 
             if (haveSession && state.phase() == Phase.STRADDLING
@@ -784,8 +796,9 @@ final class IPStraddleController {
                     && !LET_THROUGH.containsKey(ship.getUniqueId())
                     && IPShipCrossingDetector.frameContact(level, ship, blocks, portal, normal) >= FRAME_PRESSED) {
                 // A hard hit on the frame pushed blocks in front of the opening up to the plane: the frame holds the ship,
-                // nothing is through (not while it is let through the frame: then the frame holds nothing). With a session the clip regions would leave the frame's inner half past the plane
-                // without collision, and the ship drawn cut at the plane.
+                // nothing is through (not while it is let through the frame: then the frame holds nothing). With a
+                // session the clip regions would leave the frame's inner half past the plane without collision, and the
+                // ship drawn cut at the plane.
                 if (haveSession) {
                     IPStraddleSessions.close(key, "held by the portal's frame");
                     IPShipCrossingDetector.forget(ship.getUniqueId());
@@ -994,7 +1007,7 @@ final class IPStraddleController {
      */
     @Nullable
     private static String whyNotThroughScaled(final ServerLevel level, final ServerSubLevel ship, final Portal portal) {
-        final IPPortalSimilarity map = IPStraddleSessions.mapOf(portal);
+        final IPPortalSimilarity map = IPPortalSimilarity.forShips(portal);
         if (!map.isScaled() || IPStraddle.SCALED_IMAGES_TEST) {
             return null;
         }
@@ -1049,7 +1062,7 @@ final class IPStraddleController {
         if (DEBUG_REFUSE_HANDOFF) {
             return "hand-offs are switched off for testing (-Dimmersive_portals_revamped.debug.refuseHandoff)";
         }
-        if (IPShipPortalRules.decide(ship, portal) == iprevamped.api.ShipUse.REFUSE) {
+        if (IPShipPortalRules.decide(ship, portal) == ShipUse.REFUSE) {
             return "the portal does not let it through";
         }
         final Refusal last = REFUSALS.get(ship.getUniqueId());
@@ -1096,8 +1109,8 @@ final class IPStraddleController {
 
     private static List<Portal> nearbyPortals(final ServerLevel level, final ServerSubLevel ship, final AABB area) {
         final List<Portal> nearby = new ArrayList<>();
-        for (final Portal portal : qouteall.imm_ptl.core.compat.IPPortalLookup.touching(level, area,
-                p -> IPShipPortalRules.decide(ship, p) != iprevamped.api.ShipUse.IGNORE
+        for (final Portal portal : IPPortalLookup.touching(level, area,
+                p -> IPShipPortalRules.decide(ship, p) != ShipUse.IGNORE
                         && IPShipPortalRules.straddlingCarries(p))) {
             if (portal instanceof final BreakablePortalEntity breakable && !breakable.isIntactNow()) {
                 LOGGER.info("[IPStraddle] ignoring and breaking {}: its portal blocks are no longer in place", portal);
@@ -1281,9 +1294,7 @@ final class IPStraddleController {
         if (session.mount != null || session.origin.distanceToSqr(portal.getOriginPos()) <= JUMP_MIN * JUMP_MIN) {
             return false;
         }
-        final dev.ryanhcode.sable.companion.math.BoundingBox3dc box = session.ship.boundingBox();
-        final AABB ship = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
-        return !ship.intersects(portal.getBoundingBox().inflate(JUMP_REACH));
+        return !IPSableBridge.worldAabb(session.ship).intersects(portal.getBoundingBox().inflate(JUMP_REACH));
     }
 
     /**
@@ -1329,7 +1340,7 @@ final class IPStraddleController {
             return null;
         }
         final Portal portal = handoff.portal();
-        final ServerLevel dest = handoff.dest() != null ? handoff.dest() : server.getLevel(portal.getDestDim());
+        final ServerLevel dest = handoff.destLevel(server);
         if (dest == null) {
             return null;
         }
@@ -1344,7 +1355,7 @@ final class IPStraddleController {
             }
             return null;
         }
-        final IPPortalSimilarity isometry = handoff.map() != null ? handoff.map() : IPStraddleSessions.mapOf(portal);
+        final IPPortalSimilarity isometry = handoff.map() != null ? handoff.map() : IPPortalSimilarity.forShips(portal);
         final Vector3dc position = ship.logicalPose().position();
         final Vec3 destPos = isometry.mapPoint(new Vec3(position.x(), position.y(), position.z()));
         // a ship handed on in the tick it arrived has not moved in this level: its step is the one it arrived with
@@ -1388,13 +1399,13 @@ final class IPStraddleController {
                 shipId, portal.getUUID(), handoff.level().dimension().location(), dest.dimension().location(), destPos,
                 carried == null ? "none" : carried.linear());
         IPShipThroughPortalSync.resendLastPose(handoff.level(), ship);
-        final dev.ryanhcode.sable.companion.math.Pose3d sentPose = new dev.ryanhcode.sable.companion.math.Pose3d(ship.lastNetworkedPose());
-        final dev.ryanhcode.sable.companion.math.Pose3d handoffPose = new dev.ryanhcode.sable.companion.math.Pose3d(ship.logicalPose());
+        final Pose3d sentPose = new Pose3d(ship.lastNetworkedPose());
+        final Pose3d handoffPose = new Pose3d(ship.logicalPose());
         final IPSableBridge.Moved moved = IPSableBridge.moveThroughPortal(ship, handoff.level(), dest, destPos, rotation, carried, travelling, true,
                 isometry.isScaled() && IPPymCompat.isLoaded() ? isometry.scale() : 1.0);
         if (IPStraddleDebugTrace.ENABLED && moved != null) {
-            final dev.ryanhcode.sable.companion.math.Pose3d mapped = isometry.mapPose(handoffPose);
-            final dev.ryanhcode.sable.companion.math.Pose3dc arrived = moved.sub().logicalPose();
+            final Pose3d mapped = isometry.mapPose(handoffPose);
+            final Pose3dc arrived = moved.sub().logicalPose();
             LOGGER.info("[IPStraddle] trace: hand-off pose vs last sent {} m; arrived vs mapped: position {} m, rotation point {} (old {}), last pose {} m",
                     handoffPose.position().distance(sentPose.position()), arrived.position().distance(mapped.position()),
                     arrived.rotationPoint(), handoffPose.rotationPoint(), moved.sub().lastPose().position().distance(arrived.position()));

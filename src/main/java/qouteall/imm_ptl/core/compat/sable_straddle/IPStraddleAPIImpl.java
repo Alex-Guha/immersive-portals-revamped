@@ -48,6 +48,30 @@ public final class IPStraddleAPIImpl {
         return sessions;
     }
 
+    /**
+     * @return the session whose far half holds {@code worldPoint}, or null when the point is on the ship's own side of
+     * every plane; of two (two portals side by side), the one whose opening is nearest it, measured in its plane
+     */
+    @Nullable
+    public static Session sessionAt(final SubLevel ship, final Vec3 worldPoint) {
+        Session best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (final Session session : sessionsOf(ship)) {
+            final Vec3 offset = worldPoint.subtract(session.origin());
+            if (session.normal().dot(offset) <= 0.0) {
+                continue;
+            }
+            final double outW = Math.max(0.0, Math.abs(offset.dot(session.axisW())) - session.halfW());
+            final double outH = Math.max(0.0, Math.abs(offset.dot(session.axisH())) - session.halfH());
+            final double distance = outW * outW + outH * outH;
+            if (distance < bestDistance) {
+                best = session;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
     private static List<Session> serverSessionsOf(final SubLevel ship) {
         if (ship.isRemoved()) {
             return new ArrayList<>(0);

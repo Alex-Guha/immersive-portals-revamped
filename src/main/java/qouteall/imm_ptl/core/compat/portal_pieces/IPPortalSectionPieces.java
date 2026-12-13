@@ -49,9 +49,6 @@ public final class IPPortalSectionPieces<T> {
         void draw(AddSectionGeometryEvent.SectionRenderingContext context, BlockPos origin, T piece);
     }
 
-    // diagnostic (api.15, a bridge's near half missing after a relog): which sections are re-meshed for pieces, and
-    // which meshes get pieces; remove with the bridges' tints
-
     /** Every cull face and none: a piece draws all its faces. */
     public static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
     private static final float FACE_EPSILON = 1.0e-4f;
@@ -174,18 +171,27 @@ public final class IPPortalSectionPieces<T> {
      * piece of a part in the portal block beside it.
      */
     public static @Nullable BakedQuad pastFace(final BakedQuad quad, final Direction toward) {
+        final boolean positive = toward.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        return clipAxis(quad, toward.getAxis().ordinal(), positive ? 1 : 0, positive);
+    }
+
+    /**
+     * The part of {@code quad} with coordinate {@code axis} (0, 1, 2: x, y, z) at least ({@code keepAbove}) or at most
+     * {@code value}, positions and texture coordinates interpolated; null when none of it is. Also null when the cut
+     * would leave five corners (one corner cut off a quad slanted to the axis, as a rotated element's can be): a
+     * {@link BakedQuad} has four, and the axis-aligned quads of block models are cut to four at most.
+     */
+    public static @Nullable BakedQuad clipAxis(final BakedQuad quad, final int axis, final float value, final boolean keepAbove) {
         final int[] vertices = quad.getVertices();
         final int stride = vertices.length / 4;
-        final int axis = toward.getAxis().ordinal(); // x, y, z are the first three ints of each vertex
-        final boolean positive = toward.getAxisDirection() == Direction.AxisDirection.POSITIVE;
-        final float face = positive ? 1 : 0;
         final float[] along = new float[4];
         final boolean[] inside = new boolean[4];
         boolean all = true;
         boolean none = true;
         for (int v = 0; v < 4; v++) {
+            // x, y, z are the first three ints of each vertex
             along[v] = Float.intBitsToFloat(vertices[v * stride + axis]);
-            inside[v] = positive ? along[v] >= face - FACE_EPSILON : along[v] <= face + FACE_EPSILON;
+            inside[v] = keepAbove ? along[v] >= value - FACE_EPSILON : along[v] <= value + FACE_EPSILON;
             all &= inside[v];
             none &= !inside[v];
         }
@@ -202,14 +208,14 @@ public final class IPPortalSectionPieces<T> {
                 kept.add(Arrays.copyOfRange(vertices, v * stride, v * stride + stride));
             }
             if (inside[v] != inside[next]) {
-                final float t = (face - along[v]) / (along[next] - along[v]);
+                final float t = (value - along[v]) / (along[next] - along[v]);
                 final int[] vertex = Arrays.copyOfRange(vertices, v * stride, v * stride + stride);
                 for (final int i : new int[]{0, 1, 2, 4, 5}) { // position, texture coordinates
                     final float a = Float.intBitsToFloat(vertices[v * stride + i]);
                     final float b = Float.intBitsToFloat(vertices[next * stride + i]);
                     vertex[i] = Float.floatToRawIntBits(a + (b - a) * t);
                 }
-                vertex[axis] = Float.floatToRawIntBits(face);
+                vertex[axis] = Float.floatToRawIntBits(value);
                 kept.add(vertex);
             }
         }

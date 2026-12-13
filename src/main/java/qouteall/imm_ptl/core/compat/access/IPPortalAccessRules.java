@@ -6,13 +6,13 @@ package qouteall.imm_ptl.core.compat.access;
 import com.mojang.logging.LogUtils;
 import iprevamped.api.PortalAccessQueryEvent;
 import iprevamped.api.PortalAccessTarget;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,17 +52,16 @@ public final class IPPortalAccessRules {
     static final int POLL_TICKS = 20;
     /** How far [blocks] from a player portals count for their closed set. */
     static final double NEAR = 96.0;
-    private static final String CLIENT = "qouteall.imm_ptl.core.compat.access.IPPortalAccessClient.RemoteCallables.";
+    /**
+     * The prefix of the client's remote calls ({@link IPPortalAccessClient.RemoteCallables}), by name: a dedicated server
+     * must not load that class.
+     */
+    static final String CLIENT_CALLS = "qouteall.imm_ptl.core.compat.access.IPPortalAccessClient.RemoteCallables.";
 
     /** Server thread only: per player, the closed targets and what to tell them (null: our generic message). */
     private static final Map<UUID, Map<PortalAccessTarget, Component>> CLOSED_FOR = new HashMap<>();
     /** Server thread only: players to rebuild at the next tick. */
     private static final Set<UUID> DIRTY = new HashSet<>();
-
-    /** Client thread only: what the server last sent for the local player, and which player that is. */
-    private static volatile Set<PortalAccessTarget> clientClosed = Set.of();
-    @Nullable
-    private static volatile UUID clientPlayer;
 
     private IPPortalAccessRules() {
     }
@@ -72,7 +71,6 @@ public final class IPPortalAccessRules {
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, event -> {
             if (event.getEntity() instanceof final ServerPlayer player) {
-                CLOSED_FOR.remove(player.getUUID());
                 rebuild(player, true);
             }
         });
@@ -127,12 +125,12 @@ public final class IPPortalAccessRules {
         if (event == null || !event.isClosed()) {
             return null;
         }
-        return event.message() != null ? event.message() : IPPortalAccess.closedMessage(target.destination());
+        return event.message() != null ? event.message() : IPPortalAccessMessages.closedMessage(target.destination());
     }
 
     public static boolean isClosed(final Entity entity, final PortalAccessTarget target) {
         if (entity.level().isClientSide()) {
-            return entity.getUUID().equals(clientPlayer) && closesOnClient(target);
+            return IPPortalAccessClient.isLocalPlayer(entity) && IPPortalAccessClient.closesBySet(target);
         }
         return query(entity, target) != null;
     }
@@ -147,10 +145,8 @@ public final class IPPortalAccessRules {
             return null;
         }
         if (entity.level().isClientSide()) {
-            if (!entity.getUUID().equals(clientPlayer)) {
-                return null;
-            }
-            return closesOnClient(PortalAccessTarget.of(portal)) ? Component.empty() : null;
+            return IPPortalAccessClient.isLocalPlayer(entity) && IPPortalAccessClient.closesBySet(PortalAccessTarget.of(portal))
+                ? Component.empty() : null;
         }
         final Map<PortalAccessTarget, Component> closed = CLOSED_FOR.get(entity.getUUID());
         if (closed == null || closed.isEmpty()) {
@@ -158,12 +154,6 @@ public final class IPPortalAccessRules {
         }
         final Component byKind = closed.get(PortalAccessTarget.of(portal));
         return byKind != null ? byKind : closed.get(PortalAccessTarget.dimension(portal.getDestDim()));
-    }
-
-    /** Client: whether the local player's closed set closes portals of {@code target}'s kind (or its dimension). */
-    static boolean closesOnClient(final PortalAccessTarget target) {
-        final Set<PortalAccessTarget> closed = clientClosed;
-        return !closed.isEmpty() && (closed.contains(target) || closed.contains(PortalAccessTarget.dimension(target.destination())));
     }
 
     private static void rebuild(final ServerPlayer player, final boolean alwaysSend) {
@@ -191,7 +181,7 @@ public final class IPPortalAccessRules {
         }
         final Map<PortalAccessTarget, Component> old = CLOSED_FOR.put(player.getUUID(), closed);
         if (alwaysSend || old == null || !old.keySet().equals(closed.keySet())) {
-            McRemoteProcedureCall.tellClientToInvoke(player, CLIENT + "closedSet", player.getUUID(), write(closed.keySet()));
+            McRemoteProcedureCall.tellClientToInvoke(player, CLIENT_CALLS + "closedSet", player.getUUID(), write(closed.keySet()));
             if (!closed.isEmpty() || (old != null && !old.isEmpty())) {
                 LOGGER.info("[IPAccess] closed for {}: {}", player.getName().getString(), closed.isEmpty() ? "nothing" : closed.keySet());
             }
@@ -218,8 +208,8 @@ public final class IPPortalAccessRules {
         return tag;
     }
 
-    /** Client: the server's closed set for {@code player}, the local player. */
-    static void receive(final UUID player, final CompoundTag tag) {
+    /** Client: a closed set as {@link #write} wrote it. */
+    static Set<PortalAccessTarget> read(final CompoundTag tag) {
         final Set<PortalAccessTarget> closed = new HashSet<>();
         for (final Tag element : tag.getList("closed", Tag.TAG_COMPOUND)) {
             final CompoundTag entry = (CompoundTag) element;
@@ -231,17 +221,10 @@ public final class IPPortalAccessRules {
             closed.add(entry.getBoolean("any") ? PortalAccessTarget.dimension(dimension)
                     : PortalAccessTarget.kind(dimension, entry.contains("tag") ? entry.getString("tag") : null, entry.getBoolean("stack")));
         }
-        clientPlayer = player;
-        clientClosed = Set.copyOf(closed);
+        return Set.copyOf(closed);
     }
 
-    /** Client: leaving a server or world, whose closed set ends with it. */
-    static void clearOnClient() {
-        clientPlayer = null;
-        clientClosed = Set.of();
-    }
-
-    /** For tests: the closed set the server holds for {@code player}. */
+    /** The closed set the server holds for {@code player} ({@code access check}, {@code access debug closedset}). */
     static List<PortalAccessTarget> closedTargets(final ServerPlayer player) {
         final Map<PortalAccessTarget, Component> closed = CLOSED_FOR.get(player.getUUID());
         return closed == null ? List.of() : List.copyOf(closed.keySet());

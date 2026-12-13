@@ -16,6 +16,7 @@ import org.joml.Vector3dc;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.compat.IPRevampedIds;
 import qouteall.imm_ptl.core.compat.access.IPPortalAccess;
+import qouteall.imm_ptl.core.compat.access.IPPortalAccessMessages;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ import java.util.WeakHashMap;
  * aboard, its crew, the players last aboard, decide ({@link IPShipCrew}).
  */
 final class IPShipAccess {
+    private static final Logger LOGGER = LogUtils.getLogger();
     /** Above the hull [blocks] a player still counts as on it: a jump (1.25) and some. */
     private static final double JUMP_HEIGHT = 2.0;
     /** How long [ticks] a player who was aboard stays aboard while within {@link #NEAR} of the hull. */
@@ -45,6 +47,8 @@ final class IPShipAccess {
     private static final double NEAR = 3.0;
     /** How close [blocks] a hull must come to a portal it is kept out of before those aboard are told. */
     private static final double TOUCH_MARGIN = 0.25;
+    /** A ship kept from a portal is logged again after this long [game ticks]. */
+    private static final long LOG_AGAIN_TICKS = 100;
 
     /** A ship a player was last aboard, and when. */
     private record Aboard(UUID ship, int tick) {
@@ -52,13 +56,12 @@ final class IPShipAccess {
 
     /** Server thread only. */
     private static final Map<ServerPlayer, Aboard> LAST_ABOARD = new WeakHashMap<>();
+    /** Server thread only: when each ship refused at a portal was last logged. */
+    private static final Map<UUID, Long> LOGGED = new HashMap<>();
     /**
      * Headless test switch ({@code -Dimmersive_portals_revamped.debug.shipsRefusedInto=<dimension>}): every ship is
      * refused at portals into that dimension, as if a player aboard were, since a headless server has no players.
      */
-    private static final Logger LOGGER = LogUtils.getLogger();
-    /** Server thread only: when each ship refused at a portal was last logged. */
-    private static final Map<UUID, Long> LOGGED = new HashMap<>();
     @Nullable
     private static final String TEST_REFUSED_INTO = IPRevampedIds.property("debug.shipsRefusedInto");
 
@@ -88,10 +91,10 @@ final class IPShipAccess {
             IPShipCrew.asked(ship, player, portal, closed != null, byRules != null);
             if (closed != null) {
                 if (reaching) {
-                    IPPortalAccess.tellAboard(player, aboard, portal, closed);
+                    IPPortalAccessMessages.tellAboard(player, aboard, portal, closed);
                     final long now = level.getGameTime();
                     final Long logged = LOGGED.put(ship.getUniqueId(), now);
-                    if (logged == null || now - logged < 0 || now - logged > 100) {
+                    if (logged == null || !IPPortalAccess.within(now - logged, LOG_AGAIN_TICKS)) {
                         LOGGER.info("[IPAccess] ship {} kept from portal {} into {}: {} aboard may not go ({})", ship.getUniqueId(),
                             portal.getUUID(), portal.getDestDim().location(), player.getName().getString(), closed.getString());
                     }
@@ -134,8 +137,8 @@ final class IPShipAccess {
                 continue;
             }
             final Aboard last = LAST_ABOARD.get(player);
-            if (last != null && last.ship().equals(ship.getUniqueId()) && player.tickCount - last.tick() >= 0
-                && player.tickCount - last.tick() <= STILL_ABOARD_TICKS && near.contains(player.position())) {
+            if (last != null && last.ship().equals(ship.getUniqueId())
+                && IPPortalAccess.within(player.tickCount - last.tick(), STILL_ABOARD_TICKS) && near.contains(player.position())) {
                 aboard.add(player);
             }
         }

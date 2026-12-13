@@ -43,6 +43,21 @@ sealed interface IPAccessRequirement {
     @Nullable
     String missing(@Nullable ServerPlayer player, MinecraftServer server);
 
+    /**
+     * For the access commands: the requirement as a pack developer wrote it, such as
+     * {@code advancement minecraft:story/enter_the_nether}.
+     */
+    String describe();
+
+    /** {@code parts} described, joined for {@code all} and {@code any}. */
+    private static String describe(final List<IPAccessRequirement> parts) {
+        final List<String> described = new ArrayList<>(parts.size());
+        for (final IPAccessRequirement part : parts) {
+            described.add(part.describe());
+        }
+        return "(" + String.join(", ", described) + ")";
+    }
+
     record Advancement(ResourceLocation id) implements IPAccessRequirement {
         @Override
         public boolean test(@Nullable final ServerPlayer player, final MinecraftServer server) {
@@ -58,8 +73,12 @@ sealed interface IPAccessRequirement {
             if (this.test(player, server)) {
                 return null;
             }
-            return server.getAdvancements().get(this.id) == null ? "advancement " + this.id + " (no such advancement loaded)"
-                    : "advancement " + this.id;
+            return server.getAdvancements().get(this.id) == null ? this.describe() + " (no such advancement loaded)" : this.describe();
+        }
+
+        @Override
+        public String describe() {
+            return "advancement " + this.id;
         }
     }
 
@@ -71,7 +90,12 @@ sealed interface IPAccessRequirement {
 
         @Override
         public String missing(@Nullable final ServerPlayer player, final MinecraftServer server) {
-            return this.test(player, server) ? null : "tag " + this.name;
+            return this.test(player, server) ? null : this.describe();
+        }
+
+        @Override
+        public String describe() {
+            return "tag " + this.name;
         }
     }
 
@@ -83,7 +107,12 @@ sealed interface IPAccessRequirement {
 
         @Override
         public String missing(@Nullable final ServerPlayer player, final MinecraftServer server) {
-            return this.test(player, server) ? null : "flag " + this.name;
+            return this.test(player, server) ? null : this.describe();
+        }
+
+        @Override
+        public String describe() {
+            return "flag " + this.name;
         }
     }
 
@@ -109,6 +138,11 @@ sealed interface IPAccessRequirement {
             }
             return missing.isEmpty() ? null : String.join(" and ", missing);
         }
+
+        @Override
+        public String describe() {
+            return "all of " + IPAccessRequirement.describe(this.parts);
+        }
     }
 
     record Any(List<IPAccessRequirement> parts) implements IPAccessRequirement {
@@ -133,6 +167,11 @@ sealed interface IPAccessRequirement {
             }
             return "one of (" + String.join(", ", missing) + ")";
         }
+
+        @Override
+        public String describe() {
+            return "one of " + IPAccessRequirement.describe(this.parts);
+        }
     }
 
     record Not(IPAccessRequirement part) implements IPAccessRequirement {
@@ -143,7 +182,12 @@ sealed interface IPAccessRequirement {
 
         @Override
         public String missing(@Nullable final ServerPlayer player, final MinecraftServer server) {
-            return this.test(player, server) ? null : "not " + this.part;
+            return this.test(player, server) ? null : this.describe();
+        }
+
+        @Override
+        public String describe() {
+            return "not " + this.part.describe();
         }
     }
 
@@ -159,9 +203,9 @@ sealed interface IPAccessRequirement {
         final String key = object.keySet().iterator().next();
         final JsonElement value = object.get(key);
         return switch (key) {
-            case "advancement" -> new Advancement(ResourceLocation.parse(value.getAsString()));
-            case "tag" -> new Tag(value.getAsString());
-            case "flag" -> new Flag(value.getAsString());
+            case "advancement" -> new Advancement(ResourceLocation.parse(IPAccessRule.string(value, key)));
+            case "tag" -> new Tag(IPAccessRule.string(value, key));
+            case "flag" -> new Flag(IPAccessRule.string(value, key));
             case "all" -> new All(parseList(value));
             case "any" -> new Any(parseList(value));
             case "not" -> new Not(parse(value));

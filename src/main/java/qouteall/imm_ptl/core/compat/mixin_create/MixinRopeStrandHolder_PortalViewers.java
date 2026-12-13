@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import qouteall.imm_ptl.core.compat.sable_integration.IPPortalViewersAPIImpl;
 import qouteall.imm_ptl.core.compat.sable_integration.IPRopePortalSync;
 
 import java.util.List;
@@ -25,7 +26,7 @@ import java.util.UUID;
  * <p>
  * {@code RopeStrandHolderBehavior} sends its strand only to players tracking its chunk in its own dimension,
  * raw, and drops tracked players that {@code level.getPlayerByUUID} cannot find. Here the tracking list also
- * holds portal viewers ({@link IPRopePortalSync#withPortalViewers}), packets to them are dimension-tagged, and
+ * holds portal viewers ({@link IPPortalViewersAPIImpl#withPortalViewers}), packets to them are dimension-tagged, and
  * tracked players are looked up server-wide so a portal viewer is not dropped and re-sent the strand every
  * tick.
  */
@@ -41,7 +42,7 @@ public abstract class MixinRopeStrandHolder_PortalViewers {
     private void ip_addPortalViewers(CallbackInfoReturnable<List<ServerPlayer>> cir) {
         BlockEntityBehaviour self = (BlockEntityBehaviour) (Object) this;
         if (self.getWorld() instanceof ServerLevel level) {
-            cir.setReturnValue(IPRopePortalSync.withPortalViewers(level, self.getPos(), cir.getReturnValue()));
+            cir.setReturnValue(IPPortalViewersAPIImpl.withPortalViewers(level, self.getPos(), cir.getReturnValue()));
         }
     }
 

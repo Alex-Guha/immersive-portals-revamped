@@ -102,7 +102,7 @@ final class IPShipCrew {
         }
         if (!LOGGED.isEmpty()) {
             final long now = server.overworld().getGameTime();
-            LOGGED.values().removeIf(logged -> now - logged.gameTime() > LOG_AGAIN_TICKS || now < logged.gameTime());
+            LOGGED.values().removeIf(logged -> !IPPortalAccess.within(now - logged.gameTime(), LOG_AGAIN_TICKS));
         }
     }
 

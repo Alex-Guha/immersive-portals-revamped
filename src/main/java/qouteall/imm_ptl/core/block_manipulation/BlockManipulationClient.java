@@ -27,6 +27,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
+import qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim;
 import qouteall.imm_ptl.core.compat.sable_integration.IPShipBlockInteraction;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.PortalPlaceholderBlock;
@@ -157,13 +158,11 @@ public class BlockManipulationClient {
     
     /**
      * Immersive Aeronautics: the crosshair is on a Create part's lone bridge piece in a portal block, or on the portal
-     * block itself with a hopper in hand (IPPortalHopperAim).
+     * block itself with a hopper in hand ({@link IPPortalHopperAim#isClickTarget}).
      */
     private static boolean isBridgePieceHit() {
         return client.hitResult instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
-            && client.level.getBlockState(blockHit.getBlockPos()).getBlock() == PortalPlaceholderBlock.instance
-            && (PortalPlaceholderBlock.bridgePiece(client.level, blockHit.getBlockPos()) != null
-                || qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(client.player));
+            && IPPortalHopperAim.isClickTarget(client.level, blockHit.getBlockPos(), client.player);
     }
     
     /**
@@ -172,7 +171,7 @@ public class BlockManipulationClient {
      */
     private static boolean isFlushBlockHit(Portal portal) {
         return client.hitResult instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
-            && qouteall.imm_ptl.core.compat.portal_pieces.IPPortalHopperAim.aims(client.player)
+            && IPPortalHopperAim.aims(client.player)
             && qouteall.imm_ptl.core.compat.portal_pieces.IPWallPortalCapabilities.covers(portal, blockHit.getBlockPos(), blockHit.getDirection());
     }
 

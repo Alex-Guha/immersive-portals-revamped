@@ -11,6 +11,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
+import qouteall.imm_ptl.core.compat.IPRevampedSavedData;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -18,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /**
  * Which portals each ship straddles, kept across a restart and across the ship unloading, so a ship that loads still
@@ -28,7 +29,7 @@ import qouteall.imm_ptl.core.compat.IPRevampedIds;
  * face of one of two portals facing each other included, whose far half was the ship's whole middle; cut out of its
  * own world there, the ship fell through the ground.
  */
-final class IPStraddleSavedSessions extends SavedData {
+final class IPStraddleSavedSessions extends IPRevampedSavedData {
     /** Ships kept at most; the oldest go first (a ship removed while unloaded never comes back to clear its entry). */
     private static final int MAX_SHIPS = 512;
 
@@ -52,13 +53,6 @@ final class IPStraddleSavedSessions extends SavedData {
             }
         }
         return saved;
-    }
-
-    /** Writes the file, then removes 2.x's copy of it, if any ({@link IPRevampedIds#savedData}). */
-    @Override
-    public void save(final java.io.File file, final HolderLookup.Provider registries) {
-        super.save(file, registries);
-        IPRevampedIds.dropOldData(file);
     }
 
     @Override

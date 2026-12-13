@@ -10,10 +10,10 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 import java.util.Set;
 import java.util.TreeSet;
-import qouteall.imm_ptl.core.compat.IPRevampedIds;
 
 /** World flags for access rules ({@code /immersive_portals_revamped access flag}), saved with the overworld. */
 final class IPAccessFlags extends SavedData {

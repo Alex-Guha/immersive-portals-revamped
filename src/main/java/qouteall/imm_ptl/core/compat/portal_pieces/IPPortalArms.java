@@ -19,7 +19,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -237,58 +236,8 @@ final class IPPortalArms {
         // the part's face is at 0 in the portal block when it lies on the negative side, else at 1
         final float low = positive ? from : 1 - to;
         final float high = positive ? to : 1 - from;
-        final BakedQuad above = clip(quad, axis, low, true);
-        return above == null ? null : clip(above, axis, high, false);
-    }
-
-    /** The part of {@code quad} with coordinate {@code axis} at least ({@code keepAbove}) or at most {@code value}. */
-    private static @Nullable BakedQuad clip(final BakedQuad quad, final int axis, final float value, final boolean keepAbove) {
-        final int[] vertices = quad.getVertices();
-        final float[] along = new float[4];
-        final boolean[] inside = new boolean[4];
-        boolean all = true;
-        boolean none = true;
-        for (int v = 0; v < 4; v++) {
-            along[v] = coord(vertices, v, axis);
-            inside[v] = keepAbove ? along[v] >= value - EPS : along[v] <= value + EPS;
-            all &= inside[v];
-            none &= !inside[v];
-        }
-        if (all) {
-            return quad;
-        }
-        if (none) {
-            return null;
-        }
-        final List<int[]> kept = new ArrayList<>(5);
-        for (int v = 0; v < 4; v++) {
-            final int next = (v + 1) % 4;
-            if (inside[v]) {
-                kept.add(Arrays.copyOfRange(vertices, v * STRIDE, v * STRIDE + STRIDE));
-            }
-            if (inside[v] != inside[next]) {
-                final float t = (value - along[v]) / (along[next] - along[v]);
-                final int[] vertex = Arrays.copyOfRange(vertices, v * STRIDE, v * STRIDE + STRIDE);
-                for (final int i : new int[]{0, 1, 2, 4, 5}) { // position, texture coordinates
-                    final float x = Float.intBitsToFloat(vertices[v * STRIDE + i]);
-                    final float y = Float.intBitsToFloat(vertices[next * STRIDE + i]);
-                    vertex[i] = Float.floatToRawIntBits(x + (y - x) * t);
-                }
-                vertex[axis] = Float.floatToRawIntBits(value);
-                kept.add(vertex);
-            }
-        }
-        if (kept.size() < 3 || kept.size() > 4) {
-            return null;
-        }
-        while (kept.size() < 4) {
-            kept.add(kept.get(kept.size() - 1));
-        }
-        final int[] clipped = new int[STRIDE * 4];
-        for (int v = 0; v < 4; v++) {
-            System.arraycopy(kept.get(v), 0, clipped, v * STRIDE, STRIDE);
-        }
-        return new BakedQuad(clipped, quad.getTintIndex(), quad.getDirection(), quad.getSprite(), quad.isShade(), quad.hasAmbientOcclusion());
+        final BakedQuad above = IPPortalSectionPieces.clipAxis(quad, axis, low, true);
+        return above == null ? null : IPPortalSectionPieces.clipAxis(above, axis, high, false);
     }
 
     private static float coord(final int[] vertices, final int vertex, final int axis) {

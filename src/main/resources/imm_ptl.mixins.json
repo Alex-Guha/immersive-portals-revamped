@@ -33,7 +33,7 @@
     "common.access.MixinServerGamePacketListener_ClosedStackFloor",
     "common.portal_pieces.MixinDispenserBlock_PortalFacing",
     "common.portal_pieces.MixinServerLevel_PortalCapabilities",
-    "common.portal_pieces.MixinBlockCapability_StackPlanes",
+    "common.portal_pieces.MixinBlockCapability_FlushOpenings",
     "common.portal_pieces.MixinBlockCapabilityCache_StackPlanes",
     "common.portal_pieces.MixinServerLevel_StackPlaneChanges",
     "common.portal_pieces.MixinBlockItem_StackPlanes",

@@ -4,14 +4,17 @@
 package qouteall.imm_ptl.core.compat.portal_pieces;
 
 import com.mojang.logging.LogUtils;
+import de.nick1st.imm_ptl.events.PortalDisposeEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -76,8 +79,8 @@ public final class IPPortalAcross {
 
     /** Server thread only. */
     private static final Map<Key, Watch> WATCHED = new HashMap<>();
-    /** The watched faces by the far end they reach (dimension, far block), for {@link #onInvalidated}. */
-    private static final Map<Key, Set<Key>> BY_FAR_END = new HashMap<>();
+    /** The watched faces by the far block they reach, for {@link #onInvalidated}. */
+    private static final Map<GlobalPos, Set<Key>> BY_FAR_END = new HashMap<>();
     private static boolean invalidating;
     /** Watched faces whose far block changed, told at the next tick ({@link #onFarChanged}). */
     private static final Set<Key> CHANGED_FAR = new HashSet<>();
@@ -95,7 +98,7 @@ public final class IPPortalAcross {
                 portalsChanged = true;
             }
         });
-        NeoForge.EVENT_BUS.addListener(de.nick1st.imm_ptl.events.PortalDisposeEvent.class, event -> {
+        NeoForge.EVENT_BUS.addListener(PortalDisposeEvent.class, event -> {
             if (!event.portal.level().isClientSide() && !WATCHED.isEmpty()) {
                 portalsChanged = true;
             }
@@ -205,7 +208,7 @@ public final class IPPortalAcross {
     /** The answer for a watched face changed: tell both ends (old and new) and the portal blocks between. */
     private static void notice(final ServerLevel level, final BlockPos pos, final Direction side, @Nullable final Across old,
                                @Nullable final Across now) {
-        LOGGER.info("[IPPieces] {} {} {}: {} -> {}", level.dimension().location(), pos.toShortString(), side,
+        LOGGER.debug("[IPPieces] {} {} {}: {} -> {}", level.dimension().location(), pos.toShortString(), side,
             describe(old), describe(now));
         touch(level, pos, side);
         if (old != null) {
@@ -228,7 +231,7 @@ public final class IPPortalAcross {
         final BlockState neighbourState = level.getBlockState(neighbour);
         final BlockState before = level.getBlockState(pos);
         if (!before.isAir()) {
-            net.minecraft.world.level.block.Block.updateOrDestroy(before,
+            Block.updateOrDestroy(before,
                 before.updateShape(side, neighbourState, level, pos, neighbour), level, pos, 3);
         }
         final BlockState state = level.getBlockState(pos);
@@ -240,19 +243,19 @@ public final class IPPortalAcross {
 
     private static void index(final Key key, @Nullable final Across old, @Nullable final Across now) {
         if (old != null) {
-            final Key far = farKey(old);
+            final GlobalPos far = farEnd(old);
             final Set<Key> faces = BY_FAR_END.get(far);
             if (faces != null && faces.remove(key) && faces.isEmpty()) {
                 BY_FAR_END.remove(far);
             }
         }
         if (now != null) {
-            BY_FAR_END.computeIfAbsent(farKey(now), k -> new HashSet<>()).add(key);
+            BY_FAR_END.computeIfAbsent(farEnd(now), k -> new HashSet<>()).add(key);
         }
     }
 
-    private static Key farKey(final Across across) {
-        return new Key(across.level().dimension(), across.pos(), Direction.DOWN);
+    private static GlobalPos farEnd(final Across across) {
+        return GlobalPos.of(across.level().dimension(), across.pos());
     }
 
     /**
@@ -263,30 +266,11 @@ public final class IPPortalAcross {
         if (BY_FAR_END.isEmpty() || invalidating) {
             return;
         }
-        final Set<Key> faces = BY_FAR_END.get(new Key(level.dimension(), pos, Direction.DOWN));
+        final Set<Key> faces = BY_FAR_END.get(GlobalPos.of(level.dimension(), pos));
         if (faces == null) {
             return;
         }
         invalidateNear(List.copyOf(faces));
-    }
-
-    /**
-     * The block at {@code pos} changed (a portal block next to it had its shape updated): the parts whose faces reach it
-     * are told at the next tick ({@link #touch}), as of a block placed or broken beside them. Server thread.
-     */
-    public static void onFarChanged(final ServerLevel level, final BlockPos pos) {
-        if (BY_FAR_END.isEmpty()) {
-            return;
-        }
-        final Set<Key> faces = BY_FAR_END.get(new Key(level.dimension(), pos, Direction.DOWN));
-        if (faces != null) {
-            CHANGED_FAR.addAll(faces);
-        }
-    }
-
-    /** Whether any watched face has a far end: else no block change can concern one. */
-    public static boolean watchesAny() {
-        return !BY_FAR_END.isEmpty();
     }
 
     /** The same for a whole chunk (loaded or unloaded). */
@@ -302,6 +286,25 @@ public final class IPPortalAcross {
             }
         });
         invalidateNear(faces);
+    }
+
+    /**
+     * The block at {@code pos} changed (a portal block next to it had its shape updated): the parts whose faces reach it
+     * are told at the next tick ({@link #touch}), as of a block placed or broken beside them. Server thread.
+     */
+    public static void onFarChanged(final ServerLevel level, final BlockPos pos) {
+        if (BY_FAR_END.isEmpty()) {
+            return;
+        }
+        final Set<Key> faces = BY_FAR_END.get(GlobalPos.of(level.dimension(), pos));
+        if (faces != null) {
+            CHANGED_FAR.addAll(faces);
+        }
+    }
+
+    /** Whether any watched face has a far end: else no block change can concern one. */
+    public static boolean watchesAny() {
+        return !BY_FAR_END.isEmpty();
     }
 
     private static void invalidateNear(final List<Key> faces) {
@@ -322,7 +325,8 @@ public final class IPPortalAcross {
         }
     }
 
-    private static String describe(@Nullable final Across across) {
+    /** {@code across} in a log line or a command's reply. */
+    static String describe(@Nullable final Across across) {
         return across == null ? "nothing" : across.level().dimension().location() + " " + across.pos().toShortString() + " "
             + across.side() + " through " + across.through().getUUID() + (across.shipInvolved() ? " (ship)" : "");
     }
