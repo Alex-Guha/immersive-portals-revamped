@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.mixin_render_tweaks;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -22,6 +23,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.compat.IPVistaFeeds;
+import qouteall.imm_ptl.core.render.context_management.PortalRendering;
+import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
 /**
  * Vista's camera feeds under IP ({@link IPVistaFeeds}).
@@ -80,5 +83,25 @@ public class MixinVistaLevelRenderer_FeedWorld {
         IPVistaFeeds.drawFeedLevel(camera, view, projection, () -> original.call(
             levelRenderer, deltaTracker, renderBlockOutline, camera, gameRenderer, lightTexture, view, projection
         ));
+    }
+
+    /**
+     * Vista 6.0.5 caches the main view's fog and sky color whenever {@code !isRenderingLiveFeed()} and reuses them
+     * while {@code isRenderingMirrorOfMainView()} is true. Portal passes also run with {@code !isRenderingLiveFeed()},
+     * overwriting Vista's static {@code vista$mainFogColor} (and the level's {@code vista$mainSkyColor} on
+     * same-dimension portals), and mirrors seen in a portal pass or switched world render a different world or
+     * vantage point. Compute fresh fog and sky whenever a portal pass is active, the client world is switched, or any
+     * portal rendered earlier in the frame.
+     */
+    @ModifyReturnValue(method = "isRenderingMirrorOfMainView", at = @At("RETURN"), require = 0)
+    private static boolean ip_noMainViewFogInPortalWorld(boolean mainViewMirror) {
+        if (mainViewMirror && (
+            PortalRendering.isRendering()
+                || ClientWorldLoader.getIsWorldSwitched()
+                || RenderStates.portalsRenderedThisFrame > 0
+        )) {
+            return false;
+        }
+        return mainViewMirror;
     }
 }

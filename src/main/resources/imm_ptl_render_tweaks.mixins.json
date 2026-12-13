@@ -42,6 +42,8 @@
     "MixinSwayEngine_OncePerFrame",
     "MixinModMenu_OneEntry",
     "MixinVistaLevelRenderer_FeedWorld",
+    "MixinVistaMirrorReflectionTexture_PortalViews",
+    "MixinVistaScreenOcclusion_PortalViews",
     "MixinVistaViewFinderController_PortalViews"
   ],
   "injectors": {

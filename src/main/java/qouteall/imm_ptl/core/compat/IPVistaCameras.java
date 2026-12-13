@@ -4,6 +4,8 @@
 package qouteall.imm_ptl.core.compat;
 
 import net.mehvahdjukaar.vista.common.broadcast.BroadcastManager;
+import net.mehvahdjukaar.vista.common.broadcast.IBroadcastLocation;
+import net.mehvahdjukaar.vista.common.broadcast.LevelBEBroadcastLocation;
 import net.mehvahdjukaar.vista.common.tv.TVBlockEntity;
 import net.mehvahdjukaar.vista.integration.sable.SableCompat;
 import net.minecraft.core.GlobalPos;
@@ -24,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
 
@@ -102,6 +105,7 @@ public final class IPVistaCameras {
         List<ChunkLoader> baseLoaders, Set<GlobalPos> found, Set<TVBlockEntity> visited, List<GlobalPos> newlyFound
     ) {
         BroadcastManager broadcasts = BroadcastManager.getInstance(level);
+        MinecraftServer server = level.getServer();
         for (TVBlockEntity tv : List.copyOf(tvs)) {
             if (tv.isRemoved() || visited.contains(tv)) {
                 continue;
@@ -111,12 +115,37 @@ public final class IPVistaCameras {
                 continue;
             }
             visited.add(tv);
-            GlobalPos viewfinder = IEVistaServerCameraChunkManager.ip_findViewFinderShownBy(tv, broadcasts, level.getServer());
-            if (viewfinder == null) {
+            UUID feedId = tv.getViewingFeedId();
+            if (feedId == null) {
                 continue;
             }
+            IBroadcastLocation location = broadcasts.getFeedLocationById(feedId);
+            if (location == null) {
+                continue;
+            }
+            GlobalPos rawPos = location.getChunkSendPosition();
+            if (rawPos == null) {
+                continue;
+            }
+            ServerLevel targetLevel = server.getLevel(rawPos.dimension());
+            GlobalPos viewfinder;
+            boolean isOnSubLevel = false;
+            if (targetLevel == null) {
+                viewfinder = rawPos;
+            }
+            else {
+                ChunkPos projected = SableCompat.projectChunkOutOfSubLevel(targetLevel, rawPos.pos());
+                if (projected == null) {
+                    continue;
+                }
+                // as Vista 6.0.5 does: a viewfinder on a Sable sub-level still needs tracking even if its
+                // projected world chunk is already covered by the player's own view
+                isOnSubLevel = location instanceof LevelBEBroadcastLocation beLocation
+                    && SableCompat.isOnSubLevel(targetLevel, beLocation.globalPos().pos());
+                viewfinder = GlobalPos.of(rawPos.dimension(), projected.getWorldPosition());
+            }
             // already sent to the player with its surroundings, through its view or a portal's (as Vista skips one in view)
-            if (isCovered(baseLoaders, viewfinder)) {
+            if (!isOnSubLevel && isCovered(baseLoaders, viewfinder)) {
                 continue;
             }
             if (found.add(viewfinder)) {
