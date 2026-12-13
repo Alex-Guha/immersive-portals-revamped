@@ -1,5 +1,14 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.compat;
 
+import gravitychanger.api.GravityChangerAPI;
+import gravitychanger.util.RotationUtil;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -74,13 +83,18 @@ public class GravityChangerInterface {
     private static void warnGravityChangerNotPresent() {
         if (!warned) {
             warned = true;
+            // Immersive Aeronautics: links to Gravity Control, the NeoForge port
             CHelper.printChat(Component.translatable("imm_ptl.missing_gravity_changer")
-                .append(McHelper.getLinkText("https://modrinth.com/mod/gravity-api-fork"))
+                .append(McHelper.getLinkText("https://www.curseforge.com/minecraft/mc-mods/gravity-control"))
             );
         }
     }
 
-    // TODO @Nick1st - Gravity Charger Port
+    /**
+     * Immersive Aeronautics: filled in for Gravity Control (mod id {@code gravitychanger}), the NeoForge 1.21.1 port of qouteall's
+     * Gravity Changer: same API as the original under the package {@code gravitychanger}.
+     * Only instantiated when that mod is loaded, so its classes are never touched otherwise.
+     */
     public static class OnGravityChangerPresent extends Invoker {
         @Override
         public boolean isGravityChangerPresent() {
@@ -89,85 +103,67 @@ public class GravityChangerInterface {
         
         @Override
         public Vec3 getEyeOffset(Entity entity) {
-            return new Vec3(0, entity.getEyeHeight(), 0);
-//            return GravityChangerAPI.getEyeOffset(entity);
+            return GravityChangerAPI.getEyeOffset(entity);
         }
         
         @Override
         public Direction getGravityDirection(Entity entity) {
-            return Direction.DOWN;
-//            return GravityChangerAPI.getGravityDirection(entity);
+            return GravityChangerAPI.getGravityDirection(entity);
         }
         
         @Override
         public Direction getBaseGravityDirection(Entity entity) {
-            return Direction.DOWN;
-//            return GravityChangerAPI.getBaseGravityDirection(entity);
+            return GravityChangerAPI.getBaseGravityDirection(entity);
         }
         
         @Override
         public void setBaseGravityDirectionServer(Entity entity, Direction direction) {
-//            GravityChangerAPI.setBaseGravityDirection(entity, direction);
+            GravityChangerAPI.setBaseGravityDirection(entity, direction);
         }
         
         @Override
         public void setClientPlayerGravityDirection(Player player, Direction direction) {
-            setClientPlayerGravityDirectionClientOnly(player, direction);
-        }
-        
-        //@OnlyIn(Dist.CLIENT)
-        private void setClientPlayerGravityDirectionClientOnly(
-            Player player, Direction direction
-        ) {
-//            Validate.isTrue(Minecraft.getInstance().isSameThread());
-//
-//            GravityChangerAPI.instantlySetClientBaseGravityDirection(player, direction);
+            GravityChangerAPI.instantlySetClientBaseGravityDirection(player, direction);
         }
         
         @Nullable
         @Override
         public DQuaternion getExtraCameraRotation(Direction gravityDirection) {
-            return null;
-//            if (gravityDirection == Direction.DOWN) {
-//                return null;
-//            }
-//
-//            return DQuaternion.fromMcQuaternion(RotationUtil.getWorldRotationQuaternion(gravityDirection));
+            if (gravityDirection == Direction.DOWN) {
+                return null;
+            }
+            
+            return DQuaternion.fromMcQuaternion(RotationUtil.getWorldRotationQuaternion(gravityDirection));
         }
         
         @Override
         public Vec3 getWorldVelocity(Entity entity) {
-            return entity.getDeltaMovement();
-            //return GravityChangerAPI.getWorldVelocity(entity);
+            return GravityChangerAPI.getWorldVelocity(entity);
         }
         
         @Override
         public void setWorldVelocity(Entity entity, Vec3 newVelocity) {
-            //GravityChangerAPI.setWorldVelocity(entity, newVelocity);
+            GravityChangerAPI.setWorldVelocity(entity, newVelocity);
         }
         
         @Override
         public Vec3 transformPlayerToWorld(Direction gravity, Vec3 vec3d) {
-            return vec3d;
-            //return RotationUtil.vecPlayerToWorld(vec3d, gravity);
+            return RotationUtil.vecPlayerToWorld(vec3d, gravity);
         }
         
         @Override
         public Vec3 transformWorldToPlayer(Direction gravity, Vec3 vec3d) {
-            return vec3d;
-            //return RotationUtil.vecWorldToPlayer(vec3d, gravity);
+            return RotationUtil.vecWorldToPlayer(vec3d, gravity);
         }
         
         @Override
         public Direction transformDirPlayerToWorld(Direction gravity, Direction direction) {
-            return direction;
-            //return RotationUtil.dirPlayerToWorld(direction, gravity);
+            return RotationUtil.dirPlayerToWorld(direction, gravity);
         }
         
         @Override
         public Direction transformDirWorldToPlayer(Direction gravity, Direction direction) {
-            return direction;
-            //return RotationUtil.dirWorldToPlayer(direction, gravity);
+            return RotationUtil.dirWorldToPlayer(direction, gravity);
         }
     }
 }

@@ -89,12 +89,13 @@ public class IPModEntry {
             Helper.log("Dimensional Threading is not present");
         }
         
-        if (ModList.get().isLoaded("gravity_changer_q")) {
+        // Immersive Aeronautics: Gravity Control, the NeoForge port of Gravity Changer (the Fabric original was gravity_changer_q)
+        if (ModList.get().isLoaded("gravitychanger")) {
             GravityChangerInterface.invoker = new GravityChangerInterface.OnGravityChangerPresent();
-            Helper.log("Gravity API is present");
+            Helper.log("Gravity Control is present");
         }
         else {
-            Helper.log("Gravity API is not present");
+            Helper.log("Gravity Control is not present");
         }
         
     }
