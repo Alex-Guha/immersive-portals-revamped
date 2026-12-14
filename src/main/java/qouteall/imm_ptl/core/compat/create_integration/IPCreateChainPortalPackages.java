@@ -74,21 +74,25 @@ public final class IPCreateChainPortalPackages {
             final List<ChainConveyorPackage> boxes = travelling.get(link.getKey());
             if (boxes != null && boxes.contains(box)) {
                 final Portal portal = IPPortalLinks.find(wheel.getLevel(), link.getValue().portal());
-                return portal != null && pastPlane(portal, wheel, box.worldPosition) >= -NEAR;
+                final IPPortalLinks.Framed framed = portal == null ? null : IPPortalLinks.framed(portal);
+                return framed != null && pastPlane(framed, wheel, box.worldPosition) >= -NEAR;
             }
         }
         return false;
     }
 
-    /** How far {@code pos} is past {@code portal}'s plane, seen from {@code wheel}'s side (negative on its side). */
-    private static double pastPlane(final Portal portal, final ChainConveyorBlockEntity wheel, final Vec3 pos) {
-        return -pos.subtract(portal.getOriginPos()).dot(keptNormal(portal, wheel));
+    /**
+     * How far {@code pos} (in the wheel's frame: its ship's plot, or the world) is past {@code portal}'s plane, seen from
+     * {@code wheel}'s side (negative on its side).
+     */
+    private static double pastPlane(final IPPortalLinks.Framed portal, final ChainConveyorBlockEntity wheel, final Vec3 pos) {
+        return -pos.subtract(portal.planePoint()).dot(keptNormal(portal, wheel));
     }
 
     /** The portal's normal turned towards {@code wheel}'s side. */
-    private static Vec3 keptNormal(final Portal portal, final ChainConveyorBlockEntity wheel) {
-        final Vec3 normal = portal.getNormal();
-        return Vec3.atCenterOf(wheel.getBlockPos()).subtract(portal.getOriginPos()).dot(normal) < 0 ? normal.reverse() : normal;
+    private static Vec3 keptNormal(final IPPortalLinks.Framed portal, final ChainConveyorBlockEntity wheel) {
+        final Vec3 normal = portal.planeNormal();
+        return Vec3.atCenterOf(wheel.getBlockPos()).subtract(portal.planePoint()).dot(normal) < 0 ? normal.reverse() : normal;
     }
 
     /** The packages of {@code wheel}'s chains through portals that are near the plane or through it, on this side. */
@@ -99,7 +103,8 @@ public final class IPCreateChainPortalPackages {
         }
         final float partialTicks = AnimationTickHolder.getPartialTicks(level);
         for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
-            final Portal portal = IPPortalLinks.find(level, link.getValue().portal());
+            final Portal found = IPPortalLinks.find(level, link.getValue().portal());
+            final IPPortalLinks.Framed portal = found == null ? null : IPPortalLinks.framed(found);
             if (portal == null) {
                 continue;
             }
@@ -114,7 +119,7 @@ public final class IPCreateChainPortalPackages {
                 }
             }
             // the far wheel's coming this way, seen back through the portal, from the plane on
-            final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, link.getValue());
+            final IPPortalLinks.Linked far = IPPortalLinks.link(level, wheel.getBlockPos(), link.getValue());
             if (far == null || !(far.level().getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel)) {
                 continue;
             }
@@ -122,8 +127,8 @@ public final class IPCreateChainPortalPackages {
                     .get(link.getKey().multiply(-1));
             if (coming != null) {
                 for (final ChainConveyorPackage box : coming) {
-                    if (box.worldPosition != null && pastPlane(portal, wheel, portal.inverseTransformPoint(box.worldPosition)) < NEAR) {
-                        draw(wheel, farWheel, far.level(), portal::inverseTransformPoint, portal, box, ms, buffer, partialTicks);
+                    if (box.worldPosition != null && pastPlane(portal, wheel, far.framed().toNear(box.worldPosition)) < NEAR) {
+                        draw(wheel, farWheel, far.level(), far.framed()::toNear, portal, box, ms, buffer, partialTicks);
                     }
                 }
             }
@@ -135,7 +140,7 @@ public final class IPCreateChainPortalPackages {
      * (from {@code owner}'s level to {@code wheel}'s), cut at {@code portal}'s plane on {@code wheel}'s side.
      */
     private static void draw(final ChainConveyorBlockEntity wheel, final ChainConveyorBlockEntity owner, final Level ownerLevel,
-                             final UnaryOperator<Vec3> toHere, final Portal portal, final ChainConveyorPackage box, final PoseStack ms,
+                             final UnaryOperator<Vec3> toHere, final IPPortalLinks.Framed portal, final ChainConveyorPackage box, final PoseStack ms,
                              final MultiBufferSource buffer, final float partialTicks) {
         if (box.item == null || box.item.isEmpty()) {
             return;
@@ -170,7 +175,7 @@ public final class IPCreateChainPortalPackages {
 
         // the plane in the space the vertices come out in: this block's pose
         final Vec3 keep = keptNormal(portal, wheel);
-        final Vec3 local = portal.getOriginPos().subtract(Vec3.atLowerCornerOf(pos));
+        final Vec3 local = portal.planePoint().subtract(Vec3.atLowerCornerOf(pos));
         final Vector3f point = ms.last().pose().transformPosition(new Vector3f((float) local.x, (float) local.y, (float) local.z));
         final Vector3f normal = ms.last().normal().transform(new Vector3f((float) keep.x, (float) keep.y, (float) keep.z));
         final IPPlaneClipConsumer cut = new IPPlaneClipConsumer(buffer.getBuffer(RenderType.cutoutMipped()), point, normal);

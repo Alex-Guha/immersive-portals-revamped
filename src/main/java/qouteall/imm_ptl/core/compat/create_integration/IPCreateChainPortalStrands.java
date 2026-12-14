@@ -39,25 +39,27 @@ public final class IPCreateChainPortalStrands {
     private IPCreateChainPortalStrands() {
     }
 
-    /** The portal a strand of {@code wheel} with these stats goes through; null for a strand in one level. */
+    /** The portal a strand of {@code wheel} with these stats goes through, in frames; null for a strand in one level. */
     @Nullable
-    public static Portal portalOf(final ChainConveyorBlockEntity wheel, final ChainConveyorBlockEntity.ConnectionStats stats) {
+    public static IPPortalLinks.Framed portalOf(final ChainConveyorBlockEntity wheel, final ChainConveyorBlockEntity.ConnectionStats stats) {
         final Map<BlockPos, IPPortalLinkAPI.PortalTarget> links = IPCreateChainPortals.links(wheel);
         if (links.isEmpty() || wheel.getLevel() == null) {
             return null;
         }
+        wheel.prepareStats();
         for (final Map.Entry<BlockPos, ChainConveyorBlockEntity.ConnectionStats> entry : wheel.connectionStats.entrySet()) {
             if (entry.getValue() == stats) {
                 final IPPortalLinkAPI.PortalTarget target = links.get(entry.getKey());
-                return target == null ? null : IPPortalLinks.find(wheel.getLevel(), target.portal());
+                final Portal portal = target == null ? null : IPPortalLinks.find(wheel.getLevel(), target.portal());
+                return portal == null ? null : IPPortalLinks.framed(portal);
             }
         }
         return null;
     }
 
     /** The length of a strand through {@code portal} on this side: up to the plane. */
-    public static float ownLength(final Portal portal, final ChainConveyorBlockEntity.ConnectionStats stats, final float length) {
-        final double t = IPCreateChainPortals.crossing(portal, stats.start(), stats.end());
+    public static float ownLength(final IPPortalLinks.Framed portal, final ChainConveyorBlockEntity.ConnectionStats stats, final float length) {
+        final double t = portal.crossing(stats.start(), stats.end());
         return Double.isNaN(t) ? length : (float) (length * t);
     }
 
@@ -68,18 +70,18 @@ public final class IPCreateChainPortalStrands {
             return;
         }
         for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
-            final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, link.getValue());
+            final IPPortalLinks.Linked far = IPPortalLinks.link(level, wheel.getBlockPos(), link.getValue());
             if (far == null || !(far.level().getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel)) {
                 continue;
             }
-            final ChainConveyorBlockEntity.ConnectionStats farStats = farWheel.connectionStats.get(link.getKey().multiply(-1));
+            final ChainConveyorBlockEntity.ConnectionStats farStats = statsOf(farWheel, link.getKey().multiply(-1));
             if (farStats == null) {
                 continue;
             }
             // the far strand seen back through the portal: in this level, from near the far wheel's image to this wheel
-            final Vec3 start = far.portal().inverseTransformPoint(farStats.start());
-            final Vec3 end = far.portal().inverseTransformPoint(farStats.end());
-            final double t = IPCreateChainPortals.crossing(far.portal(), start, end);
+            final Vec3 start = far.framed().toNear(farStats.start());
+            final Vec3 end = far.framed().toNear(farStats.end());
+            final double t = far.framed().crossing(start, end);
             if (Double.isNaN(t)) {
                 continue;
             }
@@ -98,22 +100,29 @@ public final class IPCreateChainPortalStrands {
         }
         final Vec3 corner = Vec3.atLowerCornerOf(wheel.getBlockPos());
         for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
-            final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, link.getValue());
+            final IPPortalLinks.Linked far = IPPortalLinks.link(level, wheel.getBlockPos(), link.getValue());
             if (far == null || !(far.level().getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel)) {
                 continue;
             }
-            final ChainConveyorBlockEntity.ConnectionStats farStats = farWheel.connectionStats.get(link.getKey().multiply(-1));
+            final ChainConveyorBlockEntity.ConnectionStats farStats = statsOf(farWheel, link.getKey().multiply(-1));
             if (farStats == null) {
                 continue;
             }
-            final Vec3 start = far.portal().inverseTransformPoint(farStats.start());
-            final Vec3 end = far.portal().inverseTransformPoint(farStats.end());
-            final double t = IPCreateChainPortals.crossing(far.portal(), start, end);
+            final Vec3 start = far.framed().toNear(farStats.start());
+            final Vec3 end = far.framed().toNear(farStats.end());
+            final double t = far.framed().crossing(start, end);
             if (!Double.isNaN(t)) {
                 shapes.add(new IPChainFarStrandShape(link.getKey(), start.lerp(end, t).subtract(corner), end.subtract(corner),
                         far.level().dimension(), far.pos(), link.getKey().multiply(-1), (float) (farStats.chainLength() * t)));
             }
         }
+    }
+
+    /** A wheel's strand stats for {@code connection}: Create works them out on first use (a wheel just loaded has none). */
+    @Nullable
+    static ChainConveyorBlockEntity.ConnectionStats statsOf(final ChainConveyorBlockEntity wheel, final BlockPos connection) {
+        wheel.prepareStats();
+        return wheel.connectionStats == null ? null : wheel.connectionStats.get(connection);
     }
 
     private static float animation(final Level level, final float speed) {
@@ -144,7 +153,8 @@ public final class IPCreateChainPortalStrands {
         chain.uncenter();
         final int light = LightTexture.pack(level.getBrightness(LightLayer.BLOCK, tilePos), level.getBrightness(LightLayer.SKY, tilePos));
         final boolean lod = Minecraft.getInstance().level == level && !Minecraft.getInstance().getBlockEntityRenderDispatcher().camera
-                .getPosition().closerThan(Vec3.atCenterOf(tilePos).add(connection.getX() / 2.0, connection.getY() / 2.0, connection.getZ() / 2.0), MIP_DISTANCE);
+                .getPosition().closerThan(IPPortalLinks.inWorld(level,
+                Vec3.atCenterOf(tilePos).add(connection.getX() / 2.0, connection.getY() / 2.0, connection.getZ() / 2.0)), MIP_DISTANCE);
         ChainConveyorRenderer.renderChain(ms, buffer, animation, length, light, light, lod);
         ms.popPose();
     }

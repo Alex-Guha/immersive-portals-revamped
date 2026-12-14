@@ -269,6 +269,8 @@ public class BlockManipulationClient {
             remoteHitResult = shipTarget.hit();
             client.hitResult = createMissedHitResult(from, to);
             remotePointedDim = shipTarget.dimension();
+            // Immersive Portals Revamped: a ship's block behind the portal is seen through it too
+            remotePortal = shipTarget.dimension() == portal.getDestDim() ? portal : null;
             return;
         }
         

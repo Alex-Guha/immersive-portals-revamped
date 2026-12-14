@@ -38,8 +38,8 @@ import java.util.Map;
  * Tier 0 of the bridge API, the look (`docs/plans/api/portal-pieces.md`): where a part reaches a portal block with an
  * arm of its own model (a pipe's arm, a hopper's spout) and the far side takes it up, the arm goes on through the portal
  * block, repeated from the part's face to the plane and, mapped through the portal, from the far plane to the far
- * block. Drawn wherever {@link IPPortalCapabilities} connects, and only there: in the world (ships: not yet, and the
- * connection is off there too), for a block with a block entity or in {@link #BRIDGES}, not in
+ * block. Drawn wherever {@link IPPortalCapabilities} connects, and only there: in the world and on ships (a ship's
+ * pieces are cells of its plot, meshed with its sections), for a block with a block entity or in {@link #BRIDGES}, not in
  * {@link IPPortalCapabilities#NO_BRIDGE}, where no registered kind owns the space.
  */
 public final class IPPortalBridges {
@@ -116,7 +116,8 @@ public final class IPPortalBridges {
 
         @Override
         public boolean wants(final IPPortalPieceWalk.Side side) {
-            return side.farWorld() != null && side.frame() == null && side.farShip() == null;
+            // on ships too: cells are in the ship's plot, meshed with its sections (Sable compiles them as a world's)
+            return side.farWorld() != null;
         }
 
         @Override
@@ -136,7 +137,7 @@ public final class IPPortalBridges {
                 return;
             }
             final IPPortalPieceWalk.FarCell far = side.far(worldCentre);
-            if (far == null || far.frame() != null) {
+            if (far == null) {
                 return;
             }
             final ClientLevel farWorld = far.world();

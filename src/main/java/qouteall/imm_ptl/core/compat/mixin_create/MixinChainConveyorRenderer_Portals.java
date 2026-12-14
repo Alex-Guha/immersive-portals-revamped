@@ -29,7 +29,7 @@ public abstract class MixinChainConveyorRenderer_Portals {
                                final int light1, final int light2, final boolean far, final Operation<Void> original,
                                @Local(argsOnly = true) final ChainConveyorBlockEntity be,
                                @Local final ChainConveyorBlockEntity.ConnectionStats stats) {
-        final Portal portal = IPCreateChainPortalStrands.portalOf(be, stats);
+        final qouteall.imm_ptl.core.compat.IPPortalLinks.Framed portal = IPCreateChainPortalStrands.portalOf(be, stats);
         original.call(ms, buffer, animation, portal == null ? length : IPCreateChainPortalStrands.ownLength(portal, stats, length),
                 light1, light2, far);
     }

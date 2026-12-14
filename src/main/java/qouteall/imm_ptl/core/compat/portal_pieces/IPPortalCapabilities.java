@@ -37,9 +37,8 @@ import java.util.Set;
  * any of them: a pipe, cable or hopper facing a portal block reaches the block past the far side. A plain pass-through,
  * nothing held in the portal. Server side only (clients get nothing here; the look is {@code IPPortalBridges}).
  * <p>
- * Nothing passes where another kind owns the space ({@link IPPortalPieceKind}: Create's parts keep their own ways), where
- * a ship is involved (no look there yet: a connection must be drawn where it works), through two portals, while a
- * lookup through a portal is already under way on this thread (a far block that asks its own neighbours), or for
+ * Nothing passes where another kind owns the space ({@link IPPortalPieceKind}: Create's parts keep their own ways),
+ * through two portals, while a lookup through a portal is already under way on this thread (a far block that asks its own neighbours), or for
  * hoppers and droppers when {@link IPGlobal#hoppersThroughPortals} is off. Blocks in {@link #NO_BRIDGE} never pass, nor
  * do capabilities their mod marks non-proxyable ({@code RegisterCapabilitiesEvent.setNonProxyable}).
  */
@@ -124,7 +123,8 @@ public final class IPPortalCapabilities {
                 return PASS;
             }
             final IPPortalAcross.Across across = IPPortalAcross.across(level, part, toward);
-            if (across == null || across.shipInvolved() || !across.level().isLoaded(across.pos())
+            // with a ship involved too (the watch looks such faces up again every tick, so a ship flying away lets go)
+            if (across == null || !across.level().isLoaded(across.pos())
                 || !passes(across.level(), across.pos(), across.side())) {
                 return null;
             }

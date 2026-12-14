@@ -97,7 +97,7 @@ public final class IPCreateChainRiding {
         if (wheel != null && connection != null && pos.equals(ridden.offset(connection))) {
             final IPPortalLinkAPI.PortalTarget target = IPCreateChainPortals.links(wheel).get(connection);
             if (target != null) {
-                final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(wheel.getLevel(), target);
+                final IPPortalLinks.Linked far = IPPortalLinks.link(wheel.getLevel(), wheel.getBlockPos(), target);
                 if (far != null && far.level().getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel) {
                     ridingLevel = far.level().dimension();
                     return farWheel;
@@ -150,9 +150,10 @@ public final class IPCreateChainRiding {
     }
 
     /**
-     * The point the rider is pulled to (in the ridden wheel's world), where the player sees it: through the ridden
-     * wheel's portal when the player is on its other side (in another world, or past a portal within one), whichever
-     * is nearest the player.
+     * The point the rider is pulled to (in the ridden wheel's frame: its ship's plot, or the world), where the player
+     * sees it: through the ridden wheel's portal when the player is on its other side (in another world, or past a
+     * portal within one), whichever is nearest the player. A point in a ship's plot is left there: Create's own pull
+     * (with Sable's redirect) maps it out of the plot.
      */
     public static Vec3 toPlayer(final Vec3 target) {
         final Minecraft mc = Minecraft.getInstance();
@@ -160,20 +161,25 @@ public final class IPCreateChainRiding {
         if (mc.player == null || wheel == null || IPCreateChainPortals.links(wheel).isEmpty()) {
             return target;
         }
+        final Level playerLevel = mc.player.level();
         final Vec3 player = mc.player.position();
-        final boolean sameWorld = wheel.getLevel() == mc.player.level();
+        final boolean sameWorld = wheel.getLevel() == playerLevel;
         Vec3 best = sameWorld ? target : null;
+        double bestDistance = sameWorld ? IPPortalLinks.inWorld(playerLevel, target).distanceToSqr(player) : Double.POSITIVE_INFINITY;
         for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
-            if (link.getValue().dimension() != mc.player.level().dimension()) {
+            if (link.getValue().dimension() != playerLevel.dimension()) {
                 continue;
             }
             final Portal portal = IPPortalLinks.find(wheel.getLevel(), link.getValue().portal());
-            if (portal == null) {
+            final IPPortalLinks.Framed framed = portal == null ? null : IPPortalLinks.framed(portal);
+            if (framed == null) {
                 continue;
             }
-            final Vec3 seen = portal.transformPoint(target);
-            if (best == null || seen.distanceToSqr(player) < best.distanceToSqr(player)) {
+            final Vec3 seen = framed.toFar(target);
+            final double distance = IPPortalLinks.inWorld(playerLevel, seen).distanceToSqr(player);
+            if (distance < bestDistance) {
                 best = seen;
+                bestDistance = distance;
             }
         }
         return best == null ? target : best;
@@ -190,10 +196,12 @@ public final class IPCreateChainRiding {
             return ridden;
         }
         final Vec3 player = mc.player.position();
-        BlockPos best = wheel.getLevel() == mc.player.level() ? ridden : null;
+        final Level playerLevel = mc.player.level();
+        BlockPos best = wheel.getLevel() == playerLevel ? ridden : null;
         for (final IPPortalLinkAPI.PortalTarget link : IPCreateChainPortals.links(wheel).values()) {
-            if (link.dimension() == mc.player.level().dimension()
-                    && (best == null || Vec3.atCenterOf(link.pos()).distanceToSqr(player) < Vec3.atCenterOf(best).distanceToSqr(player))) {
+            if (link.dimension() == playerLevel.dimension() && (best == null
+                    || IPPortalLinks.inWorld(playerLevel, Vec3.atCenterOf(link.pos())).distanceToSqr(player)
+                    < IPPortalLinks.inWorld(playerLevel, Vec3.atCenterOf(best)).distanceToSqr(player))) {
                 best = link.pos();
             }
         }

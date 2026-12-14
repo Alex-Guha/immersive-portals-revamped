@@ -117,24 +117,29 @@ public final class IPCreateChainPortalsClient {
                 : Component.translatable(refused != null ? refused : "create.chain_conveyor.not_enough_chains").withStyle(ChatFormatting.RED), true);
         final int color = valid ? VALID : INVALID;
         lastColor = color;
-        // the two strands up to the portal (past it, the far world is drawn there)
+        // the two strands up to the portal (past it, the far world is drawn there), in the first wheel's frame as Create draws
+        final IPPortalLinks.Framed framed = IPPortalLinks.framed(portal);
+        if (framed == null) {
+            return;
+        }
         final Vec3 from = Vec3.atCenterOf(first);
-        final Vec3 to = Vec3.atCenterOf(IPPortalLinks.unfold(portal, far));
+        final Vec3 to = Vec3.atCenterOf(IPPortalLinks.unfold(framed.map(), far));
         final Vec3 diff = to.subtract(from);
         if (diff.length() >= 1) {
             final Vec3 normal = diff.cross(new Vec3(0, 1, 0)).normalize().scale(0.875);
             for (int side = -1; side <= 1; side += 2) {
                 final Vec3 start = from.add(diff.normalize().scale(0.5)).add(normal.scale(side));
                 final Vec3 end = to.add(normal.scale(side));
-                final Vec3 atPlane = portal.lenientRayTrace(start, end, 4);
-                Outliner.getInstance().showLine("chain_connect_line" + (side < 0 ? "_1" : ""), start, atPlane != null ? atPlane : end)
+                final double t = framed.crossing(start, end);
+                Outliner.getInstance().showLine("chain_connect_line" + (side < 0 ? "_1" : ""), start, Double.isNaN(t) ? end : start.lerp(end, t))
                         .lineWidth(0.0625F).colored(color);
             }
         }
     }
 
     private static int cost(final Portal portal, final BlockPos first, final BlockPos far) {
-        return ChainConveyorBlockEntity.getChainCost(IPPortalLinks.unfold(portal, far).subtract(first));
+        final IPPortalLinks.Framed framed = IPPortalLinks.framed(portal);
+        return framed == null ? 0 : ChainConveyorBlockEntity.getChainCost(IPPortalLinks.unfold(framed.map(), far).subtract(first));
     }
 
     /** The colour of the last {@link #preview}, for the first wheel's outline. */

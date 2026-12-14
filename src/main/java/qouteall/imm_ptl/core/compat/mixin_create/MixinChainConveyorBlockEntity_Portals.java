@@ -67,7 +67,7 @@ public abstract class MixinChainConveyorBlockEntity_Portals implements IPChainPo
         if (!this.ip_links.isEmpty()) {
             final IPPortalLinkAPI.PortalTarget target = this.ip_links.get(pos.subtract(ip_self().getBlockPos()));
             if (target != null) {
-                final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, target);
+                final IPPortalLinks.Linked far = IPPortalLinks.link(level, ip_self().getBlockPos(), target);
                 return far == null ? null : far.level().getBlockEntity(far.pos());
             }
         }
@@ -82,7 +82,7 @@ public abstract class MixinChainConveyorBlockEntity_Portals implements IPChainPo
             final IPPortalLinkAPI.PortalTarget target = this.ip_links.get(pos.subtract(ip_self().getBlockPos()));
             if (target != null) {
                 // not loaded (kept, as Create keeps a connection to a wheel not loaded) unless the far wheel is there
-                return IPPortalLinks.resolve(level, target) != null;
+                return IPPortalLinks.link(level, ip_self().getBlockPos(), target) != null;
             }
         }
         return original.call(level, pos);
@@ -96,9 +96,10 @@ public abstract class MixinChainConveyorBlockEntity_Portals implements IPChainPo
         final IPPortalLinkAPI.PortalTarget target = this.ip_links.get(connection);
         final Level level = ip_self().getLevel();
         final Portal portal = target == null || level == null ? null : IPPortalLinks.find(level, target.portal());
-        if (portal != null) {
+        final IPPortalLinks.Framed framed = portal == null ? null : IPPortalLinks.framed(portal);
+        if (framed != null) {
             final Vec3 corner = Vec3.atLowerCornerOf(ip_self().getBlockPos());
-            final double t = IPCreateChainPortals.crossing(portal, start.add(corner), end.add(corner));
+            final double t = framed.crossing(start.add(corner), end.add(corner));
             if (!Double.isNaN(t)) {
                 return original.call(connection, start, start.lerp(end, t));
             }
@@ -188,6 +189,34 @@ public abstract class MixinChainConveyorBlockEntity_Portals implements IPChainPo
         }
     }
 
+    @Unique
+    private static boolean stale(final Level level, final BlockPos here, final BlockPos offset, final IPPortalLinkAPI.PortalTarget target,
+                                 final Portal portal) {
+        if (portal.getDestDim() != target.dimension()) {
+            return true;
+        }
+        final IPPortalLinks.Framed framed = IPPortalLinks.framed(portal);
+        if (framed == null) {
+            return false;
+        }
+        if (!java.util.Objects.equals(IPPortalLinks.shipAt(level, here), framed.nearShip()) || !IPPortalLinks.mapsBlocks(framed.map())) {
+            return true;
+        }
+        final Level far = IPPortalLinks.levelOf(level, target.dimension());
+        if (far != null && far.isLoaded(target.pos())) {
+            if (!java.util.Objects.equals(IPPortalLinks.shipAt(far, target.pos()), framed.farShip())) {
+                return true;
+            }
+            // the far wheel there no longer links back (it broke its end, or moved: a ship disassembled)
+            if (!(far.getBlockEntity(target.pos()) instanceof final ChainConveyorBlockEntity farWheel)
+                    || ((IPChainPortalLinks) farWheel).ip_portalLinks().values().stream()
+                    .noneMatch(link -> link.dimension() == level.dimension() && link.pos().equals(here))) {
+                return true;
+            }
+        }
+        return !IPPortalLinks.unfold(framed.map(), target.pos()).equals(here.offset(offset));
+    }
+
     @Inject(method = "lazyTick", at = @At("TAIL"))
     private void ip_breakStaleLinks(final CallbackInfo ci) {
         final Level level = ip_self().getLevel();
@@ -198,10 +227,10 @@ public abstract class MixinChainConveyorBlockEntity_Portals implements IPChainPo
         final BlockPos here = ip_self().getBlockPos();
         for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> entry : List.copyOf(this.ip_links.entrySet())) {
             final Portal portal = IPPortalLinks.find(level, entry.getValue().portal());
-            // a portal not loaded now may be loading still: only one that is here and no longer leads to the far wheel
-            // breaks the chain (one removed is handled as it goes, IPCreateChainPortals)
-            if (portal != null && (portal.getDestDim() != entry.getValue().dimension() || !IPPortalLinks.mapsBlocks(portal)
-                    || !IPPortalLinks.unfold(portal, entry.getValue().pos()).equals(here.offset(entry.getKey())))) {
+            // a portal not loaded now may be loading still, and a ship side's place may not be known yet: only a portal
+            // that is here and no longer leads to the far wheel, or a wheel no longer riding with its side, breaks the
+            // chain (one removed is handled as it goes, IPCreateChainPortals)
+            if (portal != null && stale(level, here, entry.getKey(), entry.getValue(), portal)) {
                 IPCreateChainPortals.breakLink(
                         (ChainConveyorBlockEntity) (Object) this, entry.getKey());
             }

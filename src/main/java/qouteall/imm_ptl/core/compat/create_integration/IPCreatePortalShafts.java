@@ -310,7 +310,7 @@ public final class IPCreatePortalShafts {
                 continue;
             }
             for (final Map.Entry<BlockPos, IPPortalLinkAPI.PortalTarget> link : IPCreateChainPortals.links(wheel).entrySet()) {
-                final IPPortalLinkAPI.Resolved far = IPPortalLinks.resolve(level, link.getValue());
+                final IPPortalLinks.Linked far = IPPortalLinks.link(level, wheel.getBlockPos(), link.getValue());
                 if (far == null || !(far.level() instanceof final ServerLevel farLevel)
                     || !(farLevel.getBlockEntity(far.pos()) instanceof final ChainConveyorBlockEntity farWheel)
                     || !IPCreateChainPortals.links(farWheel).containsKey(link.getKey().multiply(-1))) {
@@ -709,6 +709,9 @@ public final class IPCreatePortalShafts {
 
     /** A pair with a ship end still lines up through its portal (the portal is still the ship's), with an up-to-date sign. */
     private static boolean stillLinked(final MinecraftServer server, final Pair pair) {
+        if (pair.a.chain() != null) {
+            return true; // a chain's ends ride with their sides of the portal: its link is checked with the ends (loadedEnd)
+        }
         final ServerLevel level = server.getLevel(pair.portalEnd.dimension());
         if (level == null) {
             return false;

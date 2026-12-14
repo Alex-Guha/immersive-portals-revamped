@@ -360,6 +360,7 @@
   "immersive_portals_revamped.chains.turned_portal": "Chains can't pass through a portal that turns, resizes or shifts what you see",
   "immersive_portals_revamped.chains.outside_opening": "Both sides of the chain must pass through the portal",
   "immersive_portals_revamped.chains.no_way_back": "The other side needs a portal back",
+  "immersive_portals_revamped.chains.not_with_portal": "Each wheel must move with its side of the portal: on the ship that carries that side, or fixed if it is",
 
   "imm_ptl.put_this_in_the_end_to_avoid_editing_trailing_comma": ""
 }

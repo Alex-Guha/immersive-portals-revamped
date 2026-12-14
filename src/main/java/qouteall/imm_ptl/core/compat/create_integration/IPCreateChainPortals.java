@@ -11,7 +11,6 @@ import iprevamped.api.IPPortalLinkAPI;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
-import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -127,16 +126,20 @@ public final class IPCreateChainPortals {
         }
         final Level farLevel = IPPortalLinks.levelOf(level, target.dimension());
         final BlockEntity far = farLevel != null && farLevel.isLoaded(target.pos()) ? farLevel.getBlockEntity(target.pos()) : null;
+        final ChainConveyorBlockEntity farWheel = far instanceof final ChainConveyorBlockEntity found && seenFrom(found, wheel) != null ? found : null;
         wheel.chainDestroyed(offset, false, true);
-        for (int cost = ChainConveyorBlockEntity.getChainCost(offset); cost > 0; cost -= 64) {
-            Block.popResource(level, wheel.getBlockPos(), new ItemStack(Blocks.CHAIN.asItem(), Math.min(cost, 64)));
+        // the far end taken off here, or (not reached: its ship gone, say) breaking its own end later: the chains are
+        // dropped once, here when the far end is let go now, else by one end only, the same one whichever breaks first
+        if (farWheel != null || offset.compareTo(BlockPos.ZERO) > 0) {
+            final Vec3 at = IPPortalLinks.inWorld(level, Vec3.atCenterOf(wheel.getBlockPos()));
+            for (int cost = ChainConveyorBlockEntity.getChainCost(offset); cost > 0; cost -= 64) {
+                level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z,
+                        new ItemStack(Blocks.CHAIN.asItem(), Math.min(cost, 64))));
+            }
         }
         wheel.removeConnectionTo(wheel.getBlockPos().offset(offset));
-        if (far instanceof final ChainConveyorBlockEntity farWheel) {
-            final BlockPos back = seenFrom(farWheel, wheel);
-            if (back != null) {
-                farWheel.removeConnectionTo(back);
-            }
+        if (farWheel != null) {
+            farWheel.removeConnectionTo(seenFrom(farWheel, wheel));
         }
         log("broke the chain from %s %s at %s through %s", level.dimension().location(),
                 wheel.getBlockPos(), offset, target.portal());
@@ -159,10 +162,14 @@ public final class IPCreateChainPortals {
                 || !(levelB.getBlockEntity(b) instanceof final ChainConveyorBlockEntity wheelB)) {
             return CREATE + "blocks_invalid";
         }
-        if (portal.getDestDim() != levelB.dimension() || !IPPortalLinks.mapsBlocks(portal)) {
+        final IPPortalLinks.Framed framed = portal.getDestDim() == levelB.dimension() ? IPPortalLinks.framed(portal) : null;
+        if (framed == null || !IPPortalLinks.mapsBlocks(framed.map())) {
             return OURS + "turned_portal";
         }
-        final BlockPos seen = IPPortalLinks.unfold(portal, b);
+        if (!IPPortalLinks.carriedBy(framed, levelA, a, levelB, b)) {
+            return OURS + "not_with_portal";
+        }
+        final BlockPos seen = IPPortalLinks.unfold(framed.map(), b);
         if (!seen.closerThan(a, AllConfigs.server().kinetics.maxChainConveyorLength.get())) {
             return CREATE + "too_far";
         }
@@ -186,35 +193,25 @@ public final class IPCreateChainPortals {
                 return CREATE + "already_connected";
             }
         }
-        if (!throughOpening(portal, a, seen)) {
+        if (!throughOpening(levelA, portal, a, seen)) {
             return OURS + "outside_opening";
         }
-        if (portalBack(levelB, b, levelA.dimension(), a, seen.subtract(a)) == null) {
+        if (portalBack(levelB, b, levelA, a, seen.subtract(a)) == null) {
             return OURS + "no_way_back";
         }
         return null;
     }
 
     /**
-     * How far along {@code from} to {@code to} the plane of {@code portal} is, as a fraction in (0, 1); NaN when the
-     * line does not cross it.
+     * Whether both strands of a chain from {@code a} to {@code seen} (b seen through the portal, both in a's frame) pass
+     * through its opening, checked where they are in the world (a ship's plot is mapped out by its pose).
      */
-    public static double crossing(final Portal portal, final Vec3 from, final Vec3 to) {
-        final Vec3 normal = portal.getNormal();
-        final double along = to.subtract(from).dot(normal);
-        if (Math.abs(along) < 1.0e-9) {
-            return Double.NaN;
-        }
-        final double t = portal.getOriginPos().subtract(from).dot(normal) / along;
-        return t > 0 && t < 1 ? t : Double.NaN;
-    }
-
-    /** Whether both strands of a chain from {@code a} to {@code seen} (b seen through the portal) pass through its opening. */
-    public static boolean throughOpening(final Portal portal, final BlockPos a, final BlockPos seen) {
+    public static boolean throughOpening(final Level levelA, final Portal portal, final BlockPos a, final BlockPos seen) {
         final Vec3 from = Vec3.atBottomCenterOf(a).add(0, STRAND_HEIGHT, 0);
         final Vec3 to = Vec3.atBottomCenterOf(seen).add(0, STRAND_HEIGHT, 0);
         final Vec3 side = to.subtract(from).cross(new Vec3(0, 1, 0)).normalize().scale(STRAND_SIDE);
-        return portal.rayTrace(from.add(side), to.add(side)) != null && portal.rayTrace(from.subtract(side), to.subtract(side)) != null;
+        return portal.rayTrace(IPPortalLinks.inWorld(levelA, from.add(side)), IPPortalLinks.inWorld(levelA, to.add(side))) != null
+                && portal.rayTrace(IPPortalLinks.inWorld(levelA, from.subtract(side)), IPPortalLinks.inWorld(levelA, to.subtract(side))) != null;
     }
 
     /**
@@ -230,8 +227,8 @@ public final class IPCreateChainPortals {
         }
         final ChainConveyorBlockEntity wheelA = (ChainConveyorBlockEntity) levelA.getBlockEntity(a);
         final ChainConveyorBlockEntity wheelB = (ChainConveyorBlockEntity) levelB.getBlockEntity(b);
-        final BlockPos offset = IPPortalLinks.unfold(portal, b).subtract(a);
-        final Portal back = portalBack(levelB, b, levelA.dimension(), a, offset);
+        final BlockPos offset = IPPortalLinks.unfold(IPPortalLinks.framed(portal).map(), b).subtract(a);
+        final Portal back = portalBack(levelB, b, levelA, a, offset);
         links(wheelA).put(offset, new IPPortalLinkAPI.PortalTarget(portal.getUUID(), levelB.dimension(), b));
         links(wheelB).put(offset.multiply(-1), new IPPortalLinkAPI.PortalTarget(back.getUUID(), levelA.dimension(), a));
         watch(wheelA);
@@ -245,17 +242,23 @@ public final class IPCreateChainPortals {
 
     /** A portal near {@code b} that sees {@code a} where a's link puts it: at {@code b - offset}. */
     @Nullable
-    private static Portal portalBack(final Level levelB, final BlockPos b, final net.minecraft.resources.ResourceKey<Level> dimA,
-                                     final BlockPos a, final BlockPos offset) {
-        final List<Portal> candidates = new ArrayList<>(levelB.getEntitiesOfClass(Portal.class, new AABB(b).inflate(64)));
-        candidates.addAll(GlobalPortalStorage.getGlobalPortals(levelB));
+    private static Portal portalBack(final Level levelB, final BlockPos b, final Level levelA, final BlockPos a, final BlockPos offset) {
         final BlockPos want = b.subtract(offset);
-        for (final Portal candidate : candidates) {
-            if (candidate.getDestDim() == dimA && IPPortalLinks.mapsBlocks(candidate) && IPPortalLinks.unfold(candidate, a).equals(want)) {
+        for (final Portal candidate : portalsNear(levelB, b, 64)) {
+            final IPPortalLinks.Framed framed = IPPortalLinks.between(levelB, b, candidate, levelA, a);
+            if (framed != null && IPPortalLinks.mapsBlocks(framed.map()) && IPPortalLinks.unfold(framed.map(), a).equals(want)) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    /** The portals within {@code range} of where {@code pos} is in the world (a ship's block by its ship's pose), global ones too. */
+    static List<Portal> portalsNear(final Level level, final BlockPos pos, final double range) {
+        final Vec3 at = IPPortalLinks.inWorld(level, Vec3.atCenterOf(pos));
+        final List<Portal> candidates = new ArrayList<>(level.getEntitiesOfClass(Portal.class, new AABB(at, at).inflate(range)));
+        candidates.addAll(GlobalPortalStorage.getGlobalPortals(level));
+        return candidates;
     }
 
     /**
@@ -297,7 +300,8 @@ public final class IPCreateChainPortals {
             final ServerLevel levelB = player.getServer().getLevel(dimB);
             final double reach = AllConfigs.server().kinetics.maxChainConveyorLength.get() + 16;
             if (levelA.dimension() != dimA || levelB == null || !player.mayBuild() || !chain.is(Items.CHAIN)
-                    || player.distanceToSqr(Vec3.atCenterOf(a)) > reach * reach || !levelA.isLoaded(a) || !levelB.isLoaded(b)) {
+                    || player.distanceToSqr(IPPortalLinks.inWorld(levelA, Vec3.atCenterOf(a))) > reach * reach
+                    || !levelA.isLoaded(a) || !levelB.isLoaded(b)) {
                 return;
             }
             final Portal portal = IPPortalLinks.find(levelA, portalId);
@@ -305,7 +309,8 @@ public final class IPCreateChainPortals {
                 return;
             }
             final String refused = check(levelA, a, portal, levelB, b);
-            final int cost = ChainConveyorBlockEntity.getChainCost(IPPortalLinks.unfold(portal, b).subtract(a));
+            final int cost = refused != null ? 0 : ChainConveyorBlockEntity.getChainCost(
+                    IPPortalLinks.unfold(IPPortalLinks.framed(portal).map(), b).subtract(a));
             if (refused != null || (!player.isCreative() && !ChainConveyorBlockEntity.getChainsFromInventory(player, chain, cost, true))) {
                 log("refused %s's chain from %s to %s: %s", player.getGameProfile().getName(), a, b, refused == null ? "not enough chains" : refused);
                 return;
@@ -321,44 +326,97 @@ public final class IPCreateChainPortals {
         LOGGER.info("[IPChains] " + String.format(format, args));
     }
 
-    /** Test hook: {@code /immersive_portals_revamped chains debug connect <a> <portal> <b dimension> <b>}. */
+    /**
+     * Test hook: {@code /immersive_portals_revamped chains debug connect <a> <dimension> <b>} (the portal found near a)
+     * and {@code list <a>}. A position where a ship's block is in the world names that block in the ship's plot.
+     */
     public static void registerCommand(final CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(IPRevampedIds.MOD_ID)
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("chains").then(Commands.literal("debug")
                 .then(Commands.literal("connect").then(Commands.argument("a", BlockPosArgument.blockPos())
-                    .then(Commands.argument("portal", UuidArgument.uuid())
-                        .then(Commands.argument("dimension", DimensionArgument.dimension())
-                            .then(Commands.argument("b", BlockPosArgument.blockPos()).executes(IPCreateChainPortals::connectCommand))))))
+                    .then(Commands.argument("dimension", DimensionArgument.dimension())
+                        .then(Commands.argument("b", BlockPosArgument.blockPos()).executes(IPCreateChainPortals::connectCommand)))))
+                .then(Commands.literal("block").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
+                    final ServerLevel level = context.getSource().getLevel();
+                    final BlockPos pos = shipBlockAt(level, BlockPosArgument.getBlockPos(context, "pos"));
+                    final net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
+                    final String data = be == null ? "" : ", data " + be.saveWithoutMetadata(level.registryAccess());
+                    context.getSource().sendSuccess(() -> Component.literal("[IPChains] block at " + pos + ": " + level.getBlockState(pos) + data), false);
+                    return 1;
+                })))
                 .then(Commands.literal("list").then(Commands.argument("a", BlockPosArgument.blockPos()).executes(context -> {
-                    final BlockPos a = BlockPosArgument.getLoadedBlockPos(context, "a");
-                    if (!(context.getSource().getLevel().getBlockEntity(a) instanceof final ChainConveyorBlockEntity wheel)) {
-                        context.getSource().sendFailure(Component.literal("[IPChains] no chain conveyor at " + a));
+                    final BlockPos a = wheelAt(context.getSource().getLevel(), BlockPosArgument.getBlockPos(context, "a"));
+                    if (a == null || !(context.getSource().getLevel().getBlockEntity(a) instanceof final ChainConveyorBlockEntity wheel)) {
+                        context.getSource().sendFailure(Component.literal("[IPChains] no chain conveyor at " + BlockPosArgument.getBlockPos(context, "a")));
                         return 0;
                     }
                     context.getSource().sendSuccess(() -> Component.literal("[IPChains] " + a + ": connections "
-                            + wheel.connections + ", through portals " + links(wheel)), false);
+                            + wheel.connections + ", through portals " + links(wheel) + ", speed " + wheel.getSpeed()), false);
                     return wheel.connections.size();
                 }))))));
     }
 
+    /** The chain conveyor at {@code pos}: there, or the ship block there in the world (its place in the ship's plot). */
+    @Nullable
+    private static BlockPos wheelAt(final ServerLevel level, final BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof ChainConveyorBlockEntity) {
+            return pos;
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            for (final qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame frame
+                    : qouteall.imm_ptl.core.compat.portal_pieces.IPPortalShipFrames.shipsTouching(level, new AABB(pos))) {
+                final BlockPos plot = BlockPos.containing(frame.toLocal(Vec3.atCenterOf(pos)));
+                if (level.getBlockEntity(plot) instanceof ChainConveyorBlockEntity) {
+                    return plot;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The block at {@code pos}: there when not air, else the ship block standing there in the world (in its plot). */
+    private static BlockPos shipBlockAt(final ServerLevel level, final BlockPos pos) {
+        if (!level.getBlockState(pos).isAir() || !net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            return pos;
+        }
+        for (final qouteall.imm_ptl.core.compat.portal_pieces.IPPortalFrame frame
+                : qouteall.imm_ptl.core.compat.portal_pieces.IPPortalShipFrames.shipsTouching(level, new AABB(pos))) {
+            final BlockPos plot = BlockPos.containing(frame.toLocal(Vec3.atCenterOf(pos)));
+            if (!level.getBlockState(plot).isAir()) {
+                return plot;
+            }
+        }
+        return pos;
+    }
+
     private static int connectCommand(final CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         final ServerLevel levelA = context.getSource().getLevel();
-        final BlockPos a = BlockPosArgument.getLoadedBlockPos(context, "a");
-        final UUID id = UuidArgument.getUuid(context, "portal");
         final ServerLevel levelB = DimensionArgument.getDimension(context, "dimension");
-        final BlockPos b = BlockPosArgument.getBlockPos(context, "b");
-        final Portal portal = IPPortalLinks.find(levelA, id);
-        if (portal == null) {
-            context.getSource().sendFailure(Component.literal("[IPChains] no portal " + id + " here"));
+        final BlockPos a = wheelAt(levelA, BlockPosArgument.getBlockPos(context, "a"));
+        final BlockPos b = wheelAt(levelB, BlockPosArgument.getBlockPos(context, "b"));
+        if (a == null || b == null) {
+            context.getSource().sendFailure(Component.literal("[IPChains] both ends must be chain conveyors"));
             return 0;
         }
-        final String refused = connect(levelA, a, portal, levelB, b);
-        if (refused != null) {
-            context.getSource().sendFailure(Component.literal("[IPChains] ").append(Component.translatable(refused)));
-            return 0;
+        String refused = "no portal near the first wheel";
+        for (final Portal portal : portalsNear(levelA, a, 32)) {
+            if (portal.getDestDim() != levelB.dimension()) {
+                continue;
+            }
+            refused = connect(levelA, a, portal, levelB, b);
+            final IPPortalLinks.Framed framed = IPPortalLinks.framed(portal);
+            log("connect through %s: %s; map %s", portal.getUUID(), refused == null ? "linked" : refused, framed == null ? "unknown"
+                    : String.format(java.util.Locale.ROOT, "rotation %s, scale %.6f, offset %s, near ship %s, far ship %s, a on %s, b on %s",
+                    framed.map().rotation(), framed.map().scale(), framed.map().mapPoint(Vec3.ZERO), framed.nearShip(), framed.farShip(),
+                    IPPortalLinks.shipAt(levelA, a), IPPortalLinks.shipAt(levelB, b)));
+            if (refused == null) {
+                context.getSource().sendSuccess(() -> Component.literal("[IPChains] linked " + a + " to " + b + " through " + portal.getUUID()), false);
+                return 1;
+            }
         }
-        context.getSource().sendSuccess(() -> Component.literal("[IPChains] linked " + a + " to " + b), false);
-        return 1;
+        final String why = refused;
+        context.getSource().sendFailure(Component.literal("[IPChains] ").append(Component.translatable(why)));
+        return 0;
     }
 }
