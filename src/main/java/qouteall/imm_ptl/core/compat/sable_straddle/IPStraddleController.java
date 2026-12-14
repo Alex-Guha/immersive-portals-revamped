@@ -250,7 +250,8 @@ final class IPStraddleController {
      * the destination already). In a group with ropes it waits up to {@value #GROUP_WAIT_TICKS} ticks, then crosses alone,
      * its ropes and springs to the others broken (a roped ship can drift a rope's length past the plane, beyond its
      * session's reach). A ship tied only by joints or springs waits as long as they hold: its partners keep it within
-     * reach of the plane, and the group sits in the portal like one straddling ship.
+     * reach of the plane, and the group sits in the portal like one straddling ship. Joints to the ship carrying the portal
+     * do not count ({@link #crossingGroup}): it never goes through its own portal.
      */
     private static List<Arrival> handOffAll(final MinecraftServer server, final List<Handoff> handoffs, final long tick) {
         final List<Arrival> arrivals = new ArrayList<>();
@@ -265,7 +266,7 @@ final class IPStraddleController {
                 continue;
             }
             final boolean[] roped = {false};
-            Set<UUID> group = crossingGroup(handoff.level(), handoff.ship(), roped);
+            Set<UUID> group = crossingGroup(handoff.level(), handoff.ship(), handoff.portal(), roped);
             Map<UUID, Handoff> members = group.size() > 1 ? groupHandoffs(group, handoff, ready, tick) : Map.of(shipId, handoff);
             if (members == null) {
                 final long since = WAITING_SINCE.computeIfAbsent(shipId, id -> tick);
@@ -316,17 +317,24 @@ final class IPStraddleController {
     }
 
     /**
-     * @return the ships of {@code level} that cross a portal together with {@code ship}: tied to it by ropes, by joints
-     * between ships (swivel bearings, docking connectors) or by anything else Sable counts as connecting them (springs),
-     * directly or through other ships, including {@code ship}
+     * @return the ships of {@code level} that cross {@code portal} together with {@code ship}: tied to it by ropes, by
+     * joints between ships (swivel bearings, docking connectors) or by anything else Sable counts as connecting them
+     * (springs), directly or through other ships, including {@code ship}. A joint or connection to a ship carrying
+     * {@code portal}, at either end, does not count, and a carrier's own ties are not followed: a carrier never goes
+     * through its own portal, so a ship joined to it would wait for it for good. A joint that can hold a ship wholly past
+     * its carrier's portal moves with it (a train's bogie on the track's image there), and its owner rebuilds it on the
+     * far side. Ropes count as before (a rope group is taken whole, a carrier in it too): a ship roped to a carrier waits
+     * its {@value #GROUP_WAIT_TICKS} ticks, and keeps the rope if it swings back out.
      */
-    static Set<UUID> crossingGroup(final ServerLevel level, final ServerSubLevel ship) {
-        return crossingGroup(level, ship, null);
+    static Set<UUID> crossingGroup(final ServerLevel level, final ServerSubLevel ship, final Portal portal) {
+        return crossingGroup(level, ship, portal, null);
     }
 
     /** @param roped if not null, its element is set when ships of the group are tied by a rope */
-    private static Set<UUID> crossingGroup(final ServerLevel level, final ServerSubLevel ship, @Nullable final boolean[] roped) {
+    private static Set<UUID> crossingGroup(final ServerLevel level, final ServerSubLevel ship, final Portal portal,
+                                           @Nullable final boolean[] roped) {
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        final Set<UUID> carriers = IPShipPortalAnchors.carriersOf(portal);
         final Set<UUID> group = new HashSet<>();
         final Set<UUID> inRopeGroup = new HashSet<>();
         final Deque<ServerSubLevel> queue = new ArrayDeque<>();
@@ -336,6 +344,8 @@ final class IPStraddleController {
             final ServerSubLevel member = queue.poll();
             final Set<UUID> tied = new HashSet<>(IPShipJoints.partners(member));
             final Set<UUID> connected = IPShipJoints.connected(member);
+            tied.removeAll(carriers);
+            connected.removeAll(carriers);
             if (!inRopeGroup.contains(member.getUniqueId())) {
                 // a rope group is closed: its other members need no lookup of their own
                 final Set<UUID> ropeGroup = IPShipRopeCompat.ropeGroup(level, member);
@@ -347,8 +357,8 @@ final class IPStraddleController {
             }
             tied.addAll(connected);
             for (final UUID id : tied) {
-                if (group.add(id) && container != null && container.getSubLevel(id) instanceof final ServerSubLevel next
-                        && !next.isRemoved()) {
+                if (group.add(id) && !carriers.contains(id) && container != null
+                        && container.getSubLevel(id) instanceof final ServerSubLevel next && !next.isRemoved()) {
                     queue.add(next);
                 }
             }
@@ -403,7 +413,7 @@ final class IPStraddleController {
      */
     private static boolean partnerPastFace(final ServerLevel level, final ServerSubLevel ship, final Portal portal, final Vec3 normal,
                                            final long tick) {
-        final Set<UUID> group = crossingGroup(level, ship);
+        final Set<UUID> group = crossingGroup(level, ship, portal);
         if (group.size() < 2) {
             return false;
         }
@@ -443,7 +453,7 @@ final class IPStraddleController {
      * swings back through the opening's edge would otherwise enter the opposite face while its partner crosses this one.
      */
     private static boolean partnerCrossesOtherFace(final ServerLevel level, final ServerSubLevel ship, final Portal portal) {
-        final Set<UUID> group = crossingGroup(level, ship);
+        final Set<UUID> group = crossingGroup(level, ship, portal);
         if (group.size() < 2) {
             return false;
         }
@@ -477,7 +487,7 @@ final class IPStraddleController {
                 || Math.abs(offset.dot(portal.getAxisH())) > portal.getHeight() * 0.5 + PARTNER_REACH) {
             return false;
         }
-        final Set<UUID> group = crossingGroup(level, ship);
+        final Set<UUID> group = crossingGroup(level, ship, portal);
         for (final UUID member : group) {
             if (!member.equals(ship.getUniqueId()) && crossingThrough(member, portal)) {
                 return true;
@@ -917,7 +927,7 @@ final class IPStraddleController {
         if (!map.isScaled() || IPStraddle.SCALED_IMAGES_TEST) {
             return null;
         }
-        if (crossingGroup(level, ship).size() > 1) {
+        if (crossingGroup(level, ship, portal).size() > 1) {
             return "ships tied to other ships do not go through portals that change size yet";
         }
         final double toScale = IPShipScale.of(ship.logicalPose()) * map.scale();

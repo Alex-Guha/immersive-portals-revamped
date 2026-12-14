@@ -236,6 +236,22 @@ public final class IPShipPortalAnchors {
         return holder != null && portal.level() == ship.getLevel() && carries(holder, ship.getUniqueId());
     }
 
+    /** @return the ships carrying {@code portal}'s cluster, at either end, loaded or not; empty for a portal not mounted */
+    public static Set<UUID> carriersOf(final Portal portal) {
+        final Portal holder = portal.getAnimationHolder();
+        if (holder == null) {
+            return Set.of();
+        }
+        final Set<UUID> carriers = new HashSet<>(2);
+        for (final boolean thisSide : SIDES) {
+            final IPShipPortalDriver driver = driverOf(holder, thisSide);
+            if (driver != null) {
+                carriers.add(driver.carrier);
+            }
+        }
+        return carriers;
+    }
+
     /**
      * The carriers of a ship-mounted portal, as a straddle session needs them: {@code source} carries the portal's own
      * side (it moves; a ship goes from that carrier's world through it), {@code destination} its far side (the
