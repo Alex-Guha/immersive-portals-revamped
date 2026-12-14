@@ -27,7 +27,12 @@ import java.util.UUID;
 /** The implementation of {@code iprevamped.api.IPPortalLinkAPI} (no promise: only the API class is one). */
 public final class IPPortalLinks {
     private static final double ON_GRID = 1.0e-4;
-    private static final double NO_TURN = 1.0e-5;
+    /**
+     * How far (radians, about) a map's turn may be from a whole-block turn and still be taken as it. Ship plots and the
+     * world are block grids, so a portal between them turns by whole blocks; what is left is noise from a ship's pose
+     * (in saves: 1e-4 to 2.2e-4 rad, in the mounted side's place on its plot or the fixed side generated from it).
+     */
+    private static final double GRID_TURN = 1.0e-3;
     private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 
     private IPPortalLinks() {
@@ -114,12 +119,28 @@ public final class IPPortalLinks {
         }
         final PortalState state = UnilateralPortalState.combine(own, far);
         final DQuaternion rotation = state.rotation;
-        // a ship side's place in its plot carries float noise from the ship's pose (rotations within 1e-6 of none):
-        // as no turn at all, or the noise times a plot's far-off coordinates moves blocks off the grid
-        final boolean unturned = Math.abs(rotation.getX()) < NO_TURN && Math.abs(rotation.getY()) < NO_TURN && Math.abs(rotation.getZ()) < NO_TURN;
-        final PortalMap map = PortalMap.of(state.fromPos, state.toPos, unturned ? new Quaterniond()
-                : new Quaterniond(rotation.getX(), rotation.getY(), rotation.getZ(), rotation.getW()), state.scaling);
+        // a ship side's place in its plot carries noise from the ship's pose: taken as the whole-block turn it is
+        // near, or the noise times a plot's far-off coordinates (about 2e7) moves blocks off the grid
+        final PortalMap map = PortalMap.of(state.fromPos, state.toPos,
+                gridTurn(new Quaterniond(rotation.getX(), rotation.getY(), rotation.getZ(), rotation.getW())), state.scaling);
         return new Framed(portal, map, own.position(), own.getNormal(), ownShip, farShip);
+    }
+
+    /**
+     * {@code turn}, or the whole-block turn (one of the 24 that take the axes onto axes) within {@link #GRID_TURN} of
+     * it, exactly.
+     */
+    static Quaterniond gridTurn(final Quaterniond turn) {
+        final double[] m = new org.joml.Matrix3d().set(turn.normalize(new Quaterniond())).get(new double[9]);
+        for (int i = 0; i < 9; i++) {
+            final double whole = Math.rint(m[i]);
+            if (Math.abs(m[i] - whole) > GRID_TURN) {
+                return turn;
+            }
+            m[i] = whole;
+        }
+        final org.joml.Matrix3d grid = new org.joml.Matrix3d().set(m);
+        return Math.abs(grid.determinant() - 1.0) > 1.0e-9 ? turn : new Quaterniond().setFromNormalized(grid);
     }
 
     /** The ship whose plot holds {@code pos}, or null for a block of the world. */
