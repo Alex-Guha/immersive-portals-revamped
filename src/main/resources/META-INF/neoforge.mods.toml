@@ -207,8 +207,8 @@ side="BOTH"
 [[dependencies.ip_aeronautics]]
 modId="simurail"
 type="incompatible"
-reason="Simurail versions after 0.1.6 are made for Immersive Portals Revamped 3.0. Use Simurail 0.1.6 with this version, or update Immersive Portals Revamped to 3.0."
-versionRange="(0.1.6+mc1.21.1,)"
+reason="Simurail versions after 0.1.7 are made for Immersive Portals Revamped 3.0. Use Simurail 0.1.7 with this version, or update Immersive Portals Revamped to 3.0."
+versionRange="(0.1.7+mc1.21.1,)"
 ordering="NONE"
 side="BOTH"
 
