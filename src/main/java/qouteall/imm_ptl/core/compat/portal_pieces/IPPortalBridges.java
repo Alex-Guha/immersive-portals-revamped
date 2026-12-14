@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tier 0 of the bridge API, the look (`docs/plans/api/portal-pieces.md`): where a part reaches a portal block with an
+ * Tier 0 of the bridge API, the look (`docs/lessons/api/parts-and-links.md`): where a part reaches a portal block with an
  * arm of its own model (a pipe's arm, a hopper's spout) and the far side takes it up, the arm goes on through the portal
  * block, repeated from the part's face to the plane and, mapped through the portal, from the far plane to the far
  * block. Drawn wherever {@link IPPortalCapabilities} connects, and only there: in the world and on ships (a ship's

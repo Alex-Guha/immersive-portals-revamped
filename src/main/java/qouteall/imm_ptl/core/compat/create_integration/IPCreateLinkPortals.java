@@ -25,7 +25,7 @@ import java.util.WeakHashMap;
 
 /**
  * Create's redstone links (and linked controllers, and Simulated's typewriter, which join the same networks) through
- * portals (`docs/plans/redstone-links-across-portals.md`): a link reaches a link of the same frequency in front of a
+ * portals (`docs/lessons/api/parts-and-links.md`): a link reaches a link of the same frequency in front of a
  * portal's exit when the path through the portal is within the link range ({@link IPPortalReach}). Create keeps one
  * network per level and updates it on events (a link joining, leaving, a transmitter changing): the update of a link
  * near a portal also takes in the transmitters through it, and gives the listeners through it what they see

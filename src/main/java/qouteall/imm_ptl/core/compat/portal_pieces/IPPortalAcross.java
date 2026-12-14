@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The shared lookup for parts that connect across a portal (the public bridge API's base, `docs/plans/api/portal-pieces.md`):
+ * The shared lookup for parts that connect across a portal (the public bridge API's base, `docs/lessons/api/parts-and-links.md`):
  * {@link #across} answers, for a block face that meets a portal block for block, the block past the portal and its face
  * towards the part; and every face asked about is watched, so when its answer changes (a portal lit, broken, moved or
  * resized, the far chunk loaded, a ship carrying either end moving) both ends get a neighbour update, their neighbouring

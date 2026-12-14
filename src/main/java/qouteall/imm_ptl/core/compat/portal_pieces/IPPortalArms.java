@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * A block model's arm towards one of its faces, and the quad work to continue it through a portal block: tier 0 of the
- * bridge API's look (`docs/plans/api/portal-pieces.md`). Mods draw an arm only where they found a connection, so the
+ * bridge API's look (`docs/lessons/api/parts-and-links.md`). Mods draw an arm only where they found a connection, so the
  * arm in the part's own model is the signal, and its slice repeated is the bridge. Client, main thread.
  */
 final class IPPortalArms {

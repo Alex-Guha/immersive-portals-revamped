@@ -142,9 +142,9 @@ No code needed: a datapack file `data/<namespace>/immersive_portals_revamped/acc
 - `target`: `{"dimension": "<id>"}`, `{"stack_side": {"dimension": "<id>", "side": "floor"|"ceiling"}}` or `{"generation": "<id>"}` (for example `imm_ptl:intrinsic_nether_portal`). A dimension rule never applies inside that dimension.
 - `gates`: `enter` (crossing) and `create` (lighting a frame); both by default, a stack side has only `enter`.
 - `unlock`: `{"advancement": "<id>"}`, `{"tag": "<name>"}` (`/tag <player> add <name>`), `{"flag": "<name>"}` (a world flag, the same for everyone), or `all`/`any`/`not` of those. Without it, closed for good.
-- `entities`: `players` (default) or `all` (items, mobs and projectiles go by the player they belong to, else by world flags alone). `message`: a string or a text component. `bypass`: `creative_and_spectator` (default) or `none`.
+- `entities`: `players` (the default; `all` for a stack side) or `all` (items, mobs and projectiles go by the player they belong to, else by world flags alone). `message`: a string or a text component. `bypass`: `creative_and_spectator` (default) or `none`.
 
-A ship goes through only if every player seated on it or standing on it may; otherwise the portal is not there for it. A closed stack floor is solid for whoever it is closed for, and a ship refused there floats at it.
+A ship goes through only if every player seated on it or standing on it may; otherwise the portal is not there for it. A closed stack floor or ceiling is solid for whoever it is closed for, and a ship refused there is held at it.
 
 Commands (permission 2, so quest rewards and functions can use them): `/immersive_portals_revamped access flag set|clear|list <name>`, `access rules` (loaded rules and files that failed), `access check <player>` (what is closed for them and what is missing). To open something for everyone on an event, give a custom advancement `"rewards": {"function": ...}` running `access flag set`.
 

@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.OptionalDouble;
 
 /**
- * Ranges through portals (`docs/plans/api/reach.md` R3): how far apart two points are by the shortest path through at
+ * Ranges through portals (`docs/lessons/api/parts-and-links.md`, R3): how far apart two points are by the shortest path through at
  * most one portal, either way through it. From A to the nearest point of the portal's area to where the straight line from A to B (seen
  * back through the portal) crosses its plane, then from that point's image on the far side to B. A must be in front of
  * the portal and B in front of its exit; mirrors do not count. Points on ships are taken where the ship is in its world.

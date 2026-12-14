@@ -74,8 +74,7 @@ import qouteall.imm_ptl.core.mixin.client.portal_pieces.IPLevelRendererSectionIn
  * <p>
  * Ships: the portal blocks of a ship-mounted portal's ship side are in the ship's plot. A pipe there gets its far half
  * in the fixed side's world mesh as above. A far half on the ship (a pipe at the fixed side, none on the ship) is
- * drawn with Flywheel instead, as instances of the embedding Sable draws that ship with, so it moves with the ship:
- * Sable meshes ship sections with its own compiler, which runs no {@link AddSectionGeometryEvent}.
+ * drawn with Flywheel instead, as instances of the embedding Sable draws that ship with, so it moves with the ship.
  * Mixins: {@code MixinClientLevel_PortalPieces}, {@code IPLevelRendererSectionInvoker}.
  */
 public final class IPCreatePortalPipeStubs {

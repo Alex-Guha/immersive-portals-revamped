@@ -39,8 +39,8 @@ import java.util.function.UnaryOperator;
  * NeoForge's {@link AddSectionGeometryEvent} (Sodium runs it too). A kind hands over what its walk found
  * ({@link #publish}); the sections whose pieces changed are re-meshed with the walk's priority: a block the player
  * places or breaks is meshed in the frame it changes (vanilla and Sodium, within 16 blocks of the camera), so the
- * piece must be too, or one half of the part shows up before the other. Ships' plots are meshed by Sable's own
- * compiler, which runs no such event: pieces on ships are Flywheel instances ({@link IPPortalWorldEffect}).
+ * piece must be too, or one half of the part shows up before the other. Ships' plots are meshed through vanilla's
+ * section dispatcher, which runs this event too: a piece on a ship is a cell of its plot, meshed with the ship's blocks.
  */
 public final class IPPortalSectionPieces<T> {
     /** Draws one piece into the section being meshed; {@code origin} is the section's lowest corner. Worker threads. */

@@ -31,7 +31,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Tier 0 of the bridge API, the connection (`docs/plans/api/portal-pieces.md`): each face of a portal block that its
+ * Tier 0 of the bridge API, the connection (`docs/lessons/api/parts-and-links.md`): each face of a portal block that its
  * plane faces has every sided block capability of the block across the portal, on that block's face towards the
  * portal ({@link IPPortalAcross}). Items, fluids and energy, and any mod's own (chemicals, grid nodes), with no code for
  * any of them: a pipe, cable or hopper facing a portal block reaches the block past the far side. A plain pass-through,
