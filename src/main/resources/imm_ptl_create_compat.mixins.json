@@ -24,6 +24,7 @@
     "MixinCarriageContraptionEntity_TrainSides",
     "MixinControlledContraptionEntity_PortalGuard",
     "MixinGantryContraptionEntity_PortalGuard",
+    "MixinContraptionCollider_JumpGuard",
     "MixinContraptionCollider_PortalBlocks",
     "MixinContraption_PortalBlocks",
     "IPContraptionInteractorsAccessor",
