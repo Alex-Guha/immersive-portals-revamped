@@ -207,8 +207,8 @@ side="BOTH"
 [[dependencies.immersive_portals_revamped]]
 modId="simurail"
 type="discouraged"
-reason="Simurail 0.1.6 and older were made for Immersive Portals Revamped 2.x: with 3.x, trains do not go through portals. Update Simurail once a version for Immersive Portals Revamped 3.0 is out, or keep Immersive Portals Revamped 2.x for trains through portals."
-versionRange="(,0.1.6+mc1.21.1]"
+reason="Simurail 0.1.7 and older were made for Immersive Portals Revamped 2.x: with 3.x, trains do not go through portals. Update Simurail once a version for Immersive Portals Revamped 3.0 is out, or keep Immersive Portals Revamped 2.x for trains through portals."
+versionRange="(,0.1.7+mc1.21.1]"
 ordering="NONE"
 side="BOTH"
 

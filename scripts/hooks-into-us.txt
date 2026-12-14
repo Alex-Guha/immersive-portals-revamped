@@ -14,7 +14,7 @@
 watch create-cosmonatics ra9FEsE4 26.12.310
 watch create-aeronautics-gadgets-and-gizmos Wd7ubGJs 2.2.1
 
-# Create: Simurail and Create: Teleporters hooked our internals up to Simurail 0.1.6 and Create Teleporters 3.0.2, which
+# Create: Simurail and Create: Teleporters hooked our internals up to Simurail 0.1.7 and Create Teleporters 3.0.2, which
 # 3.x marks discouraged (neoforge.mods.toml): Simurail's portal support is keyed on the mod id 2.x had, so it is off here,
 # and Create Teleporters' mixins and reflection key on 2.x's class names (compat.ship_portals, since moved), so they are
 # skipped. Their versions made for 3.x come back here once released.
