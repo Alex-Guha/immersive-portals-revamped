@@ -243,13 +243,14 @@ dependencies {
     compileOnly "maven.modrinth:pym:TSTQQVIV"                  // Pym 0.8.0: scales ships (our hooks reach it by reflection and string targets)
     compileOnly "curse.maven:let-it-walk-1780503:9867986"       // Let it Walk! 1.0.0 (CurseForge only): walkers' piloting across portals
     compileOnly "curse.maven:gravity-control-1255017:8332712"   // Gravity Control 2 (NeoForge 1.21.1, CurseForge only): Gravity Changer's API, for portals that turn gravity
+    compileOnly "curse.maven:create-aeronautics-shield-generator-force-field-1559550:8427886" // Shield Generators 1.4.0 (CurseForge only; string targets): shields at portals
     compileOnly "maven.modrinth:create-tracks:V4hhNZeU"         // Create: Tracks 1.0.1 (string targets; its fork Tracks+ shares the class): ground rays past portals
     compileOnly "maven.modrinth:bits-n-tracks-ce:tLjuPKdl"      // Bits 'n' Tracks Community Edition 3.1.0 (string targets): ground rays past portals
 
     // Mods our mixins and reflection reach by name only (string targets, require = 0: a renamed target is skipped
     // without a word), pinned so that scripts/check.sh checks those names and the twice-weekly dependency check reports
     // their releases. Not pinned: Physics Mod (a 94 MB jar for one skip of its draw in portal passes), Mod Menu (one
-    // list entry, no release since 2025), Shield Generators (CurseForge only).
+    // list entry, no release since 2025).
     compileOnly "maven.modrinth:euphoria-patches:f3XBhmT4"      // Euphoria Patches 1.11.7-r5.10.1
     compileOnly "maven.modrinth:aeronautics-winds-and-weather:Nj0cQOVx" // Create: Atmospherics 2.1.0
     compileOnly "maven.modrinth:databank:C3xfiT2L"              // Databank 1.3.2.1

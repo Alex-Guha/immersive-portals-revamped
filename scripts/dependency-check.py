@@ -2,12 +2,13 @@
 # Immersive Portals Revamped, 2026 (PolyForm Shield License 1.0.0). See NOTICE and LICENSE.
 """Finds newer releases of the mods we build against or that hook into us, and tries each one.
 
-    python3 scripts/dependency-check.py find              list the newer NeoForge 1.21.1 releases on Modrinth
+    python3 scripts/dependency-check.py find              list the newer NeoForge 1.21.1 releases
     python3 scripts/dependency-check.py run <report.md>   for each, build our jar against it and run
                                                           scripts/check.sh --only mixins,hooks; write the report
 
-The pins are the Modrinth coordinates in build.gradle (maven.modrinth:<project>:<version id or number>) and the "mod"
-lines of scripts/hooks-into-us.txt (mods that hook into us). Its "watch" lines (mods that hook Sable's physics, which
+The pins are the Modrinth coordinates in build.gradle (maven.modrinth:<project>:<version id or number>), its CurseForge
+coordinates (curse.maven:<slug>-<project id>:<file id>, for mods only on CurseForge, whose files are listed by
+api.cfwidget.com without an API key) and the "mod" lines of scripts/hooks-into-us.txt (mods that hook into us). Its "watch" lines (mods that hook Sable's physics, which
 runs on ours) are only reported: nothing of ours can be checked against them without a game running. run changes
 build.gradle and hooks-into-us.txt for each try and puts them back after it, so the tree is as it was; it needs what a
 build needs (JDK 21, deps/ extracted).
@@ -55,11 +56,20 @@ def api(path, **query):
         return json.load(response)
 
 
+def cfwidget(project_id):
+    request = urllib.request.Request(f"https://api.cfwidget.com/{project_id}",
+                                     headers={"User-Agent": "dependency-check-script"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
 def pins():
-    """(project, pinned version id or number, where) of every pin"""
+    """(project, pinned version id or number, where) of every pin; a CurseForge project is <slug>-<project id>"""
     found = []
     for project, version in re.findall(r'"maven\.modrinth:([\w.-]+):([^"]+)"', BUILD.read_text()):
         found.append((project, version, "build.gradle"))
+    for project, file_id in re.findall(r'"curse\.maven:([\w.-]+-\d+):(\d+)"', BUILD.read_text()):
+        found.append((project, file_id, "build.gradle (CurseForge)"))
     for line in HOOKS.read_text().splitlines():
         if line.startswith(("mod ", "watch ")):
             kind, project, version_id, *_ = line.split()
@@ -67,9 +77,31 @@ def pins():
     return found
 
 
+def find_curseforge(project, pinned, where):
+    """the newest NeoForge 1.21.1 file of a CurseForge project if it is newer than the pinned one"""
+    files = [f for f in cfwidget(project.rsplit("-", 1)[1])["files"]
+             if GAME in f["versions"] and any(v.lower() == LOADER for v in f["versions"])]
+    if not files:
+        return None
+    files.sort(key=lambda f: f["uploaded_at"], reverse=True)
+    mine = next((f for f in files if str(f["id"]) == pinned), None)
+    newest = files[0]
+    if mine and (newest["id"] == mine["id"] or newest["uploaded_at"] <= mine["uploaded_at"]):
+        return None
+    return {"project": project, "where": where, "pinned": pinned,
+            "pinned_number": mine["display"] if mine else "?",
+            "id": str(newest["id"]), "number": newest["display"], "type": newest["type"],
+            "date": newest["uploaded_at"][:10]}
+
+
 def find():
     updates = []
     for project, pinned, where in pins():
+        if where.endswith("(CurseForge)"):
+            update = find_curseforge(project, pinned, where)
+            if update:
+                updates.append(update)
+            continue
         versions = api(f"project/{project}/version", loaders=[LOADER], game_versions=[GAME])
         if not versions:
             continue
@@ -91,7 +123,11 @@ def run(command, log):
 
 
 def apply(update):
-    if update["where"] == "build.gradle":
+    if update["where"] == "build.gradle (CurseForge)":
+        text = BUILD.read_text()
+        BUILD.write_text(text.replace(f'curse.maven:{update["project"]}:{update["pinned"]}"',
+                                      f'curse.maven:{update["project"]}:{update["id"]}"'))
+    elif update["where"] == "build.gradle":
         text = BUILD.read_text()
         BUILD.write_text(text.replace(f'maven.modrinth:{update["project"]}:{update["pinned"]}"',
                                       f'maven.modrinth:{update["project"]}:{update["id"]}"'))
@@ -126,7 +162,7 @@ def try_update(update):
 
 
 def report(updates, results):
-    lines = ["The twice-weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth of mods we build against or "
+    lines = ["The twice-weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth or CurseForge of mods we build against or "
              "that hook into us. Our jar was built against each one alone and its hooks were checked "
              "(`scripts/check.sh --only mixins,hooks`). Nothing was changed in the repository.", "",
              "| Mod | Pinned | Newest | Published | Builds | Hooks hold |", "|---|---|---|---|---|---|"]
