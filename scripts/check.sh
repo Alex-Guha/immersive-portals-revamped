@@ -20,6 +20,8 @@
 #                    x.y.z.k-<branch>.N (a test jar: main's x.y.z.k plus the branch's N-th jar) or the older
 #                    x.y.z.N-<branch> on a branch, the tag's version on a v<x.y.z> tag
 #   tests            the last build's unit test results exist and passed
+#   guides           every link in the API guide (guides/api/) reaches a file of the repository or a heading of a guide
+#                    page, as the wiki copy needs (scripts/guides-to-wiki.py --check)
 #
 # Exit status 1 if any check failed. JAVA_HOME selects the JDK (javap, java); Python 3 and git are needed.
 set -uo pipefail
@@ -238,6 +240,7 @@ run hooks check_hooks
 run api check_api
 run version check_version
 run tests check_tests
+run guides python3 scripts/guides-to-wiki.py --check
 
 if [ ${#failed[@]} -gt 0 ]; then
     echo "failed: ${failed[*]}"

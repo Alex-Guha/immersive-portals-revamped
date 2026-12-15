@@ -72,7 +72,7 @@ The jar is `build/libs/immersive_portals_revamped-<version>.jar`: the release ve
 
 ## For addon developers
 
-Other mods can use ships straddling portals and mount portals of their own on ships through the API in [`iprevamped.api`](src/main/java/iprevamped/api/). [guides/API.md](guides/API.md) says how to build against it and what it has. It stays compatible between releases; anything else in the mod may change in any release.
+Other mods can use ships straddling portals and mount portals of their own on ships through the API in [`iprevamped.api`](src/main/java/iprevamped/api/). [guides/api/](guides/api/README.md) says how to build against it and what it has. It stays compatible between releases; anything else in the mod may change in any release.
 
 ## Contributing and reporting bugs
 

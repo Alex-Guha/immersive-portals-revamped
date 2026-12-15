@@ -1,0 +1,50 @@
+# Copies the API guide (guides/api/) into the GitHub wiki as the pages API, API-Ships, ... whenever it changes on beta or
+# main (scripts/guides-to-wiki.py): links between the guide's pages become wiki links, other links point at the files
+# on GitHub at the pushed branch. Only pages the script made are written or removed; the wiki's other pages are left
+# alone. Run by hand to copy it again (a page edited in the wiki is overwritten).
+name: Wiki
+
+on:
+  push:
+    branches: [beta, main]
+    paths:
+      - 'guides/api/**'
+      - 'scripts/guides-to-wiki.py'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the wiki is a repository of its own, written with this token
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: Copy the API guide to the wiki
+    if: github.repository_owner == 'Alex-Guha'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+
+      - name: Write the pages
+        run: python3 scripts/guides-to-wiki.py --wiki wiki --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+      - name: Commit and push
+        working-directory: wiki
+        run: |
+          git add --all -- 'API.md' 'API-*.md'
+          if git diff --cached --quiet; then
+            echo "the wiki is up to date"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Update the API guide from ${GITHUB_REF_NAME} ${GITHUB_SHA::9}"
+          git push
