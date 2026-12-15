@@ -1,0 +1,42 @@
+{
+  "about": "What scripts/publish-release.py tells Modrinth and CurseForge beside the jar and its notes. Read as of the release's tag, so each release line declares its own. Names are only for reading; dependency_type (Modrinth): required, optional, incompatible, embedded; type (CurseForge): requiredDependency, optionalDependency, incompatible, embeddedLibrary, tool.",
+  "game_versions": [
+    "1.21.1"
+  ],
+  "loaders": [
+    "neoforge"
+  ],
+  "modrinth": {
+    "project": "jkNDQMu6",
+    "dependencies": [
+      {
+        "name": "Dimensional Threading Reforked",
+        "project_id": "V92cR3aK",
+        "dependency_type": "incompatible"
+      }
+    ]
+  },
+  "curseforge": {
+    "project": 1735987,
+    "game_versions": [
+      "1.21.1",
+      "NeoForge",
+      "Client",
+      "Server"
+    ],
+    "relations": [
+      {
+        "slug": "create-transferables",
+        "type": "incompatible"
+      },
+      {
+        "slug": "dimthreads",
+        "type": "incompatible"
+      },
+      {
+        "slug": "sable-rapier-64",
+        "type": "incompatible"
+      }
+    ]
+  }
+}
