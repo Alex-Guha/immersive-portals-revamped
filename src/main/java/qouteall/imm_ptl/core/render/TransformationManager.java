@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -182,6 +189,10 @@ public class TransformationManager {
             Tuple<Double, Double> pitchYaw =
                 DQuaternion.getPitchYawFromRotation(newRawCameraRotation);
             
+            // Immersive Aeronautics: the view angles before the turn (IPCameraSyncCompat)
+            float oldViewYaw = player.getViewYRot(RenderStates.getPartialTick());
+            float oldViewPitch = player.getViewXRot(RenderStates.getPartialTick());
+            
             float finalYaw = (float) (double) (pitchYaw.getB());
             float finalPitch = (float) (double) (pitchYaw.getA());
             
@@ -201,6 +212,11 @@ public class TransformationManager {
             player.xBob = finalPitch;
             player.yBobO = finalYaw;
             player.xBobO = finalPitch;
+            
+            // Immersive Aeronautics: Aeronautics Camera Sync's world-space tilt turns with the player
+            qouteall.imm_ptl.core.compat.IPCameraSyncCompat.onPlayerTurned(
+                oldViewYaw, oldViewPitch, finalYaw, finalPitch
+            );
             
             // now we need to keep immediate final rotation unchanged, to keep teleportation seamless.
             // no need to consider portalRot for now.

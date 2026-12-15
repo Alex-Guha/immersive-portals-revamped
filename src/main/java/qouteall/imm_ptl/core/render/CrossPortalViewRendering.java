@@ -39,6 +39,39 @@ public class CrossPortalViewRendering {
         return renderingSeatedView;
     }
     
+    // Immersive Aeronautics: where mods that move only the main camera put it, against vanilla's setup (the probe
+    // camera below), at the last frame drawn without this view; and this frame's probe
+    private static Vec3 mainCameraModOffset = Vec3.ZERO;
+    private static Vec3 probePos;
+    private static int probeFrame = -1;
+    private static final double MAX_MAIN_CAMERA_MOD_OFFSET = 4.0;
+    
+    /**
+     * Immersive Aeronautics: after the player's own view was drawn. Some mods move only the main camera
+     * ({@code camera == gameRenderer.getMainCamera()}), not the probe camera this view is decided with: Aeronautics
+     * Camera Sync's "Move camera" swings it about the feet on a tilted deck, up to about 0.4 blocks off the eye. That
+     * camera went through a portal before the eye did, and with the probe still in front nothing drew the other side:
+     * for those frames the view showed the portal's back face, then what is behind the portal. The probe takes their
+     * offset of the last normal frame.
+     */
+    /**
+     * Immersive Aeronautics: the client player crossed a portal: the offset above is of the world left behind, and is
+     * measured again at the next frame drawn without this view (until then the eye decides).
+     */
+    public static void onClientCrossed() {
+        mainCameraModOffset = Vec3.ZERO;
+    }
+    
+    public static void afterMainView(Camera mainCamera) {
+        if (probePos == null || probeFrame != RenderStates.frameIndex) {
+            mainCameraModOffset = Vec3.ZERO;
+            return;
+        }
+        Vec3 offset = mainCamera.getPosition().subtract(probePos);
+        mainCameraModOffset = offset.lengthSqr() <= MAX_MAIN_CAMERA_MOD_OFFSET * MAX_MAIN_CAMERA_MOD_OFFSET ?
+            offset : Vec3.ZERO;
+    }
+    
     // if rendered, return true
     public static boolean renderCrossPortalView() {
         if (!IPGlobal.enableCrossPortalView) {
@@ -58,6 +91,12 @@ public class CrossPortalViewRendering {
             isFrontView(),
             RenderStates.getPartialTick()
         );
+        // Immersive Aeronautics: where the main camera will be, mods that move only it included (afterMainView)
+        probePos = camera.getPosition();
+        probeFrame = RenderStates.frameIndex;
+        if (mainCameraModOffset != Vec3.ZERO) {
+            ((IECamera) camera).portal_setPos(probePos.add(mainCameraModOffset));
+        }
     
         Vec3 realCameraPos = camera.getPosition();
         Vec3 isometricAdjustedOriginalCameraPos =
@@ -112,9 +151,11 @@ public class CrossPortalViewRendering {
             .setOverwriteCameraTransformation(false)
             .setDescription(null)
             .setRenderDistance(client.options.getEffectiveRenderDistance())
-            // Immersive Aeronautics: a seated rider looking through the portal it sits behind keeps its hand
-            .setDoRenderHand(seatedViewOrigin != null && !isThirdPerson())
-            .setEnableViewBobbing(false)
+            // Immersive Aeronautics: in first person this view stands in for the player's own (a seated rider behind
+            // the plane, a camera a mod moved through it before the eye): it keeps the hand and view bobbing, or the
+            // hand blinks out and the view jumps for those frames
+            .setDoRenderHand(!isThirdPerson())
+            .setEnableViewBobbing(!isThirdPerson())
             .build();
         
         // Immersive Aeronautics: while a seated rider looks through the portal it sits behind, the main camera is moved

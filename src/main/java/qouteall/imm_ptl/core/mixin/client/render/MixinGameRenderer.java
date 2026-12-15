@@ -165,6 +165,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         }
         
         gameRenderer.renderLevel(deltaTracker);
+        // Immersive Aeronautics: what mods that move only the main camera did to it (CrossPortalViewRendering)
+        CrossPortalViewRendering.afterMainView(gameRenderer.getMainCamera());
         qouteall.imm_ptl.core.compat.IPSeatedView.afterFrame(false);
     }
     

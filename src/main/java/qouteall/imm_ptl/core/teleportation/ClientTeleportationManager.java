@@ -211,6 +211,8 @@ public class ClientTeleportationManager {
         }
         
         if (lastTeleportation != null) {
+            // Immersive Aeronautics: the main camera's offset was measured in the world left behind
+            qouteall.imm_ptl.core.render.CrossPortalViewRendering.onClientCrossed();
             if (PortalExtension.get(lastTeleportation.portal()).adjustPositionAfterTeleport) {
                 adjustPlayerPosition(client.player);
             }

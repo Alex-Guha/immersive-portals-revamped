@@ -13,6 +13,9 @@ dev.tr7zw.entityculling.versionless.Config#skipBlockEntityCulling
 com.euphoriapatches.euphoria_patcher.integration.iris.EuphoriaShaderPackCache#swapToDimension
 com.euphoriapatches.euphoria_patcher.util.mod.ModLoaderSpecifics#getCurrentDimensionStatic
 
+# Aeronautics Camera Sync: IPCameraSyncCompat
+com.playsi.aero_cam_sync.client.tilt.CameraController#smoothedTilt
+
 # Databank: IPDatabankCompat
 com.cmdpro.databank.shaders.PostShaderManager#viewStackMatrix
 
