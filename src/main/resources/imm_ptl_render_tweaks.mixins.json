@@ -44,7 +44,7 @@
     "MixinModMenu_OneEntry",
     "MixinVistaLevelRenderer_FeedWorld",
     "MixinVistaMirrorReflectionTexture_PortalViews",
-    "MixinVistaScreenOcclusion_PortalViews",
+    "MixinVistaOcclusion_PortalViews",
     "MixinVistaViewFinderController_PortalViews"
   ],
   "injectors": {

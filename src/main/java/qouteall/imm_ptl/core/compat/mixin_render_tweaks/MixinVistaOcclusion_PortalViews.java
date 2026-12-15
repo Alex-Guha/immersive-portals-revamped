@@ -18,17 +18,24 @@ import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 
 /**
- * Vista 6.0.5 skips updating televisions and mirrors whose screen fails {@code ScreenOcclusion}'s frustum or line-of-sight
- * check against the player's main camera. A screen seen through a portal (in another dimension or behind a wall on the
- * far side of a same-dimension portal) sits outside the main camera's frustum or line of sight even while visible through
- * the portal. Skip the main-camera occlusion cull while rendering a portal view or when the screen belongs to another
- * client world.
+ * Vista skips updating televisions and mirrors whose screen fails a frustum or line-of-sight check against the
+ * player's main camera: {@code ScreenOcclusion.isScreenOutsideView} and {@code isScreenHiddenFrom} in 6.0.5,
+ * merged into {@code OcclusionChecker.isOccluded} in 6.1.0. A screen seen through a portal (in another dimension or
+ * behind a wall on the far side of a same-dimension portal) sits outside the main camera's frustum or line of sight
+ * even while visible through the portal. Skip the main-camera occlusion cull while rendering a portal view or when the
+ * screen belongs to another client world.
  * <p>
- * {@code @Pseudo} with {@code require = 0} so Vista 6.0.0–6.0.4 (which lack {@code ScreenOcclusion}) stay compatible.
+ * {@code @Pseudo} with {@code require = 0}: each Vista version has one of the two classes (6.0.0–6.0.4 neither).
  */
 @Pseudo
-@Mixin(targets = "net.mehvahdjukaar.vista.client.renderer.ScreenOcclusion", remap = false)
-public class MixinVistaScreenOcclusion_PortalViews {
+@Mixin(
+    targets = {
+        "net.mehvahdjukaar.vista.client.renderer.ScreenOcclusion",
+        "net.mehvahdjukaar.vista.client.renderer.OcclusionChecker"
+    },
+    remap = false
+)
+public class MixinVistaOcclusion_PortalViews {
 
     @Inject(method = "isScreenOutsideView", at = @At("HEAD"), cancellable = true, require = 0)
     private static void ip_skipOutsideViewForPortalScreen(
@@ -41,6 +48,15 @@ public class MixinVistaScreenOcclusion_PortalViews {
 
     @Inject(method = "isScreenHiddenFrom", at = @At("HEAD"), cancellable = true, require = 0)
     private static void ip_skipHiddenCheckForPortalScreen(
+        BlockEntity owner, AABB box, Direction facing, float partialTick, CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (ip_isPortalScreen(owner)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "isOccluded", at = @At("HEAD"), cancellable = true, require = 0)
+    private static void ip_skipOcclusionForPortalScreen(
         BlockEntity owner, AABB box, Direction facing, float partialTick, CallbackInfoReturnable<Boolean> cir
     ) {
         if (ip_isPortalScreen(owner)) {
