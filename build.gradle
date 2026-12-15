@@ -234,13 +234,13 @@ dependencies {
     compileOnly "maven.modrinth:create-aeronautics:demX2roU"    // Create Aeronautics 1.3.3 (bundled)
     compileOnly "maven.modrinth:distanthorizons:BoqqUsRP"       // Distant Horizons 3.4.1
     compileOnly "maven.modrinth:sable-ragdolls:7VQ9pGev"        // Sable Player Ragdoll 0.8.1
-    compileOnly "maven.modrinth:sodium-dynamic-lights:k3rOTzbL" // Sodium Dynamic Lights 2.0.0 (NeoForge 1.21.1); 1.0.x also supported (mod id sodiumdynamiclights)
+    compileOnly "maven.modrinth:sodium-dynamic-lights:frrZnVGM" // Sodium Dynamic Lights 2.0.1 (NeoForge 1.21.1); 1.0.x also supported (mod id sodiumdynamiclights)
     compileOnly "maven.modrinth:colorwheel:jDPIQMH7"            // Colorwheel 1.3.3+mc1.21.1 (NeoForge): Flywheel under Iris packs
     compileOnly "maven.modrinth:iris-flw-compat:6ZQz5Ow2"       // Iris & Oculus Flywheel Compat 2.4.0 (NeoForge 1.21.1): Flywheel under Iris packs (mixincheck reads it)
     compileOnly "maven.modrinth:create-teleporters:TuG81a9A"    // Create: Teleporters 3.0.2
     compileOnly "maven.modrinth:create-pipes-n-physics:rzgAI8or" // Create: Pipes'n physics 3.3.0
-    compileOnly "maven.modrinth:create-pocket-sized:mLfFuwIk"  // Create: Pocket Sized 0.40.3; needs Pym, its own mod since Pym 0.8.0
-    compileOnly "maven.modrinth:pym:TSTQQVIV"                  // Pym 0.8.0: scales ships (our hooks reach it by reflection and string targets)
+    compileOnly "maven.modrinth:create-pocket-sized:599Dm6Mg"  // Create: Pocket Sized 0.40.8; needs Pym, its own mod since Pym 0.8.0
+    compileOnly "maven.modrinth:pym:72NTARKO"                  // Pym 0.8.5: scales ships (our hooks reach it by reflection and string targets)
     compileOnly "curse.maven:let-it-walk-1780503:9867986"       // Let it Walk! 1.0.0 (CurseForge only): walkers' piloting across portals
     compileOnly "curse.maven:gravity-control-1255017:8332712"   // Gravity Control 2 (NeoForge 1.21.1, CurseForge only): Gravity Changer's API, for portals that turn gravity
     compileOnly "curse.maven:create-aeronautics-shield-generator-force-field-1559550:8427886" // Shield Generators 1.4.0 (CurseForge only; string targets): shields at portals
@@ -257,12 +257,12 @@ dependencies {
     compileOnly "maven.modrinth:entityculling:pp9lpd91"         // EntityCulling 1.12.3
     compileOnly "maven.modrinth:punchymoves:v5lZ9SXt"           // Punchy! Moves 1.1
     compileOnly "maven.modrinth:mc2-interactive-foliage:t2Ou9hM1" // Interactive Foliage 2.3.0
-    compileOnly "maven.modrinth:sway:uGTq42kW"                  // Sway 2.4.5
+    compileOnly "maven.modrinth:sway:aDDjgGP6"                  // Sway 2.5.0
     compileOnly "maven.modrinth:aero_cam_sync:UbgVQ0qd"         // Aeronautics Camera Sync 1.4.0
     compileOnly "maven.modrinth:create-sable-dynamic-lights:sKw2ERw2" // Create Dynamic Lights 2.3.1-sodium-sable
     compileOnly "maven.modrinth:lodestonelib:CohX6yP1"          // Lodestone 1.8.2
     compileOnly "maven.modrinth:vista_tv:gozIiLBA"              // Vista 6.0.5: camera feeds from other dimensions and far away
-    compileOnly "maven.modrinth:moonlight:8J2Epu7B"             // Moonlight 3.9.4 (Vista's library)
+    compileOnly "maven.modrinth:moonlight:RPo9xKin"             // Moonlight 3.9.6 (Vista's library)
 
     // Unit tests (./gradlew test, part of build): plain JUnit on classes that need no running game
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
