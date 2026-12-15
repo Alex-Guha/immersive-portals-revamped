@@ -12,7 +12,7 @@
 # to check there; the twice-weekly dependency check only reports their releases, which want the headless physics tests run
 # with them loaded before the line is bumped.
 watch create-cosmonatics ra9FEsE4 26.12.310
-watch create-aeronautics-gadgets-and-gizmos Wd7ubGJs 2.2.1
+watch create-aeronautics-gadgets-and-gizmos Bnneh4R7 2.2.3
 
 # Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
 # its Session's fields and IPStraddleRender
