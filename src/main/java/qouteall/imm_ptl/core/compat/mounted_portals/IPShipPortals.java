@@ -53,6 +53,13 @@ public final class IPShipPortals {
         }
     }
 
+    /** {@link IPShipPortalPlacement#beforeSync}, before a portal is synced to clients; nothing without Sable. */
+    public static void beforeSync(final Portal portal) {
+        if (SABLE) {
+            IPShipPortalPlacement.beforeSync(portal);
+        }
+    }
+
     /**
      * Whether IP may generate a portal from a frame at {@code startPos}. {@code generation} is the IP portal generation
      * (null for the vanilla portal a crouching player lights). From a ship's plot only IP's own nether portal generation

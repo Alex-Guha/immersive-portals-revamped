@@ -59,7 +59,8 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("dev.letitwalk.", "let_it_walk"),
         Map.entry("net.mehvahdjukaar.vista.", "vista"),
         Map.entry("com.sonicether.soundphysics.", "sound_physics_remastered"),
-        Map.entry("de.dafuqs.spectrum.", "spectrum")
+        Map.entry("de.dafuqs.spectrum.", "spectrum"),
+        Map.entry("tk.meowmc.portalgun.", "portalgun")
     );
 
     private static final Map<String, String> MOD_BY_MIXIN_PACKAGE = Map.of(

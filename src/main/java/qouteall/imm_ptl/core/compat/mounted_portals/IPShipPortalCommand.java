@@ -119,6 +119,15 @@ public final class IPShipPortalCommand {
                                                 .then(Commands.argument("face", StringArgumentType.word())
                                                         .then(Commands.argument("item", ResourceLocationArgument.id())
                                                                 .executes(IPShipPortalCommand::place)))))
+                                .then(Commands.literal("gunfire")
+                                        .then(Commands.argument("from", Vec3Argument.vec3(false))
+                                                .then(Commands.argument("at", Vec3Argument.vec3(false))
+                                                        .then(Commands.argument("side", StringArgumentType.word())
+                                                                .executes(IPShipPortalCommand::gunFire)))))
+                                .then(Commands.literal("portals")
+                                        .then(Commands.argument("pos", Vec3Argument.vec3(false))
+                                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 512))
+                                                        .executes(IPShipPortalCommand::listPortals))))
                                 .then(Commands.literal("unpocket")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .executes(IPShipPortalCommand::unpocket)))
@@ -406,6 +415,90 @@ public final class IPShipPortalCommand {
         }
         context.getSource().sendSuccess(() -> Component.literal("Ship " + id + " packed into " + held), true);
         return 1;
+    }
+
+    /**
+     * {@code debug gunfire <from> <at> <blue|orange>}: a fake player with its eyes at {@code from}, looking at {@code at},
+     * fires Immersive Portal Gun's gun (blue: its attack, orange: its use), as a player's click does on the server.
+     */
+    private static int gunFire(final CommandContext<CommandSourceStack> context) {
+        final ServerLevel level = context.getSource().getLevel();
+        final Item gun = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("portalgun", "portal_gun"));
+        if (gun == Items.AIR) {
+            context.getSource().sendFailure(Component.literal("Immersive Portal Gun is not loaded"));
+            return 0;
+        }
+        final String side = StringArgumentType.getString(context, "side");
+        final Vec3 from = Vec3Argument.getVec3(context, "from");
+        final Vec3 look = Vec3Argument.getVec3(context, "at").subtract(from).normalize();
+        final FakePlayer player = FakePlayerFactory.getMinecraft(level);
+        player.setPos(from.x, from.y - player.getEyeHeight(), from.z);
+        player.setYRot((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
+        // a living entity looks along its head's yaw (getViewYRot), not its body's
+        player.setYHeadRot(player.getYRot());
+        player.yHeadRotO = player.getYRot();
+        player.setXRot((float) Math.toDegrees(-Math.asin(look.y)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(gun));
+        String result;
+        try {
+            if (side.equals("orange")) {
+                gun.use(level, player, InteractionHand.MAIN_HAND);
+                result = "fired";
+            } else if (side.equals("blue")) {
+                gun.getClass().getMethod("onAttack", net.minecraft.world.entity.player.Player.class,
+                        net.minecraft.world.level.Level.class, InteractionHand.class).invoke(gun, player, level, InteractionHand.MAIN_HAND);
+                result = "fired";
+            } else {
+                result = "unknown side " + side;
+            }
+        } catch (final ReflectiveOperationException e) {
+            result = "failed: " + e;
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        final String text = "Gun " + side + " from " + from + " looking " + look + ": " + result;
+        context.getSource().sendSuccess(() -> Component.literal(text), true);
+        return 1;
+    }
+
+    /**
+     * {@code debug portals <pos> <radius>}: every portal entity of the command's level within {@code radius} of
+     * {@code pos} (a ship-side portal is where its ship put it), with where it leads and which ship carries each end.
+     */
+    private static int listPortals(final CommandContext<CommandSourceStack> context) {
+        final ServerLevel level = context.getSource().getLevel();
+        final Vec3 pos = Vec3Argument.getVec3(context, "pos");
+        final int radius = IntegerArgumentType.getInteger(context, "radius");
+        final List<Portal> portals = level.getEntitiesOfClass(Portal.class, new AABB(pos, pos).inflate(radius));
+        portals.sort(java.util.Comparator.comparing(p -> p.getUUID().toString()));
+        for (final Portal portal : portals) {
+            final String text = String.format(java.util.Locale.ROOT,
+                    "Portal %s %s origin %.4f %.4f %.4f normal %s -> %s %.4f %.4f %.4f teleportable %s visible %s carriers %s / %s links %s",
+                    portal.getType().builtInRegistryHolder().key().location(), portal.getUUID(),
+                    portal.getOriginPos().x, portal.getOriginPos().y, portal.getOriginPos().z, shortVec(portal.getNormal()),
+                    portal.getDestDim().location(), portal.getDestPos().x, portal.getDestPos().y, portal.getDestPos().z,
+                    portal.isTeleportable(), portal.isVisible(),
+                    IPShipPortals.ownSideCarrier(portal), IPShipPortals.farSideCarrier(portal), links(portal));
+            context.getSource().sendSuccess(() -> Component.literal(text), false);
+        }
+        final int count = portals.size();
+        context.getSource().sendSuccess(() -> Component.literal(count + " portals near " + pos), false);
+        return count;
+    }
+
+    /** The portal's cluster links (first 8 characters of each id) and its animation holder's, for the portal list. */
+    private static String links(final Portal portal) {
+        final PortalExtension ext = PortalExtension.get(portal);
+        final Portal holder = portal.getAnimationHolder();
+        return "flipped " + shortId(ext.flippedPortalId) + " reverse " + shortId(ext.reversePortalId) + " parallel "
+                + shortId(ext.parallelPortalId) + " holder " + (holder == null ? "none" : shortId(holder.getUUID()));
+    }
+
+    private static String shortId(final UUID id) {
+        return id == null ? "-" : id.toString().substring(0, 8);
+    }
+
+    private static String shortVec(final Vec3 v) {
+        return String.format(java.util.Locale.ROOT, "(%.3f %.3f %.3f)", v.x, v.y, v.z);
     }
 
     /**

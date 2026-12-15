@@ -381,7 +381,7 @@ public final class IPShipPortalAnchors {
      * state on that side), with its frame's shape {@code worldShape} (null for a custom portal, which has none). The
      * other end stays mounted if it is; otherwise the cluster is a static pair again.
      */
-    private static void detach(final Portal holder, final boolean thisSide, final UnilateralPortalState worldState,
+    static void detach(final Portal holder, final boolean thisSide, final UnilateralPortalState worldState,
                                @Nullable final BlockPortalShape worldShape, final String why) {
         final PortalAnimation animation = holder.animation;
         if (thisSide) {
@@ -750,7 +750,9 @@ public final class IPShipPortalAnchors {
             final Portal from = otherFirst ? holder : other;
             final IPShipPortalDriver moved = driverOf(from);
             final boolean far = !isHolderSide(from, into);
-            if (moved != null && far && driverOf(into, false) == null && from.animation.thisSideReferenceState != null) {
+            if (duplicates(into, from)) {
+                LOGGER.info("[IPShipPortal] {} already carries the mounted end of {}: one holder is enough", into, from);
+            } else if (moved != null && far && driverOf(into, false) == null && from.animation.thisSideReferenceState != null) {
                 // the far end in the holder's terms: the end's plot state, with the holder's orientation convention
                 // for its other side (its other side and the other portal's own side are the same end right now:
                 // whichever updated last set the other with rectifyClusterPortals)
@@ -781,6 +783,27 @@ public final class IPShipPortalAnchors {
             return into;
         }
         return holder;
+    }
+
+    /**
+     * Whether every mounted end of {@code from} is an end {@code into} already carries on the same ship (two portals of
+     * one end mounted before IP linked them, as a portal gun's pair is).
+     */
+    private static boolean duplicates(final Portal into, final Portal from) {
+        final boolean sameEnds = isHolderSide(from, into);
+        boolean any = false;
+        for (final boolean thisSide : SIDES) {
+            final IPShipPortalDriver driver = driverOf(from, thisSide);
+            if (driver == null) {
+                continue;
+            }
+            any = true;
+            final IPShipPortalDriver intoDriver = driverOf(into, thisSide == sameEnds);
+            if (intoDriver == null || !intoDriver.carrier.equals(driver.carrier)) {
+                return false;
+            }
+        }
+        return any;
     }
 
     private static void onCarrierRemoved(final UUID carrierId) {
@@ -1213,6 +1236,46 @@ public final class IPShipPortalAnchors {
                 PortalManipulation.getPortalOrientationQuaternion(pose.transformNormalInverse(world.getAxisW()).normalize(),
                         pose.transformNormalInverse(world.getAxisH()).normalize()),
                 world.width() / scale, world.height() / scale, world.thickness() / scale);
+    }
+
+    /** How close [blocks] two plot states of an end must be to count as one place. */
+    private static final double SAME_PLACE = 1.0E-6;
+
+    /** Whether two states of a portal end are at one place with one size (orientation aside: a cluster's two sides of one end differ in it). */
+    static boolean samePlace(final UnilateralPortalState a, final UnilateralPortalState b) {
+        return a.dimension() == b.dimension() && a.position().distanceToSqr(b.position()) < SAME_PLACE * SAME_PLACE
+                && Math.abs(a.width() - b.width()) < SAME_PLACE && Math.abs(a.height() - b.height()) < SAME_PLACE;
+    }
+
+    /**
+     * Whether a holder other than {@code except} already has an end mounted on {@code carrierId} at {@code plot}: a
+     * portal of the same end that IP has not linked into {@code except}'s cluster yet (a portal gun's partner, whose
+     * destination is set to a portal on a ship before IP finds that they are reverse portals of each other).
+     */
+    static boolean carriesEnd(final Portal except, final UUID carrierId, final UnilateralPortalState plot) {
+        for (final Portal holder : HOLDERS.values()) {
+            if (holder == except || holder.isRemoved()) {
+                continue;
+            }
+            for (final boolean thisSide : SIDES) {
+                final IPShipPortalDriver driver = driverOf(holder, thisSide);
+                final End end = new End(holder, thisSide);
+                if (driver != null && driver.carrier.equals(carrierId) && end.plotState() != null
+                        && samePlace(end.plotState(), plot)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** {@code plot} (a portal side in the plot of the ship at {@code pose}) in the world, sizes times its scale: {@link #toPlot} reversed. */
+    static UnilateralPortalState fromPlot(final UnilateralPortalState plot, final Pose3dc pose) {
+        final double scale = IPShipScale.of(pose);
+        return new UnilateralPortalState(plot.dimension(), pose.transformPosition(plot.position()),
+                PortalManipulation.getPortalOrientationQuaternion(pose.transformNormal(plot.getAxisW()).normalize(),
+                        pose.transformNormal(plot.getAxisH()).normalize()),
+                plot.width() * scale, plot.height() * scale, plot.thickness() * scale);
     }
 
     private enum Coverage { NONE, PARTIAL, WHOLE }

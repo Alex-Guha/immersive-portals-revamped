@@ -519,6 +519,8 @@ public class Portal extends Entity implements
             return;
         }
         Validate.isTrue(!level().isClientSide(), "must be used on server side");
+        // Immersive Portals Revamped: an end its mod put in a ship's plot (a portal gun fired at a hull) rides that ship
+        qouteall.imm_ptl.core.compat.mounted_portals.IPShipPortals.beforeSync(this);
         updateCache();
 
         var packet = createSyncPacket();

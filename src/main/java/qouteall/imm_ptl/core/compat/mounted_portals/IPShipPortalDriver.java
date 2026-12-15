@@ -68,6 +68,8 @@ public final class IPShipPortalDriver implements PortalAnimationDriver, IPShipMo
     private double lastScale;
     /** Whether the last result came from the carrier (false: it was missing and the last delta was kept). */
     private boolean carrierSeen;
+    /** Whether this driver has placed its end at least once since it was made (mounted, or loaded). */
+    private boolean placed;
 
     /**
      * Create Teleporters 3.0.2+ calls this constructor by reflection (AeronauticsPortalIntegration): keep it. The last
@@ -143,6 +145,7 @@ public final class IPShipPortalDriver implements PortalAnimationDriver, IPShipMo
 
     @Override
     public @NotNull AnimationResult getAnimationResult(final long tickTime, final float partialTicks, final AnimationContext context) {
+        this.placed = true;
         final Pose3dc pose = carrierPose(context);
         if (pose != null) {
             final DeltaUnilateralPortalState delta = deltaFor(pose, this.plotOrigin);
@@ -176,6 +179,11 @@ public final class IPShipPortalDriver implements PortalAnimationDriver, IPShipMo
     @Override
     public UUID carrier() {
         return this.carrier;
+    }
+
+    /** Whether this driver has placed its end since it was made: before that, the end's state is not yet its own. */
+    public boolean placed() {
+        return this.placed;
     }
 
     /** Whether the last result came from the carrier itself (server: the carrier is loaded). */

@@ -56,6 +56,9 @@
     "MixinShieldInstance_StraddleSide",
     "MixinShieldImpactPayload_PortalViewers",
     "MixinServerLevel_CrossDimensionParticles",
+    "MixinServerLevel_PlotPortals",
+    "MixinPortalGunRaytrace_ShipHit",
+    "MixinPortalGunItem_ShipOverlap",
     "MixinPocketSubLevelEvents_ShatterPortals",
     "MixinPocketedEntities_Portals",
     "MixinPymDetached_ShatterPortals"
