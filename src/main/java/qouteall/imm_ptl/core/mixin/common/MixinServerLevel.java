@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.mixin.common;
 
 import net.minecraft.server.level.ServerChunkCache;
@@ -15,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
+import qouteall.imm_ptl.core.compat.IPParallelEntityTicks;
 import qouteall.imm_ptl.core.ducks.IEEntity;
 import qouteall.imm_ptl.core.ducks.IEServerWorld;
 
@@ -63,9 +71,16 @@ public abstract class MixinServerLevel implements IEServerWorld {
     
     @Inject(
         method = "tickNonPassenger",
-        at = @At("HEAD")
+        at = @At("HEAD"),
+        cancellable = true
     )
     private void onTickNonPassenger(Entity entity, CallbackInfo ci) {
+        // Immersive Aeronautics: a portal ticked on another mod's worker thread ticks later on the level's own
+        if (IPParallelEntityTicks.deferIfOffThread((ServerLevel) (Object) this, entity)) {
+            ci.cancel();
+            return;
+        }
+
         // this should be done right before setting last tick pos to this tick pos
         ((IEEntity) entity).ip_tickCollidingPortal();
     }

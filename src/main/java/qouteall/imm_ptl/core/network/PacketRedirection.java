@@ -79,7 +79,9 @@ public class PacketRedirection {
     
     @SuppressWarnings("UnusedReturnValue")
     public static <T> T withForceRedirectAndGet(ServerLevel world, Supplier<T> func) {
-        if (((IEWorld) world).portal_getThread() != Thread.currentThread()) {
+        // Immersive Aeronautics: not from Async's entity workers, where the redirection (per thread) is right
+        if (((IEWorld) world).portal_getThread() != Thread.currentThread()
+            && !qouteall.imm_ptl.core.compat.IPParallelEntityTicks.isParallelEntityWorker()) {
             LOGGER.error(
                 "It's possible that a mod is trying to handle packet in networking thread instead of server thread. This is not thread safe and can cause rare bugs! (ImmPtl is just doing checking, it's not an issue of iPortal)",
                 new Throwable()

@@ -104,6 +104,8 @@ public class IPModMain {
         EntitySync.init();
         
         ServerTeleportationManager.init();
+        // Immersive Aeronautics: portals ticked on other mods' worker threads (Async) tick on their level's thread
+        qouteall.imm_ptl.core.compat.IPParallelEntityTicks.init();
         
         CollisionHelper.init();
         
