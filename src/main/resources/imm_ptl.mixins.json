@@ -130,6 +130,7 @@
     "client.render.IESectionRenderDispatcher",
     "client.render.MixinBlockEntityRenderDispatcher",
     "client.render.MixinCamera",
+    "client.render.MixinOptions_PortalPassCameraType",
     "client.render.MixinClientHooks_StageClipping",
     "client.render.MixinEntityRenderDispatcher",
     "client.render.MixinEntityRenderDispatcher_EntityCulling",

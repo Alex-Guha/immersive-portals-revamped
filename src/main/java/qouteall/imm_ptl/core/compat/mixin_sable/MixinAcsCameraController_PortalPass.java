@@ -26,35 +26,38 @@ import qouteall.imm_ptl.core.render.context_management.WorldRenderInfo;
  * camera, on top of its own rotation, so the view through the portal turns with the player's view. The tilt is taken
  * from the main camera rather than its whole rotation: the cross-portal view (the camera itself behind a portal, as in
  * third person) skips the main view's {@code renderLevel}, so the main camera is not set up that frame and its
- * rotation is the one from before the camera went through. Its position already comes from the main camera
- * ({@code PortalRendering.getRenderingCameraPos}). ACS 1.3.6 checks the camera inline and is not covered.
+ * rotation is the one from before the camera went through. The tilt is the main camera's rotation against the one it
+ * had when ACS started on it (this method is ACS's first call there), not against its yaw and pitch: Sable rewrites
+ * those from the whole rotation, ship roll included, for a player seated on a ship. Its position already comes from
+ * the main camera ({@code PortalRendering.getRenderingCameraPos}). ACS 1.3.6 checks the camera inline and is not
+ * covered.
  */
 @Mixin(targets = "com.playsi.aero_cam_sync.client.tilt.CameraController", remap = false)
 public class MixinAcsCameraController_PortalPass {
+    // The main camera's rotation when ACS last started on it, before its tilt
+    @Unique
+    private static final Quaternionf ip_mainBeforeTilt = new Quaternionf();
+    @Unique
+    private static Camera ip_mainRecorded;
+
     @Inject(method = "forMainCamera", at = @At("HEAD"), cancellable = true, require = 0)
     private static void ip_notMainInPortalPass(Camera camera, CallbackInfoReturnable<Object> cir) {
+        Camera gameCamera = Minecraft.getInstance().gameRenderer.getMainCamera();
         if (!WorldRenderInfo.isRendering()) {
+            if (camera == gameCamera) {
+                ip_mainBeforeTilt.set(camera.rotation());
+                ip_mainRecorded = camera;
+            }
             return;
         }
         Camera mainCamera = RenderStates.originalCamera;
-        if (mainCamera == null || camera == mainCamera || camera != Minecraft.getInstance().gameRenderer.getMainCamera()) {
+        if (mainCamera == null || camera == mainCamera || camera != gameCamera) {
             return;
         }
-        Quaternionf tilt = ip_tiltOf(mainCamera);
-        camera.rotation().premul(tilt);
+        if (ip_mainRecorded == mainCamera) {
+            Quaternionf tilt = new Quaternionf(mainCamera.rotation()).mul(new Quaternionf(ip_mainBeforeTilt).conjugate());
+            camera.rotation().premul(tilt);
+        }
         cir.setReturnValue(null);
-    }
-
-    /**
-     * What turned the camera beyond its own angles (ACS's tilt): its rotation times the inverse of the rotation vanilla
-     * builds from its yaw, pitch and roll ({@code Camera.setRotation}), which ACS leaves as they were.
-     */
-    @Unique
-    private static Quaternionf ip_tiltOf(Camera camera) {
-        float deg = (float) (Math.PI / 180.0);
-        Quaternionf own = new Quaternionf().rotationYXZ(
-            (float) Math.PI - camera.getYRot() * deg, -camera.getXRot() * deg, -camera.getRoll() * deg
-        );
-        return new Quaternionf(camera.rotation()).mul(own.conjugate());
     }
 }
