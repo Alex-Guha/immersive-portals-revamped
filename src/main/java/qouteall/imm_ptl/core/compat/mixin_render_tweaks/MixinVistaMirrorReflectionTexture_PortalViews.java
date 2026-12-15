@@ -23,8 +23,9 @@ import qouteall.imm_ptl.core.render.context_management.PortalRendering;
  * Vista 6.0.5 defers mirror reflection renders onto {@code MirrorTextureManager.SCHEDULER}, which runs at the end of
  * the render tick (outside portal passes, with {@link Minecraft#level} back on the player's own dimension). The
  * scheduled callback bails out if {@code mirror.getLevel() != Minecraft.getInstance().level} (dropping every mirror in
- * another dimension seen through a portal) or if {@code ScreenOcclusion} says the mirror is outside the main camera's
- * frustum or line of sight (freezing mirrors seen through same-dimension portals after their first render).
+ * another dimension seen through a portal) or if {@code ScreenOcclusion} ({@code OcclusionChecker} from 6.1.0) says
+ * the mirror is outside the main camera's frustum or line of sight (freezing mirrors seen through same-dimension
+ * portals after their first render).
  * <p>
  * When {@code requestReflection} is called during a portal pass or for a mirror in another client dimension, replace
  * the deferred task with one that verifies the mirror and its client world are still loaded and delegates to
