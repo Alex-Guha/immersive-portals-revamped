@@ -1,0 +1,57 @@
+# Uploads a release to Modrinth and CurseForge when it is published on GitHub (scripts/publish-release.py): its jar, with
+# its notes as the changelog, as a release, or as a beta for a pre-release (the beta line). Needs the MODRINTH_TOKEN and
+# CURSEFORGE_TOKEN secrets. Publish the beta line's release first and main's a few minutes after: the uploads follow in
+# that order, so main's stays the newest file for launchers that update whatever the channel.
+# Run by hand with a tag to upload (or retry) an already published release, to one site or both, or as a dry run that
+# checks the tokens and prints what would be sent; a site that already has the version is skipped.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload, e.g. v2.10.0
+        required: true
+      site:
+        description: Where to upload
+        type: choice
+        options: [both, modrinth, curseforge]
+        default: both
+      dry_run:
+        description: Check the tokens and print what would be sent, upload nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One upload at a time, in the order the releases were published (none cancelled)
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload to Modrinth and CurseForge
+    if: github.repository_owner == 'Alex-Guha'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the release's own scripts/mod-pages.json is read from its tag
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          SITE: ${{ inputs.site || 'both' }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          site=()
+          [ "$SITE" = both ] || site=(--site "$SITE")
+          python3 scripts/publish-release.py "$TAG" "${site[@]}" $DRY_RUN
