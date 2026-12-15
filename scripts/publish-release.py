@@ -10,8 +10,8 @@ loaders, related mods) is in scripts/mod-pages.json, as of the release's tag, so
 A site that already has this version is skipped, so a rerun uploads only what is missing.
 --dry-run checks the tokens and prints what would be sent, uploading nothing.
 
-Needs gh (GH_TOKEN), MODRINTH_TOKEN (a Modrinth personal access token with the "Create versions" and "Read versions"
-scopes) and CURSEFORGE_TOKEN (a CurseForge upload API token). .github/workflows/publish.yml runs it when a release is
+Needs gh (GH_TOKEN), MODRINTH_TOKEN (a Modrinth personal access token with the "Create versions", "Read versions" and
+"Read projects" scopes) and CURSEFORGE_TOKEN (a CurseForge upload API token). .github/workflows/publish.yml runs it when a release is
 published: publishing the beta line's release first and main's a few minutes after uploads them in that order, so main's
 stays the newest file for launchers that update whatever the channel.
 """
@@ -96,9 +96,9 @@ def pages_of(tag, fallback):
 def modrinth(release, pages, dry_run):
     auth = {"Authorization": token("MODRINTH_TOKEN")}
     project = pages["modrinth"]["project"]
-    user = http("GET", MODRINTH + "user", auth)
-    versions = http("GET", MODRINTH + f"project/{project}/version", auth)
-    if any(v["version_number"] == release["version"] for v in versions):
+    versions = http("GET", MODRINTH + f"project/{project}/version", auth)   # also checks the token
+    present = any(v["version_number"] == release["version"] for v in versions)
+    if present and not dry_run:
         print(f"Modrinth: {release['version']} is already there, skipped")
         return
     data = {
@@ -116,7 +116,9 @@ def modrinth(release, pages, dry_run):
         "primary_file": "file",
     }
     if dry_run:
-        print(f"Modrinth (as {user['username']}), would POST version:\n{json.dumps({**data, 'changelog': '...'}, indent=2)}")
+        print(f"Modrinth: the token reads the project's {len(versions)} versions. "
+              + (f"{release['version']} is already there: a real run skips it. " if present else "")
+              + f"Would POST version:\n{json.dumps({**data, 'changelog': '...'}, indent=2)}")
         return
     content_type, body = multipart({"data": data}, "file", release["jar"])
     created = http("POST", MODRINTH + "version", {**auth, "Content-Type": content_type}, body)
@@ -149,18 +151,22 @@ def curseforge_has(project, jar_name):
 def curseforge(release, pages, dry_run):
     auth = {"X-Api-Token": token("CURSEFORGE_TOKEN")}
     page = pages["curseforge"]
-    if curseforge_has(page["project"], release["jar"].name):
+    game_versions = curseforge_game_versions(auth, page["game_versions"])   # also checks the token
+    present = curseforge_has(page["project"], release["jar"].name)
+    if present and not dry_run:
         print(f"CurseForge: {release['jar'].name} is already there, skipped")
         return
     metadata = {
         "changelog": release["notes"],
         "changelogType": "markdown",
-        "gameVersions": curseforge_game_versions(auth, page["game_versions"]),
+        "gameVersions": game_versions,
         "releaseType": release["channel"],
         "relations": {"projects": [{k: v for k, v in r.items() if k != "name"} for r in page["relations"]]},
     }
     if dry_run:
-        print(f"CurseForge, would upload {release['jar'].name}:\n{json.dumps({**metadata, 'changelog': '...'}, indent=2)}")
+        print("CurseForge: the token reads the game versions. "
+              + (f"{release['jar'].name} is already there: a real run skips it. " if present else "")
+              + f"Would upload {release['jar'].name}:\n{json.dumps({**metadata, 'changelog': '...'}, indent=2)}")
         return
     content_type, body = multipart({"metadata": metadata}, "file", release["jar"])
     created = http("POST", CURSEFORGE + f"projects/{page['project']}/upload-file", {**auth, "Content-Type": content_type}, body)
