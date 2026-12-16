@@ -3,7 +3,8 @@
 // Sable's code is licensed under the PolyForm Shield License 1.0.0 (see natives/LICENSE.md), as are
 // this project's changes to it. Rebased on Sable 2.0.6 and modified for Immersive Portals: Aeronautics, 2026:
 // JNI symbols renamed for ipaeronautics.rapier.RapierExt; portal rim shapes registered for the interior check;
-// IPSable's parent frames, dormant bodies and joint-component query removed (never called).
+// IPSable's parent frames, dormant bodies and joint-component query removed (never called). Immersive Portals
+// Revamped, 2026: `IplClipRegion::contains_inset`.
 
 //! IPSable extensions to the sable_rapier natives (portal-physics spec phase 4),
 //! rebased onto sable 2.0.3 (scene handles are raw `Arc<PhysicsScene>` pointers; sable
@@ -304,6 +305,17 @@ const IPL_CLIP_STRIDE: usize = 16;
 
 impl IplClipRegion {
     #[inline]
+    /// Immersive Portals Revamped: `contains` with the region's sides moved `inset` inwards: well inside the
+    /// opening, clear of the frame or ground around it.
+    pub fn contains_inset(&self, p: Vec3, inset: Real) -> bool {
+        let rel = p - self.point;
+        let depth = rel.dot(self.normal);
+        depth >= -self.skin
+            && depth <= self.max_depth
+            && rel.dot(self.axis_w).abs() <= self.half_w - inset
+            && rel.dot(self.axis_h).abs() <= self.half_h - inset
+    }
+
     pub fn contains(&self, p: Vec3) -> bool {
         let rel = p - self.point;
         let depth = rel.dot(self.normal);

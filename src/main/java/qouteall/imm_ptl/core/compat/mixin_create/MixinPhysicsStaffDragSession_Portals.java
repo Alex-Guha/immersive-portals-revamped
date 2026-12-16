@@ -46,6 +46,38 @@ public class MixinPhysicsStaffDragSession_Portals {
         return original.call(orientation, goal);
     }
 
+    /** Logged once: a drag's anchor that Sable refused. */
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean ip$refusedLogged;
+
+    /**
+     * Sable refuses a drag anchor outside the ship's plot with an exception in the physics tick, which stops the game:
+     * a ship moved to another plot (a hand-off through a portal) under a grab aimed before it. The drag ends instead.
+     */
+    @WrapOperation(
+        method = "attachConstraint",
+        at = @At(value = "INVOKE", target = "Ldev/ryanhcode/sable/api/physics/PhysicsPipeline;addConstraint(Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/PhysicsPipelineBody;Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintConfiguration;)Ldev/ryanhcode/sable/api/physics/constraint/PhysicsConstraintHandle;"),
+        require = 0
+    )
+    private dev.ryanhcode.sable.api.physics.constraint.PhysicsConstraintHandle ip$refusedAnchor(
+            final dev.ryanhcode.sable.api.physics.PhysicsPipeline pipeline, final dev.ryanhcode.sable.api.physics.PhysicsPipelineBody first,
+            final dev.ryanhcode.sable.api.physics.PhysicsPipelineBody second,
+            final dev.ryanhcode.sable.api.physics.constraint.PhysicsConstraintConfiguration config,
+            final Operation<dev.ryanhcode.sable.api.physics.constraint.PhysicsConstraintHandle> original) {
+        try {
+            return original.call(pipeline, first, second, config);
+        } catch (final IllegalArgumentException e) {
+            final IPPhysicsStaffDragSessionAccessor self = (IPPhysicsStaffDragSessionAccessor) this;
+            if (!ip$refusedLogged) {
+                ip$refusedLogged = true;
+                org.slf4j.LoggerFactory.getLogger("IPStaff").warn("[IPStaff] the drag of ship {} was refused by Sable ({}): ended",
+                        self.ip_getSubLevel().getUniqueId(), e.getMessage());
+            }
+            self.ip$markForRemoval();
+            return null;
+        }
+    }
+
     @Inject(method = "onRemoved", at = @At("HEAD"), require = 0)
     private void ip_onRemoved(final CallbackInfo ci) {
         final IPPhysicsStaffDragSessionAccessor self = (IPPhysicsStaffDragSessionAccessor) this;

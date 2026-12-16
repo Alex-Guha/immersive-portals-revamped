@@ -69,6 +69,7 @@ public final class IPPhysicsStaffHooks {
         }
         IPWalkerPilot.onShipMoved(src, dst, ship, portal, moved);
         if (ACTIVE) {
+            IPPhysicsStaffPortals.noteShift(dst.getServer(), ship, moved.shift());
             IPPhysicsStaffPortals.onShipMoved(src, dst, ship, portal, moved);
             IPHandlePortals.onShipMoved(src, dst, ship, portal, moved);
         }
