@@ -75,11 +75,21 @@ public final class IPPhysicsStaffPortals {
     /** By player. Server thread only. */
     private static final Map<UUID, Grab> GRABS = new HashMap<>();
 
+    /** How long [server ticks] a ship's plot shifts at its hand-offs are kept, for grabs made from before them. */
+    private static final int RECENT_SHIFT_TICKS = 40;
+
+    private record Shift(int tick, net.minecraft.core.BlockPos by) {
+    }
+
+    /** By ship, newest last: the plot shifts of its recent hand-offs. Server thread only. */
+    private static final Map<UUID, java.util.ArrayDeque<Shift>> SHIFTS = new HashMap<>();
+
     private IPPhysicsStaffPortals() {
     }
 
     public static void reset() {
         GRABS.clear();
+        SHIFTS.clear();
     }
 
     /**
@@ -141,6 +151,53 @@ public final class IPPhysicsStaffPortals {
             return new Vector3d(drag.ip_getPlotAnchor());
         }
         return anchor;
+    }
+
+    /**
+     * Notes the plot shift of a ship's hand-off: a grab the client aimed at the ship before it (its plot anchor in the
+     * plot the ship left) comes in afterwards ({@link #anchorInPlot}).
+     */
+    public static void noteShift(final MinecraftServer server, final UUID ship, final net.minecraft.core.BlockPos shift) {
+        final int tick = server.getTickCount();
+        final java.util.ArrayDeque<Shift> shifts = SHIFTS.computeIfAbsent(ship, id -> new java.util.ArrayDeque<>());
+        shifts.addLast(new Shift(tick, shift));
+        while (!shifts.isEmpty() && tick - shifts.peekFirst().tick() > RECENT_SHIFT_TICKS) {
+            shifts.removeFirst();
+        }
+        SHIFTS.values().removeIf(java.util.ArrayDeque::isEmpty);
+    }
+
+    /**
+     * The plot anchor of a new grab, inside {@code ship}'s plot: as sent, or moved by the plot shifts of the ship's
+     * latest hand-offs when the client aimed at it before them (a ship looping through portals moves to another plot
+     * every few ticks). Simulated attaches the drag at the anchor as given, and Sable rejects one outside the plot with
+     * an exception in the physics tick that stopped the game. Null when no recent shift puts it inside: the grab is
+     * dropped (the client sends it again).
+     */
+    @Nullable
+    public static Vector3dc anchorInPlot(final ServerLevel level, final UUID ship, final Vector3dc anchor) {
+        final SubLevelContainer container = SubLevelContainer.getContainer(level);
+        final SubLevel sub = container == null ? null : container.getSubLevel(ship);
+        if (sub == null || inPlot(level, sub, anchor)) {
+            return anchor;
+        }
+        final java.util.ArrayDeque<Shift> shifts = SHIFTS.get(ship);
+        if (shifts != null) {
+            final Vector3d moved = new Vector3d(anchor);
+            for (final java.util.Iterator<Shift> it = shifts.descendingIterator(); it.hasNext(); ) {
+                final net.minecraft.core.BlockPos by = it.next().by();
+                moved.add(by.getX(), by.getY(), by.getZ());
+                if (inPlot(level, sub, moved)) {
+                    return moved;
+                }
+            }
+        }
+        LOGGER.info("[IPStaff] a grab of ship {} at {} is outside its plot (aimed before a hand-off): dropped", ship, anchor);
+        return null;
+    }
+
+    private static boolean inPlot(final ServerLevel level, final SubLevel sub, final Vector3dc anchor) {
+        return dev.ryanhcode.sable.Sable.HELPER.getContaining(level, new net.minecraft.world.phys.Vec3(anchor.x(), anchor.y(), anchor.z())) == sub;
     }
 
     /**

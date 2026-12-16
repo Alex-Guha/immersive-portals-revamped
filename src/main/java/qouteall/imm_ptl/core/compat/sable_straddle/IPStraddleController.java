@@ -692,11 +692,14 @@ final class IPStraddleController {
             }
 
             // Opening one segment early is neutral for a ship still in front of the plane (the clip regions only
-            // remove contacts past it) and lets a fast ship meet an already open doorway.
-            // Not for a ship about to hit the frame: a ship wider than the opening (its middle headed into it) opened a
-            // session that its rest against the frame kept for good (2.0.7).
+            // remove contacts past it) and lets a fast ship meet an already open doorway: also within 0.1 of the plane
+            // (STRADDLING) while no block is past it yet. There a doorway with two faces would otherwise wait for a block
+            // centre to sweep through before giving it this face, one tick after a fast ship has met what lies behind
+            // the plane (a floor under a floor portal stopped it dead).
+            // Not for a ship about to hit the frame: a ship wider than the opening (its middle headed into it) would open
+            // a session that its rest against the frame keeps for good.
             final boolean predicted = !haveSession && (state.phase() == Phase.APPROACHING
-                    || (arrivalHop > 0 && state.phase() == Phase.STRADDLING && state.maxDistance() < 0.0))
+                    || (state.phase() == Phase.STRADDLING && state.maxDistance() < 0.0))
                     && IPShipCrossingDetector.willEnter(ship, blocks, portal, normal, DETECTION_MARGIN, EARLY_OPEN_SEGMENTS)
                     && IPShipCrossingDetector.frameContactAhead(level, ship, blocks, portal, normal, EARLY_OPEN_SEGMENTS) < -FRAME_TOUCHING;
             final boolean straddling = (state.phase() == Phase.STRADDLING && (haveSession || restored || state.sweptThroughAperture()))
@@ -1030,7 +1033,13 @@ final class IPStraddleController {
                 nearby.add(session.portal);
             }
         });
-        nearby.sort(Comparator.comparing(portal -> portal.getUUID().toString()));
+        // the planes in the order the ship reached them, from where it was a tick ago: a fast ship can be through two
+        // in one tick (a floor portal and, under its floor, a dimension stack's floor), and the first one it reaches
+        // is the one it goes through (the loop over these hands off through the first that qualifies)
+        final Vector3dc before = ship.lastPose().position();
+        final Vec3 last = new Vec3(before.x(), before.y(), before.z());
+        nearby.sort(Comparator.<Portal>comparingDouble(portal -> Math.abs(portal.getDistanceToPlane(last)))
+                .thenComparing(portal -> portal.getUUID().toString()));
         return nearby;
     }
 

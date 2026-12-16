@@ -31,4 +31,7 @@ public interface IPPhysicsStaffDragSessionAccessor {
 
     @Accessor(value = "orientation", remap = false)
     Quaterniond ip_getOrientation();
+
+    @org.spongepowered.asm.mixin.gen.Invoker(value = "markForRemoval", remap = false)
+    void ip$markForRemoval();
 }

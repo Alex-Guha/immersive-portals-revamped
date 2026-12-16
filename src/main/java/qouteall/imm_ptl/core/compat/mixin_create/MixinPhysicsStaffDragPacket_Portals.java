@@ -39,7 +39,10 @@ public class MixinPhysicsStaffDragPacket_Portals {
             return;
         }
         final PhysicsStaffServerHandler target = PhysicsStaffServerHandler.get(level);
-        original.call(target, player, ship, relativeGoal, IPPhysicsStaffPortals.dragAnchor(target, player, ship, anchor),
-            IPPhysicsStaffPortals.dragOrientation(serverPlayer, ship, orientation));
+        final Vector3dc inPlot = IPPhysicsStaffPortals.anchorInPlot(level, ship, IPPhysicsStaffPortals.dragAnchor(target, player, ship, anchor));
+        if (inPlot == null) {
+            return;
+        }
+        original.call(target, player, ship, relativeGoal, inPlot, IPPhysicsStaffPortals.dragOrientation(serverPlayer, ship, orientation));
     }
 }
