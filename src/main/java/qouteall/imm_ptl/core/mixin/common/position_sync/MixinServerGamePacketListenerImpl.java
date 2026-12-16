@@ -1,3 +1,10 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.mixin.common.position_sync;
 
 import net.minecraft.network.chat.Component;
@@ -235,6 +242,8 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
         }
         
         // for this to work, the player's portal collision status must be updated after teleporting
+        // Immersive Portals Revamped: the portals it collides with keep counting a few ticks (IPMoveCheckPortals)
+        qouteall.imm_ptl.core.collision.IPMoveCheckPortals.noteColliding(player, ((IEEntity) player).ip_getPortalCollisionHandler());
         
         AABB activePlayerBB = ((IEEntity) player).ip_getActiveCollisionBox(playerBB);
         
@@ -263,7 +272,10 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             if (!Shapes.joinIsNotEmpty(shape, activePlayerBBShape, BooleanOp.AND)) {
                 // when a new collision box does not intersect with old bounding box
                 // it's considered as colliding with something new
-                cir.setReturnValue(true);
+                // Immersive Portals Revamped: unless it is behind a portal the move goes into that the player is no
+                // longer listed as colliding with (a fast fall into a floor portal, before the client's crossing)
+                cir.setReturnValue(qouteall.imm_ptl.core.collision.IPMoveCheckPortals.collidesNewAcrossPortals(
+                    player, (net.minecraft.world.level.Level) level, activePlayerBB, activeNewBB));
                 return;
             }
         }
