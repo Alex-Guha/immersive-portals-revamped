@@ -175,6 +175,21 @@ final class IPShipCrossingDetector {
     }
 
     /**
+     * How far [blocks] the ship moved in its latest segment: the whole incoming step after a seeded arrival (its new
+     * copy has no speed of its own yet), else the latest captured segment; 0 when nothing is recorded.
+     */
+    static double lastTravel(final ServerSubLevel ship) {
+        final Trail trail = TRAILS.get(ship.getUniqueId());
+        if (trail == null || trail.owner != ship) {
+            return 0.0;
+        }
+        if (trail.seedStep != null) {
+            return trail.seedStep.length();
+        }
+        return trail.end.position().distance(trail.start.position());
+    }
+
+    /**
      * Records this tick's physics segment ({@code lastPose -> logicalPose}); the previous one is kept as history.
      * Call once per ship per tick, before any evaluation.
      */

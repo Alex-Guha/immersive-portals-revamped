@@ -55,6 +55,10 @@ final class IPStraddleSessions {
     static final double APERTURE_MARGIN = 0.5;
     /** Tolerance before the plane: a contact a hair before the cut whose geometry is already past it is dropped. */
     private static final double CLIP_SKIN = 1.0e-3;
+    /** A tick [s]. */
+    private static final double TICK_SECONDS = 0.05;
+    /** How much more [blocks] a tick's travel must reach before a session's clip regions are sent again. */
+    private static final double TRAVEL_DEPTH_STEP = 0.25;
 
     record Key(UUID ship, UUID portal) {
     }
@@ -100,6 +104,8 @@ final class IPStraddleSessions {
         long openedTick;
         /** Added to the clip depth while the ship waits wholly past the plane ({@link #setExtraDepth}). */
         double extraDepth;
+        /** Added to the clip depth for how far the ship moves in a tick ({@link #travelDepth}), as last sent. */
+        double travelDepth;
         /** Whether the image was last made or anchored with a scale other than 1 (a mounted portal's scale can change). */
         boolean scaledImage;
         /** The portal's carrier when it is mounted on a ship ({@link IPMountedStraddle}), else null. */
@@ -269,6 +275,9 @@ final class IPStraddleSessions {
             } else {
                 refreshIfMoved(existing, portal, normal);
                 rebuildImageIfResized(existing);
+                if (travelDepth(ship) > existing.travelDepth + TRAVEL_DEPTH_STEP) {
+                    applyClipRegions(existing, existing.portal);
+                }
                 return true;
             }
         }
@@ -464,7 +473,8 @@ final class IPStraddleSessions {
     }
 
     private static void applyClipRegions(final Session session, final Portal portal) {
-        final double depth = clipDepth(session.ship) + session.extraDepth;
+        session.travelDepth = travelDepth(session.ship);
+        final double depth = clipDepth(session.ship) + session.extraDepth + session.travelDepth;
         final double halfW = portal.getWidth() * 0.5 + APERTURE_MARGIN;
         final double halfH = portal.getHeight() * 0.5 + APERTURE_MARGIN;
         // the ship's own world is cut only inside the opening: strips inscribed in a round one, so the wall around a
@@ -638,6 +648,19 @@ final class IPStraddleSessions {
      * How far past the plane a clip region reaches: the ship's plot diagonal plus the margin, so the cutter is a closed
      * box around what can be straddling rather than everything behind the portal.
      */
+    /**
+     * How far [blocks] the ship moves in a tick at its speed now. The physics step runs before the hand-off: a fast ship
+     * entering a floor portal is up to a tick's travel past the plane before it is handed off (4 blocks at 80 m/s), so
+     * the clip regions reach that far as well, or ground a few blocks under the portal (bedrock under a floor portal on
+     * a one-block floor) stopped it within the step and it was handed off bouncing sideways out of a portal loop.
+     */
+    static double travelDepth(final ServerSubLevel ship) {
+        final org.joml.Vector3dc v = ship.latestLinearVelocity;
+        // a ship just handed off has no speed of its own yet: its incoming step says how fast it arrived
+        return Math.max(Math.sqrt(v.x() * v.x() + v.y() * v.y() + v.z() * v.z()) * TICK_SECONDS,
+                IPShipCrossingDetector.lastTravel(ship));
+    }
+
     private static double clipDepth(final ServerSubLevel ship) {
         return worldDiagonal(ship) + APERTURE_MARGIN;
     }
