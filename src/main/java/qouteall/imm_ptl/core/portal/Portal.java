@@ -954,6 +954,9 @@ public class Portal extends Entity implements
         animation.tick(this);
         
         super.tick();
+        
+        // Immersive Aeronautics: filed again under the chunk columns its box now covers (IPPortalIndex)
+        qouteall.imm_ptl.core.collision.IPPortalIndex.onPortalTick(this);
     }
     
     /**
