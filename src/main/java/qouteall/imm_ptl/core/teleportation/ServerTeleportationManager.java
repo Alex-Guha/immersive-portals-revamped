@@ -28,10 +28,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.IPPerServerInfo;
 import qouteall.imm_ptl.core.McHelper;
@@ -68,6 +70,19 @@ public class ServerTeleportationManager {
     private final Set<Entity> teleportingEntities = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final WeakHashMap<Entity, Long> lastTeleportGameTime = new WeakHashMap<>();
     public boolean isFiringMyChangeDimensionEvent = false;
+    /**
+     * Immersive Portals Revamped: the portals that ticked this tick, whose crossings are looked for after their level's
+     * entities have all moved. Looked for in the portal's own tick, as IP did, a portal ticking before an entity saw that
+     * entity's move of the tick before: a mob was carried across a tick late, and a fast one fell a whole tick past
+     * the plane first, onto what lies behind it (the far side of a dimension stack's floor under a floor portal: dead
+     * of the fall) or through a second portal there.
+     */
+    private final List<Portal> tickedPortals = new ArrayList<>();
+    /**
+     * Immersive Portals Revamped: entities whose crossing is queued this tick. Another path starting the same crossing in
+     * the same tick (Create's belts carrying a rider through) queued it twice, and the second found it gone.
+     */
+    private final Set<Entity> queuedCrossings = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     public final WeakHashMap<ServerPlayer, WithDim<Vec3>> lastPosition = new WeakHashMap<>();
     
     public static ServerTeleportationManager of(MinecraftServer server) {
@@ -79,12 +94,19 @@ public class ServerTeleportationManager {
             of(event.getServer()).tick(event.getServer());
         });
 
+        // Immersive Portals Revamped: a portal's tick only notes the portal; what crossed it is looked for once every
+        // entity of its level has moved this tick (see tickedPortals)
         NeoForge.EVENT_BUS.addListener(ServerPortalTickEvent.class, event -> {
             Portal portal = event.portal;
-            ServerTeleportationManager serverTeleportationManager = of(portal.getServer());
-            getEntitiesToTeleport(portal).forEach(entity -> {
-                serverTeleportationManager.startTeleportingRegularEntity(portal, entity);
-            });
+            of(portal.getServer()).tickedPortals.add(portal);
+        });
+
+        // lowest priority: after the portals that mods ticking entities on worker threads have deferred to this event
+        // (IPParallelEntityTicks)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LevelTickEvent.Post.class, event -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                of(level.getServer()).startCrossingsOfTickedPortals(level);
+            }
         });
 
         NeoForge.EVENT_BUS.addListener(DimensionEvents.BeforeRemovingDimensionEvent.class,
@@ -102,6 +124,9 @@ public class ServerTeleportationManager {
         
         // Immersive Aeronautics: Sable ships through portals
         IPShipPortalTraversal.tick(server);
+        // the levels have ticked: nothing left to look at (a portal of a level that did not finish its tick)
+        tickedPortals.clear();
+        queuedCrossings.clear();
     }
     
     public static boolean shouldEntityTeleport(Portal portal, Entity entity) {
@@ -150,6 +175,41 @@ public class ServerTeleportationManager {
         return hit == null ? null : hit.hitPos();
     }
     
+    /**
+     * Immersive Portals Revamped: whether no other portal the entity's eye went through in its last move lies before
+     * {@code portal} along it. A fast mob falling into a floor portal close above another (a dimension stack's floor
+     * under the ground) passes both planes in one move, and whichever was handled first took it.
+     */
+    private static boolean isCrossedFirst(Portal portal, Entity entity) {
+        Vec3 from = entity.getEyePosition(0);
+        Vec3 to = entity.getEyePosition(1);
+        double own = crossingDistance(portal, from, to);
+        if (Double.isNaN(own)) {
+            return true;
+        }
+        List<Portal> others = new ArrayList<>(GlobalPortalStorage.getGlobalPortals(entity.level()));
+        others.addAll(McHelper.findEntitiesByBox(
+            Portal.class, entity.level(), new net.minecraft.world.phys.AABB(from, to).inflate(0.5),
+            IPGlobal.maxNormalPortalRadius, p -> true
+        ));
+        for (Portal other : others) {
+            if (other == portal || !other.isTeleportable() || !other.canTeleportEntity(entity)
+                || !other.isMovedThroughPortal(from, to)) {
+                continue;
+            }
+            double distance = crossingDistance(other, from, to);
+            if (!Double.isNaN(distance) && distance < own - 1.0e-6) {
+                return false;
+            }
+        }
+        return true;
+    }
+    
+    private static double crossingDistance(Portal portal, Vec3 from, Vec3 to) {
+        Vec3 hit = portal.rayTrace(from, to);
+        return hit == null ? Double.NaN : hit.distanceTo(from);
+    }
+    
     /** Immersive Aeronautics: the portal's own motion where {@code entity} crosses it, zero for a portal not moving. */
     static TeleportationUtil.PortalPointVelocity crossingPortalVelocity(Portal portal, Entity entity) {
         Vec3 local = animatedCrossing(portal, entity.getEyePosition(0), entity.getEyePosition(1));
@@ -189,6 +249,9 @@ public class ServerTeleportationManager {
         if (motion > 20) {
             return;
         }
+        if (!isCrossedFirst(portal, entity)) {
+            return;
+        }
         // Immersive Aeronautics: who may cross (our access query, our crossing event, then NeoForge's travel event, as
         // vanilla's changeDimension posts it); a refused entity stays, and the portal is closed for it a while
         if (!qouteall.imm_ptl.core.compat.access.IPPortalAccess.mayCross(entity, portal)) {
@@ -197,6 +260,9 @@ public class ServerTeleportationManager {
         // Immersive Aeronautics: the portal's motion where it is crossed, measured now (the task runs after the portal
         // has moved on): what goes through keeps its motion relative to the portal
         TeleportationUtil.PortalPointVelocity portalVelocity = crossingPortalVelocity(portal, entity);
+        if (!queuedCrossings.add(entity)) {
+            return;
+        }
         ServerTaskList.of(portal.getServer()).addTask(() -> {
             try {
                 teleportRegularEntity(entity, portal, portalVelocity);
@@ -208,10 +274,33 @@ public class ServerTeleportationManager {
         });
     }
     
+    /** Immersive Portals Revamped: starts the crossings of the portals that ticked in {@code level} this tick. */
+    private void startCrossingsOfTickedPortals(ServerLevel level) {
+        if (tickedPortals.isEmpty()) {
+            return;
+        }
+        List<Portal> portals = new ArrayList<>();
+        tickedPortals.removeIf(portal -> {
+            if (portal.level() != level) {
+                return false;
+            }
+            portals.add(portal);
+            return true;
+        });
+        for (Portal portal : portals) {
+            if (portal.isRemoved()) {
+                continue;
+            }
+            getEntitiesToTeleport(portal).forEach(entity -> startTeleportingRegularEntity(portal, entity));
+        }
+    }
+    
     private static Stream<Entity> getEntitiesToTeleport(Portal portal) {
         return portal.level().getEntitiesOfClass(
             Entity.class,
-            portal.getBoundingBox().inflate(2),
+            // Immersive Portals Revamped: 4.5, not 2: a falling mob's eye can be 3.9 past the plane by the end of the
+            // tick it crosses
+            portal.getBoundingBox().inflate(4.5),
             e -> true
         ).stream().filter(
             e -> !(e instanceof Portal)
@@ -748,8 +837,11 @@ public class ServerTeleportationManager {
             collidingPoint = eyePosLastTick;
         }
         
+        // Immersive Portals Revamped: the step past the plane follows the movement as the portal turns it. Untransformed,
+        // a pair of floor portals (one entered falling, the other left rising) put the eye 0.05 behind the exit, out of
+        // its collision: the body arrived in the floor under it, and a ship deck there pushed it out as a landing.
         Vec3 result = portal.transformPoint(collidingPoint)
-            .add(deltaMovementDirection.scale(0.05));
+            .add(portal.transformLocalVecNonScale(deltaMovementDirection).scale(0.05));
         return result;
     }
     

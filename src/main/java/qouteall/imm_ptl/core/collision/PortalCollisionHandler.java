@@ -113,6 +113,9 @@ public class PortalCollisionHandler {
         for (PortalCollisionEntry portalCollision : portalCollisions) {
             Portal portal = portalCollision.portal;
             Vec3 eyePos = entity.getEyePosition(0);
+            if (isSeenThroughAnother(portal, eyePos, portalCollisions)) {
+                continue;
+            }
             currentMove = handleOtherSideMove(
                 entity, currentMove, portal,
                 originalBoundingBox, portal.transformPoint(eyePos),
@@ -148,6 +151,39 @@ public class PortalCollisionHandler {
 ////        }
         
         return r;
+    }
+    
+    /**
+     * Immersive Portals Revamped: whether {@code portal} lies behind another portal of the entry list, seen from
+     * {@code eyePos} straight on through that one's opening. The space behind the nearer portal is its other side's, so
+     * the farther one's other side does not collide there: a mob falling fast into a floor portal a few blocks above a
+     * dimension stack's floor reached past both in one move, and landed on the blocks behind the stack's floor (the
+     * Nether's roof) under the floor portal.
+     */
+    private static boolean isSeenThroughAnother(Portal portal, Vec3 eyePos, List<PortalCollisionEntry> portalCollisions) {
+        if (portalCollisions.size() < 2) {
+            return false;
+        }
+        Vec3 normal = portal.getNormal();
+        double height = eyePos.subtract(portal.getOriginPos()).dot(normal);
+        if (height <= 0) {
+            return false;
+        }
+        Vec3 onPlane = eyePos.subtract(normal.scale(height));
+        for (PortalCollisionEntry other : portalCollisions) {
+            Portal nearer = other.portal;
+            if (nearer == portal || nearer.level() != portal.level()) {
+                continue;
+            }
+            if (eyePos.subtract(nearer.getOriginPos()).dot(nearer.getNormal()) <= 0) {
+                continue;
+            }
+            Vec3 hit = nearer.rayTrace(eyePos, onPlane);
+            if (hit != null && hit.distanceToSqr(onPlane) > 1.0e-6) {
+                return true;
+            }
+        }
+        return false;
     }
     
     @SuppressWarnings({"UnnecessaryLocalVariable", "deprecation"})
