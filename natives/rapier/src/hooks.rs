@@ -175,7 +175,7 @@ impl SablePhysicsHooks {
                 {
                     for owner in crate::rope::clip_owners(&sable_data, rope_id).into_iter().flatten() {
                         if let Some(info) = sable_data.level_colliders.get(&owner) {
-                            Self::ipl_neutralize(context, &info.clip_regions);
+                            Self::ipl_neutralize(context, &info.clip_regions, false);
                         }
                     }
                 }
@@ -201,12 +201,10 @@ impl SablePhysicsHooks {
             };
             // Atlas M2: image colliders carry their OWN clip regions (far side of
             // the half-open seam); the native set keeps the body regions.
-            let regions: &[crate::ipl_ext::IplClipRegion] = info
-                .image_clip
-                .get(&handle)
-                .map(|v| v.as_slice())
-                .unwrap_or(&info.clip_regions);
-            Self::ipl_neutralize(context, regions);
+            let image = info.image_clip.get(&handle);
+            let regions: &[crate::ipl_ext::IplClipRegion] =
+                image.map(|v| v.as_slice()).unwrap_or(&info.clip_regions);
+            Self::ipl_neutralize(context, regions, image.is_some());
         }
     }
 
@@ -219,6 +217,7 @@ impl SablePhysicsHooks {
     fn ipl_neutralize(
         context: &mut ContactModificationContext,
         regions: &[crate::ipl_ext::IplClipRegion],
+        image: bool,
     ) {
         if regions.is_empty() {
             return;
@@ -237,14 +236,18 @@ impl SablePhysicsHooks {
         // and stopped the body at the portal: a contact is past the plane when either surface point is, well inside the
         // opening (IPL_SURFACE_INSET from the region's sides). Near the sides the midpoint alone decides as before: the
         // region reaches past the opening (by the aperture margin, or a strip's at a round one), where the frame or
-        // ground around the opening must keep holding a ship resting on it.
+        // ground around the opening must keep holding a ship resting on it. An image's region reaches sideways past the
+        // mapped opening by its depth as well (everything behind the destination plane): its surface test is inset by
+        // that too, or ground flush with the destination portal beside its opening would no longer hold a far half
+        // resting on it.
         let normal = *context.normal;
         for c in context.solver_contacts.iter_mut() {
             let half = normal * (c.dist * 0.5);
             if regions.iter().any(|r| {
+                let inset = if image { IPL_SURFACE_INSET + r.max_depth } else { IPL_SURFACE_INSET };
                 r.contains(c.point)
-                    || r.contains_inset(c.point - half, IPL_SURFACE_INSET)
-                    || r.contains_inset(c.point + half, IPL_SURFACE_INSET)
+                    || r.contains_inset(c.point - half, inset)
+                    || r.contains_inset(c.point + half, inset)
             }) {
                 c.dist = 10.0;
                 c.friction = 0.0;

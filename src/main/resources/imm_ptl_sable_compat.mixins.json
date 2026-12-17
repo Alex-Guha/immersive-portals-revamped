@@ -58,7 +58,8 @@
     "MixinServerLevel_CrossDimensionParticles",
     "MixinPocketSubLevelEvents_ShatterPortals",
     "MixinPocketedEntities_Portals",
-    "MixinPymDetached_ShatterPortals"
+    "MixinPymDetached_ShatterPortals",
+    "MixinPymScaledSweepGuard_Straddle"
   ],
   "client": [
     "IPPilotInputAccessor",
