@@ -342,16 +342,30 @@ final class IPShipCrossingDetector {
                 ? Math.max(Math.max(frame.obbSupport(axisW.x, axisW.y, axisW.z) - FIT_TOLERANCE, 0.0) - margin, 0.0) : 0.0;
         final double fitH = wholeFit
                 ? Math.max(Math.max(frame.obbSupport(axisH.x, axisH.y, axisH.z) - FIT_TOLERANCE, 0.0) - margin, 0.0) : 0.0;
+        final double[] ws = new double[8], hs = new double[8], ds = new double[8];
         for (final BlockPos block : blocks) {
-            final double dx = frame.centerX(block) - origin.x;
-            final double dy = frame.centerY(block) - origin.y;
-            final double dz = frame.centerZ(block) - origin.z;
+            final double cx = frame.centerX(block), cy = frame.centerY(block), cz = frame.centerZ(block);
+            final double dx = cx - origin.x;
+            final double dy = cy - origin.y;
+            final double dz = cz - origin.z;
             if (Math.abs(dx * normal.x + dy * normal.y + dz * normal.z) > support) {
                 continue;
             }
             final double w = dx * axisW.x + dy * axisW.y + dz * axisW.z;
             final double h = dx * axisH.x + dy * axisH.y + dz * axisH.z;
-            if (wholeFit ? opening.containsBox(w - fitW, h - fitH, w + fitW, h + fitH) : opening.contains(w, h, margin)) {
+            if (!wholeFit) {
+                if (opening.contains(w, h, margin)) {
+                    return true;
+                }
+                continue;
+            }
+            // a round opening holds the block when it holds the block's corners (it is convex): a tilted block's
+            // bounding box reaches past a small oval (a portal gun's) that the block itself fits in
+            if (opening.containsBox(w - fitW, h - fitH, w + fitW, h + fitH)) {
+                return true;
+            }
+            frame.cornersInPlane(cx, cy, cz, origin, normal, axisW, axisH, ws, hs, ds);
+            if (opening.containsPoints(w, h, ws, hs, FIT_TOLERANCE + margin)) {
                 return true;
             }
         }
@@ -422,6 +436,8 @@ final class IPShipCrossingDetector {
         final double worldH = (Math.abs(axisH.x) + Math.abs(axisH.y) + Math.abs(axisH.z)) * 0.5;
         final Map<BlockPos, Boolean> solid = new HashMap<>();
         final List<IPPortalRims.Bar> rim = out == null ? IPPortalRims.bars(portal) : List.of();
+        final double[] ws = new double[8], hs = new double[8], ds = new double[8];
+        final boolean[] beside = new boolean[8];
         double deepest = Double.NEGATIVE_INFINITY;
         for (final BlockPos block : blocks) {
             final double[] shape = shipBlockBox(shipLevel, block);
@@ -445,6 +461,20 @@ final class IPShipCrossingDetector {
             if (opening.isRectangle() ? Math.abs(w) + shipW <= halfW && Math.abs(h) + shipH <= halfH
                     : opening.containsBox(w - shipW, h - shipH, w + shipW, h + shipH)) {
                 continue; // wholly inside the opening's prism: nothing beside the opening to touch
+            }
+            boolean anyBeside = true;
+            if (!opening.isRectangle()) {
+                // a round opening is convex: the block's footprint is inside when its corners are (its bounding box,
+                // tested above, overstates a tilted block's)
+                frame.cornersInPlane(cx, cy, cz, origin, normal, axisW, axisH, ws, hs, ds);
+                anyBeside = false;
+                for (int i = 0; i < 8; i++) {
+                    beside[i] = !opening.contains(ws[i], hs[i], 0.0);
+                    anyBeside |= beside[i];
+                }
+                if (!anyBeside) {
+                    continue;
+                }
             }
             for (final IPPortalRims.Bar bar : rim) {
                 final double overlap = frame.overlapWithBox(cx, cy, cz, bar);
@@ -478,7 +508,9 @@ final class IPShipCrossingDetector {
                         if (!solid.computeIfAbsent(pos, p -> isSolid(level, p))) {
                             continue;
                         }
-                        final double overlap = frame.overlapWithCube(cx, cy, cz, x + 0.5, y + 0.5, z + 0.5);
+                        final double overlap = !opening.isRectangle() && opening.meetsBox(bw - worldW, bh - worldH, bw + worldW, bh + worldH)
+                                ? cornersInCube(ws, hs, ds, beside, origin, normal, axisW, axisH, x + 0.5, y + 0.5, z + 0.5)
+                                : frame.overlapWithCube(cx, cy, cz, x + 0.5, y + 0.5, z + 0.5);
                         deepest = Math.max(deepest, overlap);
                         if (out != null) {
                             out.merge(pos, overlap, Math::max);
@@ -486,6 +518,29 @@ final class IPShipCrossingDetector {
                     }
                 }
             }
+        }
+        return deepest;
+    }
+
+    /**
+     * How deep the corners of a ship block that lie beside a round opening reach into a world block partly inside it
+     * (negative: the gap). Only the wall around the opening holds a ship; the rest of that block, under the opening, is
+     * cut while the ship straddles, so a block sinking into it there (a small block tipping into a portal gun's oval) is
+     * not pressed into the frame. A corner is mapped back to world coordinates from the portal plane.
+     */
+    private static double cornersInCube(final double[] ws, final double[] hs, final double[] ds, final boolean[] beside,
+                                        final Vec3 origin, final Vec3 normal, final Vec3 axisW, final Vec3 axisH,
+                                        final double px, final double py, final double pz) {
+        double deepest = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < 8; i++) {
+            if (!beside[i]) {
+                continue;
+            }
+            final double x = origin.x + axisW.x * ws[i] + axisH.x * hs[i] + normal.x * ds[i];
+            final double y = origin.y + axisW.y * ws[i] + axisH.y * hs[i] + normal.y * ds[i];
+            final double z = origin.z + axisW.z * ws[i] + axisH.z * hs[i] + normal.z * ds[i];
+            final double inside = Math.min(0.5 - Math.abs(x - px), Math.min(0.5 - Math.abs(y - py), 0.5 - Math.abs(z - pz)));
+            deepest = Math.max(deepest, inside);
         }
         return deepest;
     }
@@ -884,6 +939,29 @@ final class IPShipCrossingDetector {
 
         double centerZ(final BlockPos block) {
             return this.oz + this.xz * (block.getX() + 0.5) + this.yz * (block.getY() + 0.5) + this.zz * (block.getZ() + 0.5);
+        }
+
+        /**
+         * The eight corners of a ship block's box (centre {@code c}) in the plane of a portal, relative to its origin:
+         * {@code w} along {@code axisW} and {@code h} along {@code axisH}, in {@code ws} and {@code hs}, and the depth
+         * along {@code normal} in {@code ds}.
+         */
+        void cornersInPlane(final double cx, final double cy, final double cz, final Vec3 origin, final Vec3 normal,
+                            final Vec3 axisW, final Vec3 axisH, final double[] ws, final double[] hs, final double[] ds) {
+            int i = 0;
+            for (int sx = -1; sx <= 1; sx += 2) {
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    for (int sz = -1; sz <= 1; sz += 2) {
+                        final double px = cx + (this.xx * sx + this.yx * sy + this.zx * sz) * 0.5 - origin.x;
+                        final double py = cy + (this.xy * sx + this.yy * sy + this.zy * sz) * 0.5 - origin.y;
+                        final double pz = cz + (this.xz * sx + this.yz * sy + this.zz * sz) * 0.5 - origin.z;
+                        ws[i] = px * axisW.x + py * axisW.y + pz * axisW.z;
+                        hs[i] = px * axisH.x + py * axisH.y + pz * axisH.z;
+                        ds[i] = px * normal.x + py * normal.y + pz * normal.z;
+                        i++;
+                    }
+                }
+            }
         }
 
         double aabbSupport(final double x, final double y, final double z) {

@@ -101,6 +101,24 @@ public final class IPPortalOpening {
     }
 
     /**
+     * @return whether the points ({@code ws[i]}, {@code hs[i]}), each moved {@code inset} blocks towards their centre
+     * ({@code w}, {@code h}), all lie inside the opening: for a convex opening, whether their convex hull does (a tilted
+     * box's footprint, which its bounding box overstates)
+     */
+    public boolean containsPoints(final double w, final double h, final double[] ws, final double[] hs, final double inset) {
+        for (int i = 0; i < ws.length; i++) {
+            final double dw = ws[i] - w, dh = hs[i] - h;
+            final double r = Math.sqrt(dw * dw + dh * dh);
+            final double s = r > inset ? (r - inset) / r : 0.0;
+            final double pw = w + dw * s, ph = h + dh * s;
+            if (Math.abs(pw) > this.halfW || Math.abs(ph) > this.halfH || (this.mesh != null && !meshHas(pw, ph))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * @return whether a world box's projection on the portal's plane reaches into a mesh opening (a round portal's
      * circle); true for a rectangle, untested: callers test the portal's bounding box first, which is the rectangle's
      */
