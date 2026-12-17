@@ -83,6 +83,8 @@ public class IPModMain {
                 .orElse("unknown"));
 
         eventBus.addListener(RegisterPayloadHandlersEvent.class, Payloads::register);
+        // Immersive Portals Revamped: the portals of each level, for the search of a move's portals
+        qouteall.imm_ptl.core.collision.IPPortalIndex.init();
         ImmPtlNetworkConfig.init(eventBus);
 
         NeoForge.EVENT_BUS.addListener(IPGlobal.PostClientTickEvent.class, postClientTickEvent -> IPGlobal.CLIENT_TASK_LIST.processTasks());

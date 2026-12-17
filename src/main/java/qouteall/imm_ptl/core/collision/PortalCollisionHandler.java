@@ -481,6 +481,36 @@ public class PortalCollisionHandler {
         return Helper.mappedListView(portalCollisions, p -> p.portal);
     }
     
+    /**
+     * Immersive Portals Revamped: the portals this entity was at lately, each with the last tick it was (its own tick
+     * count), for {@link IPMovePortals}: a move already past a portal's plane still goes into it. Read and written on the
+     * entity's own thread.
+     */
+    private final java.util.Map<Portal, Long> recentPortals = new java.util.IdentityHashMap<>();
+    
+    /** Immersive Portals Revamped: whether the entity has been at a portal lately (entries may be out of date). */
+    public boolean hasRecentPortals() {
+        return !recentPortals.isEmpty();
+    }
+    
+    /** Immersive Portals Revamped: notes that the entity is at {@code portal} now. */
+    public void noteAt(Entity entity, Portal portal) {
+        recentPortals.put(portal, (long) getTiming(entity));
+    }
+    
+    /**
+     * Immersive Portals Revamped: the portals the entity was at in its last {@code ticks} ticks, those removed since left
+     * out; a view, read before the next {@link #noteAt}.
+     */
+    public java.util.Set<Portal> recentPortals(Entity entity, int ticks) {
+        if (recentPortals.isEmpty()) {
+            return java.util.Set.of();
+        }
+        long now = getTiming(entity);
+        recentPortals.entrySet().removeIf(e -> now - e.getValue() > ticks || e.getValue() > now || e.getKey().isRemoved());
+        return java.util.Collections.unmodifiableSet(recentPortals.keySet());
+    }
+    
     public static Vec3 getOffsetForPushingBoxOutOfAABB(
         AABB boxToPush, AABB portalBox, Vec3 movement
     ) {

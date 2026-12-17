@@ -242,8 +242,6 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
         }
         
         // for this to work, the player's portal collision status must be updated after teleporting
-        // Immersive Portals Revamped: the portals it collides with keep counting a few ticks (IPMoveCheckPortals)
-        qouteall.imm_ptl.core.collision.IPMoveCheckPortals.noteColliding(player, ((IEEntity) player).ip_getPortalCollisionHandler());
         
         AABB activePlayerBB = ((IEEntity) player).ip_getActiveCollisionBox(playerBB);
         
