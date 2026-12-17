@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.McHelper;
+import qouteall.imm_ptl.core.ducks.IEEntity;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
 
@@ -56,7 +57,7 @@ public final class IPMoveCheckPortals {
      * as IP's check (collisions of the cut new box that the cut old box does not touch).
      */
     public static boolean collidesNewAcrossPortals(final ServerPlayer player, final Level level, final AABB oldBox, final AABB newBox) {
-        final List<Portal> portals = portalsEntered(player, level, oldBox.minmax(newBox));
+        final List<Portal> portals = portalsEntered(player, level, oldBox.minmax(newBox), newBox.getCenter().subtract(oldBox.getCenter()));
         if (portals.isEmpty()) {
             return true;
         }
@@ -82,6 +83,28 @@ public final class IPMoveCheckPortals {
             }
         }
         return false;
+    }
+
+    /**
+     * Puts on the player's collision list the portals {@code attemptedMove} goes into (as for the move check), before the
+     * server collides the move. The server runs a player's own movement step every tick from the client's last position
+     * ({@code ServerPlayer.travel} in {@code doTick}); right after a crossing the list is empty, and in a fall through a
+     * portal loop that step met the floor under the floor portal: on the ground with the fall so far, the player took the
+     * fall damage every few loops.
+     */
+    public static void addEnteredPortals(final ServerPlayer player, final Vec3 attemptedMove) {
+        final AABB box = player.getBoundingBox();
+        final List<Portal> portals = portalsEntered(player, player.level(), box.minmax(box.move(attemptedMove)), attemptedMove);
+        if (portals.isEmpty()) {
+            return;
+        }
+        remember(player, portals);
+        for (final Portal portal : portals) {
+            final PortalCollisionHandler collisions = ((IEEntity) player).ip_getPortalCollisionHandler();
+            if (collisions == null || !collisions.getCollidingPortals().contains(portal)) {
+                ((IEEntity) player).ip_notifyCollidingWithPortal(portal);
+            }
+        }
     }
 
     /**
@@ -123,13 +146,19 @@ public final class IPMoveCheckPortals {
      * The portals, normal and global, that the swept box reaches and that the player is in front of or touched or moved
      * into in the last {@value #RECENT_TICKS} ticks.
      */
-    private static List<Portal> portalsEntered(final ServerPlayer player, final Level level, final AABB swept) {
+    private static List<Portal> portalsEntered(final ServerPlayer player, final Level level, final AABB swept, final Vec3 move) {
         final Vec3 eye = player.getEyePosition();
         final java.util.Set<Portal> recentPortals = recentOf(player);
         final List<Portal> found = new ArrayList<>(McHelper.findEntitiesByBox(Portal.class, level, swept.inflate(0.5),
-                IPGlobal.maxNormalPortalRadius, p -> mayEnter(player, p, eye, swept, recentPortals)));
+                IPGlobal.maxNormalPortalRadius, p -> mayEnter(player, p, eye, swept, move, recentPortals)));
+        // a fast fall reaches the server more than the search's half block past the plane
+        for (final Portal portal : recentPortals) {
+            if (!found.contains(portal) && portal.level() == level && mayEnter(player, portal, eye, swept, move, recentPortals)) {
+                found.add(portal);
+            }
+        }
         for (final Portal portal : GlobalPortalStorage.getGlobalPortals(level)) {
-            if (mayEnter(player, portal, eye, swept, recentPortals)) {
+            if (mayEnter(player, portal, eye, swept, move, recentPortals)) {
                 found.add(portal);
             }
         }
@@ -137,15 +166,17 @@ public final class IPMoveCheckPortals {
     }
 
     private static boolean mayEnter(final ServerPlayer player, final Portal portal, final Vec3 eye, final AABB swept,
-                                    final java.util.Set<Portal> recent) {
+                                    final Vec3 move, final java.util.Set<Portal> recent) {
         if (!portal.getHasCrossPortalCollision()) {
             return false;
         }
         if (CollisionHelper.mayEntityCollideWithPortal(player, portal, eye, swept)) {
             return true;
         }
-        // already past its plane: it counts if the player was at it just now, and only within its opening
-        return recent.contains(portal) && portal.canCollideWithEntity(player)
+        // already past its plane: it counts if the player was at it just now and the move goes on deeper behind it, and
+        // only within its opening. A floor portal's reverse face met below the floor, when the player is back at the top
+        // of a loop moving down onto it, does not (its other side collided, stopping the player in mid-air)
+        return recent.contains(portal) && move.dot(portal.getNormal()) < 0 && portal.canCollideWithEntity(player)
                 && portal.getPortalShape().isBoxInPortalProjection(portal.getThisSideState(), swept);
     }
 

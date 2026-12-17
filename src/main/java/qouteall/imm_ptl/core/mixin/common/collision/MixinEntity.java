@@ -135,6 +135,12 @@ public abstract class MixinEntity implements IEEntity, ImmPtlEntityExtension {
             return ip_bypassedCollision(entity, attemptedMove, Vec3.ZERO);
         }
         
+        // Immersive Portals Revamped: a server player's moves (its own step each tick included) collide with the portals
+        // they go into, not only with those on its list (IPMoveCheckPortals.addEnteredPortals)
+        if (IPGlobal.crossPortalCollision && entity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            qouteall.imm_ptl.core.collision.IPMoveCheckPortals.addEnteredPortals(serverPlayer, attemptedMove);
+        }
+        
         if (!IPGlobal.crossPortalCollision
             || ip_portalCollisionHandler == null
             || !ip_portalCollisionHandler.hasCollisionEntry()
