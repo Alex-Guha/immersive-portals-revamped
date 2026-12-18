@@ -96,8 +96,8 @@ public final class IPMovePortals {
             search.accept(global);
         }
         for (final Portal portal : recent) {
-            if (portal.level() == level) {
-                search.consider(portal);
+            if (portal.level() == level && !portal.isRemoved()) {
+                search.considerRecent(portal);
             }
         }
         if (collisions != null && collisions.hasCollisionEntry()) {
@@ -145,10 +145,30 @@ public final class IPMovePortals {
         }
 
         void consider(final Portal portal) {
-            if ((found == null || !found.contains(portal)) && mayEnter(entity, portal, eye, swept, move, recent)) {
-                if (found == null) {
-                    found = new ArrayList<>(2);
-                }
+            if (mayEnter(entity, portal, eye, swept, move, recent)) {
+                add(portal);
+            }
+        }
+
+        /**
+         * A portal met lately whose box the move may not meet: as a candidate if it does, else only while the move goes
+         * on deeper behind it. Tested like a candidate whatever its distance, it counted for an entity anywhere in front
+         * of it, which kept it on the entity's list and in its memory for good: a mob falling away from the top of a
+         * dimension stack's level it came in through kept that portal as the one it touched, and the level's floor
+         * portal under it was never tried.
+         */
+        void considerRecent(final Portal portal) {
+            if (portal.getBoundingBox().intersects(reach) ? mayEnter(entity, portal, eye, swept, move, recent)
+                : goesDeeper(entity, portal, swept, move)) {
+                add(portal);
+            }
+        }
+
+        private void add(final Portal portal) {
+            if (found == null) {
+                found = new ArrayList<>(2);
+            }
+            if (!found.contains(portal)) {
                 found.add(portal);
             }
         }
@@ -159,7 +179,12 @@ public final class IPMovePortals {
         if (CollisionHelper.mayEntityCollideWithPortal(entity, portal, eye, swept)) {
             return true;
         }
-        return recent.contains(portal) && move.dot(portal.getNormal()) < 0 && portal.canCollideWithEntity(entity)
+        return recent.contains(portal) && goesDeeper(entity, portal, swept, move);
+    }
+
+    /** Whether the move goes on deeper behind {@code portal}, within its opening. */
+    private static boolean goesDeeper(final Entity entity, final Portal portal, final AABB swept, final Vec3 move) {
+        return move.dot(portal.getNormal()) < 0 && portal.canCollideWithEntity(entity)
             && portal.getPortalShape().isBoxInPortalProjection(portal.getThisSideState(), swept);
     }
 }
