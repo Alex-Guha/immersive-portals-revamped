@@ -269,6 +269,7 @@ dependencies {
     compileOnly "curse.maven:better-fps-render-distance-551520:8319712" // Better FPS - Render Distance 6.1 (CurseForge only)
     compileOnly "curse.maven:living-horizons-1770037:10020714"  // Living Horizons 1.14.3 (CurseForge only): atmosphere, by TheKryzzz_
     compileOnly "curse.maven:living-horizon-1730768:10350580"   // Living Horizon 0.21.0 (CurseForge only): far mobs, by clixmods (reflection)
+    compileOnly "maven.modrinth:immersive-portal-gun-for-forge:bgCWZLZE" // Portal Gun 6.1.3 (NeoForge 1.21.1): gun portals on ships
 
     // Unit tests (./gradlew test, part of build): plain JUnit on classes that need no running game
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"

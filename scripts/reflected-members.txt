@@ -37,3 +37,7 @@ fr.clixmods.livinghorizon.track.MobMemory#onLoad
 
 # Async: IPParallelEntityTicks
 com.axalotl.async.common.ParallelProcessor#isServerExecutionThread
+
+# Portal Gun: IPGunPortalsOnShips, IPShipPortalCommand (its fire-the-gun test command)
+tk.meowmc.portalgun.entities.CustomPortal#wallBox
+tk.meowmc.portalgun.items.PortalGunItem#onAttack
