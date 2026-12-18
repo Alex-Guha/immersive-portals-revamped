@@ -3,7 +3,8 @@
 // Sable's code is licensed under the PolyForm Shield License 1.0.0 (see natives/LICENSE.md), as are
 // this project's changes to it. Rebased on Sable 2.0.6 for Immersive Portals: Aeronautics, 2026: scaled images
 // (plot points and block velocities through `LevelCollider::scale`, ropes not against scaled images). Immersive
-// Portals Revamped, 2026: a contact is clipped when either surface point is in a clip region, not only its midpoint.
+// Portals Revamped, 2026: a contact is clipped when either surface point is in a clip region, not only its midpoint,
+// and the solid it belongs to reaches into the region from there.
 
 use jni::JavaVM;
 use jni::objects::{JDoubleArray, JObject, JValue};
@@ -239,15 +240,21 @@ impl SablePhysicsHooks {
         // ground around the opening must keep holding a ship resting on it. An image's region reaches sideways past the
         // mapped opening by its depth as well (everything behind the destination plane): its surface test is inset by
         // that too, or ground flush with the destination portal beside its opening would no longer hold a far half
-        // resting on it.
+        // resting on it. A surface point counts only where its own solid reaches into the region from it: a surface
+        // lying on the plane bounds a solid on one side only. The floor under a floor portal reaches past the source
+        // plane (clipped), stone flush with the destination plane under a far half reaches away from the space before
+        // it, which an image's region covers (kept: counted, a ship resting on it through a dimension stack's floor
+        // fell through). The normal is collider 1's outward one: its solid lies along -normal from its surface point
+        // (point - half), collider 2's along +normal (point + half).
         let normal = *context.normal;
         for c in context.solver_contacts.iter_mut() {
             let half = normal * (c.dist * 0.5);
             if regions.iter().any(|r| {
                 let inset = if image { IPL_SURFACE_INSET + r.max_depth } else { IPL_SURFACE_INSET };
+                let into = normal.dot(r.normal);
                 r.contains(c.point)
-                    || r.contains_inset(c.point - half, inset)
-                    || r.contains_inset(c.point + half, inset)
+                    || (into < 0.0 && r.contains_inset(c.point - half, inset))
+                    || (into > 0.0 && r.contains_inset(c.point + half, inset))
             }) {
                 c.dist = 10.0;
                 c.friction = 0.0;
