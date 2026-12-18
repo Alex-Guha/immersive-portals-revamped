@@ -1,5 +1,5 @@
 {
-  "about": "What scripts/publish-release.py tells Modrinth and CurseForge beside the jar and its notes. Read as of the release's tag, so each release line declares its own. Names are only for reading; dependency_type (Modrinth): required, optional, incompatible, embedded; type (CurseForge): requiredDependency, optionalDependency, incompatible, embeddedLibrary, tool.",
+  "about": "What scripts/publish-release.py tells Modrinth and CurseForge beside the jar and its notes (and the CurseForge page scripts/post-discord.py links). Read as of the release's tag, so each release line declares its own. Names are only for reading; dependency_type (Modrinth): required, optional, incompatible, embedded; type (CurseForge): requiredDependency, optionalDependency, incompatible, embeddedLibrary, tool.",
   "game_versions": [
     "1.21.1"
   ],
@@ -18,6 +18,7 @@
   },
   "curseforge": {
     "project": 1735987,
+    "page": "https://www.curseforge.com/minecraft/mc-mods/immersive-portals-aeronautics",
     "game_versions": [
       "1.21.1",
       "NeoForge",

@@ -9,6 +9,8 @@ release is a pre-release (the beta line, v<x.y.z>-beta). What each site is told 
 loaders, related mods) is in scripts/mod-pages.json, as of the release's tag, so each line declares its own.
 A site that already has this version is skipped, so a rerun uploads only what is missing.
 --dry-run checks the tokens and prints what would be sent, uploading nothing.
+Under GitHub Actions the CurseForge file's id (uploaded now, or found when already there) goes to the step's outputs as
+curseforge_file_id, for the Discord post that links it (scripts/post-discord.py).
 
 Needs gh (GH_TOKEN), MODRINTH_TOKEN (a Modrinth personal access token with the "Create versions", "Read versions" and
 "Read projects" scopes) and CURSEFORGE_TOKEN (a CurseForge upload API token). .github/workflows/publish.yml runs it when a release is
@@ -139,22 +141,31 @@ def curseforge_game_versions(auth, names):
     return ids
 
 
-def curseforge_has(project, jar_name):
-    """whether the project already lists a file of this name (cfwidget's public listing, refreshed within hours)"""
+def curseforge_file(project, jar_name):
+    """the id of the project's file of this name, or None (cfwidget's public listing: approved files, an hour's cache)"""
     try:
         listing = http("GET", f"https://api.cfwidget.com/{project}")
     except SystemExit:
-        return False
-    return any(f["name"] == jar_name for f in listing.get("files", []))
+        return None
+    return next((f["id"] for f in listing.get("files", []) if f["name"] == jar_name), None)
+
+
+def output(name, value):
+    """a step output under GitHub Actions; nothing elsewhere"""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as out:
+            out.write(f"{name}={value}\n")
 
 
 def curseforge(release, pages, dry_run):
     auth = {"X-Api-Token": token("CURSEFORGE_TOKEN")}
     page = pages["curseforge"]
     game_versions = curseforge_game_versions(auth, page["game_versions"])   # also checks the token
-    present = curseforge_has(page["project"], release["jar"].name)
+    present = curseforge_file(page["project"], release["jar"].name)
     if present and not dry_run:
-        print(f"CurseForge: {release['jar'].name} is already there, skipped")
+        print(f"CurseForge: {release['jar'].name} is already there (file id {present}), skipped")
+        output("curseforge_file_id", present)
         return
     metadata = {
         "changelog": release["notes"],
@@ -171,6 +182,7 @@ def curseforge(release, pages, dry_run):
     content_type, body = multipart({"metadata": metadata}, "file", release["jar"])
     created = http("POST", CURSEFORGE + f"projects/{page['project']}/upload-file", {**auth, "Content-Type": content_type}, body)
     print(f"CurseForge: uploaded {release['jar'].name} as {release['channel']}, file id {created['id']}")
+    output("curseforge_file_id", created["id"])
 
 
 def main():
