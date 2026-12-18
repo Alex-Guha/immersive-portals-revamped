@@ -4,6 +4,8 @@
 # that order, so main's stays the newest file for launchers that update whatever the channel.
 # Run by hand with a tag to upload (or retry) an already published release, to one site or both, or as a dry run that
 # checks the tokens and prints what would be sent; a site that already has the version is skipped.
+# A published release is also posted to the Discord server, 15 minutes after its upload, under a link to its file on
+# CurseForge, which reviews a new file for up to about 10 minutes (scripts/post-discord.py; discord.yml reposts by hand).
 name: Publish
 
 on:
@@ -27,23 +29,26 @@ on:
 permissions:
   contents: read
 
-# One upload at a time, in the order the releases were published (none cancelled)
-concurrency:
-  group: publish
-  cancel-in-progress: false
-
 jobs:
   upload:
     name: Upload to Modrinth and CurseForge
     if: github.repository_owner == 'Alex-Guha'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # One upload at a time, in the order the releases were published (none cancelled); the Discord post's wait holds
+    # nothing up
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    outputs:
+      curseforge_file_id: ${{ steps.upload.outputs.curseforge_file_id }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # the release's own scripts/mod-pages.json is read from its tag
 
       - name: Upload
+        id: upload
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -55,3 +60,23 @@ jobs:
           site=()
           [ "$SITE" = both ] || site=(--site "$SITE")
           python3 scripts/publish-release.py "$TAG" "${site[@]}" $DRY_RUN
+
+  discord:
+    name: Post to Discord once CurseForge has reviewed the file
+    needs: upload
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Wait for CurseForge's review
+        run: sleep 900
+
+      - name: Post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          CURSEFORGE_FILE: ${{ needs.upload.outputs.curseforge_file_id }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: python3 scripts/post-discord.py "$TAG" --curseforge-file "$CURSEFORGE_FILE"
