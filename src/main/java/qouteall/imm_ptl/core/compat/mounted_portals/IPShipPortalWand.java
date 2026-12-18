@@ -79,6 +79,17 @@ public final class IPShipPortalWand {
         }
         for (final DrawnSide each : drawn) {
             final ProtoPortalSide side = each.secondSide ? proto.secondSide : proto.firstSide;
+            // a side drawn on the ship's blocks lies in their faces and z-fights with them, as on a wall in the world:
+            // moved a hair off them here, in the plot, where the faces are block-aligned whatever the ship's tilt (in the
+            // world a tilted ship's faces are not, and the world-side test leaves the side where it is)
+            if (side.rightBottom != null && side.leftTop != null) {
+                final Vec3 off = qouteall.imm_ptl.peripheral.wand.IPWandFacePortals.offFaces(
+                    McHelper.getServerWorld(side.dimension), side.leftBottom,
+                    side.rightBottom.subtract(side.leftBottom), side.leftTop.subtract(side.leftBottom));
+                side.leftBottom = side.leftBottom.add(off);
+                side.rightBottom = side.rightBottom.add(off);
+                side.leftTop = side.leftTop.add(off);
+            }
             side.leftBottom = each.pose.transformPosition(side.leftBottom);
             if (side.rightBottom != null) {
                 side.rightBottom = each.pose.transformPosition(side.rightBottom);

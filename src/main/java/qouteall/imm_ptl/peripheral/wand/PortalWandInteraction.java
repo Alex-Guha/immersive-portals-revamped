@@ -279,7 +279,7 @@ public class PortalWandInteraction {
         Portal portal = Portal.ENTITY_TYPE.create(McHelper.getServerWorld(firstSideDimension));
         Validate.notNull(portal);
         // Immersive Aeronautics: a side drawn on a wall or floor lies in the blocks' faces and z-fights with them;
-        // it is moved a hair off them (not a side drawn on a ship: its corners are no longer on block faces)
+        // it is moved a hair off them (a side drawn on a ship was moved off its faces in the plot, IPShipPortalWand.mapToWorld)
         boolean firstOnShip = drawnOnShips.stream().anyMatch(s -> !s.isSecondSide());
         boolean secondOnShip = drawnOnShips.stream().anyMatch(IPShipPortalWand.DrawnSide::isSecondSide);
         Vec3 firstSideOffset = firstOnShip ? Vec3.ZERO : IPWandFacePortals.offFaces(
