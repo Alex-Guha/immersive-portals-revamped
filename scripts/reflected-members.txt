@@ -29,3 +29,11 @@ top.leonx.dynlight.config.CreateDynLightClient#maxSableLightSources
 top.leonx.dynlight.config.CreateDynLightClient#sableScanInterval
 top.leonx.dynlight.sodium.sable.SableDynLightSource#subLevel
 top.leonx.dynlight.sodium.sable.SableDynLightSource#plotPos
+
+# Living Horizon (clixmods): IPLivingHorizonCompat
+fr.clixmods.livinghorizon.track.FarPlayerTracker#get
+fr.clixmods.livinghorizon.track.FarPlayerTracker#mobs
+fr.clixmods.livinghorizon.track.MobMemory#onLoad
+
+# Async: IPParallelEntityTicks
+com.axalotl.async.common.ParallelProcessor#isServerExecutionThread
