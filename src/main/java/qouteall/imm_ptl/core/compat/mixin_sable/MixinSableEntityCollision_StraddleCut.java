@@ -77,9 +77,12 @@ public class MixinSableEntityCollision_StraddleCut {
     private static final ThreadLocal<java.util.IdentityHashMap<SubLevel, Behind>> ip_behind =
         ThreadLocal.withInitial(java.util.IdentityHashMap::new);
 
-    /** A block read last near a cut plane: its collision boxes are trimmed to the kept side. */
+    /**
+     * A block read last near a cut plane or with touched portals: its collision boxes are trimmed to the kept side
+     * ({@link IPStraddleCut#trimNearPortals}).
+     */
     @Unique
-    private record Crossing(BlockPos pos, List<double[]> planes) {
+    private record Crossing(BlockPos pos, List<double[]> planes, IPStraddleCut.@org.jetbrains.annotations.Nullable PortalCut cut) {
     }
 
     @Unique
@@ -285,13 +288,18 @@ public class MixinSableEntityCollision_StraddleCut {
             return Blocks.AIR.defaultBlockState();
         }
         final List<qouteall.imm_ptl.core.portal.Portal> portals = ip_portals.get();
+        IPStraddleCut.PortalCut cut = null;
         if (!portals.isEmpty()) {
             final Pose3dc pose = far != null ? far.mappedPose() : ip_shipPose(((IPLevelAcceleratorAccessor) accelerator).ip_getLevel(), pos);
             if (pose != null) {
-                planes = ip_withPortalPlanes(planes, portals, pose, pos, far != null ? far.behind() : null);
+                // tested box by box when trimmed: a box may be merged over several blocks (Pym)
+                cut = new IPStraddleCut.PortalCut(pose, portals, far != null ? far.behind() : null);
             }
         }
         if (planes.isEmpty()) {
+            if (cut != null) {
+                ip_crossing.set(new Crossing(pos.immutable(), planes, cut));
+            }
             return state;
         }
         // Every block near a cut plane keeps its state and has its boxes trimmed at the planes, whether it crosses them,
@@ -301,7 +309,7 @@ public class MixinSableEntityCollision_StraddleCut {
         // it), and a kept block's box could reach past the plane (a 2x far half stood one block above it). The trim
         // drops a box wholly past the planes and leaves a wholly kept one as it is.
         final List<double[]> crossing = IPStraddleCut.classify(planes, pos);
-        ip_crossing.set(new Crossing(pos.immutable(), crossing != null && crossing != IPStraddleCut.CUT ? crossing : planes));
+        ip_crossing.set(new Crossing(pos.immutable(), crossing != null && crossing != IPStraddleCut.CUT ? crossing : planes, cut));
         return state;
     }
 
@@ -349,38 +357,6 @@ public class MixinSableEntityCollision_StraddleCut {
     }
 
     /**
-     * Like IP's own collision of an entity touching a portal (which leaves out this world's blocks behind the portal,
-     * in its opening: that space belongs to the other side), ship blocks behind a touched portal and in its opening
-     * (plus half a block, at most 10 blocks deep) do not collide: an entity walking into a portal is not stopped by a
-     * ship sitting in the opening on the other side of the plane (one straddling it from the other face, say). A ship
-     * seen through one of those portals ({@code seenThrough}) is not cut at its plane: its part behind it is what collides.
-     */
-    @Unique
-    private static List<double[]> ip_withPortalPlanes(final List<double[]> planes, final List<qouteall.imm_ptl.core.portal.Portal> portals,
-                                                      final Pose3dc pose, final BlockPos pos,
-                                                      final qouteall.imm_ptl.core.portal.@org.jetbrains.annotations.Nullable Portal seenThrough) {
-        List<double[]> result = planes;
-        final Vec3 center = pose.transformPosition(Vec3.atCenterOf(pos));
-        for (final qouteall.imm_ptl.core.portal.Portal portal : portals) {
-            if (portal == seenThrough) {
-                continue;
-            }
-            final Vec3 rel = center.subtract(portal.getOriginPos());
-            final double depth = rel.dot(portal.getNormal());
-            if (depth > 1.0 || depth < -10.0
-                    || Math.abs(rel.dot(portal.getAxisW())) > portal.getWidth() * 0.5 + 0.5
-                    || Math.abs(rel.dot(portal.getAxisH())) > portal.getHeight() * 0.5 + 0.5) {
-                continue;
-            }
-            if (result == planes) {
-                result = new ArrayList<>(planes);
-            }
-            result.add(IPStraddleCut.toLocal(pose, portal.getOriginPos(), portal.getNormal()));
-        }
-        return result;
-    }
-
-    /**
      * The collision boxes of a block that crosses a cut plane end at the plane: exactly when the plane is axis-aligned
      * in the ship's frame, otherwise a box is dropped only when it is wholly past the plane.
      */
@@ -398,25 +374,16 @@ public class MixinSableEntityCollision_StraddleCut {
         }
         ip_crossing.remove();
         final List<BoundingBox3dc> trimmed = new ArrayList<>();
+        final List<double[]> kept = new ArrayList<>();
         while (boxes.hasNext()) {
             final BoundingBox3dc box = boxes.next();
-            final BoundingBox3d kept = ip_trim(box, crossing);
-            if (kept != null) {
-                trimmed.add(kept);
-            }
+            IPStraddleCut.trimNearPortals(new double[]{box.minX(), box.minY(), box.minZ()},
+                new double[]{box.maxX(), box.maxY(), box.maxZ()}, crossing.pos(), crossing.planes(), crossing.cut(), kept);
+        }
+        for (final double[] b : kept) {
+            trimmed.add(new BoundingBox3d(b[0], b[1], b[2], b[3], b[4], b[5]));
         }
         return trimmed.iterator();
-    }
-
-    @Unique
-    @org.jetbrains.annotations.Nullable
-    private static BoundingBox3d ip_trim(final BoundingBox3dc box, final Crossing crossing) {
-        final double[] min = {box.minX(), box.minY(), box.minZ()};
-        final double[] max = {box.maxX(), box.maxY(), box.maxZ()};
-        if (!IPStraddleCut.trimBox(min, max, crossing.pos(), crossing.planes())) {
-            return null;
-        }
-        return new BoundingBox3d(min[0], min[1], min[2], max[0], max[1], max[2]);
     }
 
     /**
