@@ -9,7 +9,7 @@
 The pins are the Modrinth coordinates in build.gradle (maven.modrinth:<project>:<version id or number>), its CurseForge
 coordinates (curse.maven:<slug>-<project id>:<file id>, for mods only on CurseForge, whose files are listed by
 api.cfwidget.com without an API key) and the "mod" lines of scripts/hooks-into-us.txt (mods that hook into us). Its "watch" lines (mods that hook Sable's physics, which
-runs on ours) are only reported: nothing of ours can be checked against them without a game running. run changes
+runs on ours, and mods too large to pin) are only reported, with what each wants before its line is bumped. run changes
 build.gradle and hooks-into-us.txt for each try and puts them back after it, so the tree is as it was; it needs what a
 build needs (JDK 21, deps/ extracted).
 Nothing is bumped for real: the report says which updates break a hook, and a maintainer bumps the pins.
@@ -42,6 +42,13 @@ NOTES = {
     "aeronautics-winds-and-weather": "Create: Atmospherics: if SeasonalFoliageBinder.bindIfNeeded no longer calls "
                                      "LevelRenderer.allChanged after rebinding on a dimension change, delete "
                                      "MixinAtmosphericsFoliageBinder_NoDimensionRebuild (it works around that).",
+    "physicsmod": "Not built (a 94 MB jar): check with javap that net.diebuddies.render.MainRenderer still has render "
+                  "or renderAll (MixinPhysicsModMainRenderer, which skips its draw in portal passes), then bump its watch line.",
+    "spectrum": "Not built (a 107 MB jar): check with javap that de.dafuqs.spectrum.sound.DimensionReverb$SourceEffects "
+                "still has tick (MixinSpectrumDimensionReverb_PlayerLevel), then bump its watch line.",
+    "living-horizon-1730768": "Releases every few days. IPLivingHorizonCompat reaches FarPlayerTracker and MobMemory by "
+                              "reflection (scripts/reflected-members.txt): a failed check there means mobs may show "
+                              "twice after a crossing.",
 }
 WATCH_NOTE = ("Not built: this mod hooks Sable's physics, which runs on our library and our fused step. Run the headless "
               "physics tests with it loaded, read what its new hooks into Sable do, then bump its watch line.")
@@ -77,8 +84,9 @@ def pins():
     return found
 
 
-def find_curseforge(project, pinned, where):
-    """the newest NeoForge 1.21.1 file of a CurseForge project if it is newer than the pinned one"""
+def find_curseforge(project, pinned, where, current=None):
+    """the newest NeoForge 1.21.1 file of a CurseForge project if it is newer than the pinned one; otherwise the pin is
+    added to current, if given"""
     files = [f for f in cfwidget(project.rsplit("-", 1)[1])["files"]
              if GAME in f["versions"] and any(v.lower() == LOADER for v in f["versions"])]
     if not files:
@@ -87,6 +95,8 @@ def find_curseforge(project, pinned, where):
     mine = next((f for f in files if str(f["id"]) == pinned), None)
     newest = files[0]
     if mine and (newest["id"] == mine["id"] or newest["uploaded_at"] <= mine["uploaded_at"]):
+        if current is not None:
+            current.append((project, where, mine["display"]))
         return None
     return {"project": project, "where": where, "pinned": pinned,
             "pinned_number": mine["display"] if mine else "?",
@@ -94,11 +104,12 @@ def find_curseforge(project, pinned, where):
             "date": newest["uploaded_at"][:10]}
 
 
-def find():
+def find(current=None):
+    """the newer releases; every pin with nothing newer is added to current, if given, as (project, where, version)"""
     updates = []
     for project, pinned, where in pins():
         if where.endswith("(CurseForge)"):
-            update = find_curseforge(project, pinned, where)
+            update = find_curseforge(project, pinned, where, current)
             if update:
                 updates.append(update)
             continue
@@ -108,6 +119,8 @@ def find():
         mine = next((v for v in versions if pinned in (v["id"], v["version_number"])), None)
         newest = versions[0]
         if mine and (newest["id"] == mine["id"] or newest["date_published"] <= mine["date_published"]):
+            if current is not None:
+                current.append((project, where, mine["version_number"]))
             continue
         updates.append({"project": project, "where": where, "pinned": pinned,
                         "pinned_number": mine["version_number"] if mine else "?",
@@ -161,7 +174,7 @@ def try_update(update):
             backup.rename(deps)
 
 
-def report(updates, results):
+def report(updates, results, current):
     lines = ["The twice-weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth or CurseForge of mods we build against or "
              "that hook into us. Our jar was built against each one alone and its hooks were checked "
              "(`scripts/check.sh --only mixins,hooks`). Nothing was changed in the repository.", "",
@@ -173,7 +186,7 @@ def report(updates, results):
                      f"{'yes' if checked else '**no**' if built else '-'} |")
     for update, (built, checked, log) in zip(updates, results):
         if built is None:
-            lines += ["", f"{update['project']} {update['number']}: {WATCH_NOTE}"]
+            lines += ["", f"{update['project']} {update['number']}: {NOTES.get(update['project'], WATCH_NOTE)}"]
             continue
         note = NOTES.get(update["project"])
         lines += ["", f"<details><summary>{update['project']} {update['number']}: "
@@ -181,19 +194,26 @@ def report(updates, results):
         if note:
             lines += [note, ""]
         lines += ["```", "\n\n".join(log)[-20000:], "```", "</details>"]
+    lines += ["", f"<details><summary>{len(current)} other pins are current</summary>", "",
+              "Watched, with nothing newer for NeoForge 1.21.1:", ""]
+    lines += [f"- {project} {version} ({where})" for project, where, version in sorted(current)]
+    lines += ["</details>"]
     return "\n".join(lines) + "\n"
 
 
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "find":
-        for update in find():
+        current = []
+        for update in find(current):
             print(f"{update['project']}: {update['pinned_number']} -> {update['number']} ({update['type']}, "
                   f"{update['date']}, {update['id']}) in {update['where']}")
+        print(f"{len(current)} other pins current")
     elif command == "run" and len(sys.argv) == 3:
         if (ROOT / "deps").is_symlink():
             sys.exit("deps/ is a link (a worktree shares it): run this in a clone of its own")
-        updates = find()
+        current = []
+        updates = find(current)
         results = []
         for update in updates:
             print(f"== {update['project']} {update['number']}", flush=True)
@@ -205,7 +225,7 @@ def main():
             print("built" if results[-1][0] else "build failed", "/", "checks pass" if results[-1][1] else "checks fail")
         out = pathlib.Path(sys.argv[2])
         if updates:
-            out.write_text(report(updates, results))
+            out.write_text(report(updates, results, current))
         elif out.exists():
             out.unlink()
         print(f"{len(updates)} update(s)")

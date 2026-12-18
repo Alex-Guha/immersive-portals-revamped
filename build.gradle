@@ -248,9 +248,9 @@ dependencies {
     compileOnly "maven.modrinth:bits-n-tracks-ce:tLjuPKdl"      // Bits 'n' Tracks Community Edition 3.1.0 (string targets): ground rays past portals
 
     // Mods our mixins and reflection reach by name only (string targets, require = 0: a renamed target is skipped
-    // without a word), pinned so that scripts/check.sh checks those names and the twice-weekly dependency check reports
-    // their releases. Not pinned: Physics Mod (a 94 MB jar for one skip of its draw in portal passes), Mod Menu (one
-    // list entry, no release since 2025).
+    // without a word), pinned so that scripts/check.sh checks those names and the twice-weekly dependency check reports their
+    // releases. Not pinned: Physics Mod and Spectrum (jars of about 100 MB, for one mixin each), watched in
+    // scripts/hooks-into-us.txt instead, so their releases are still reported.
     compileOnly "maven.modrinth:euphoria-patches:f3XBhmT4"      // Euphoria Patches 1.11.7-r5.10.1
     compileOnly "maven.modrinth:aeronautics-winds-and-weather:Nj0cQOVx" // Create: Atmospherics 2.1.0
     compileOnly "maven.modrinth:databank:C3xfiT2L"              // Databank 1.3.2.1
@@ -263,6 +263,12 @@ dependencies {
     compileOnly "maven.modrinth:lodestonelib:CohX6yP1"          // Lodestone 1.8.2
     compileOnly "maven.modrinth:vista_tv:MwNhuimK"              // Vista 6.1.0: camera feeds from other dimensions and far away
     compileOnly "maven.modrinth:moonlight:RPo9xKin"             // Moonlight 3.9.6 (Vista's library)
+    compileOnly "maven.modrinth:sound-physics-remastered:FzWntP3D" // Sound Physics Remastered 1.5.5 (NeoForge 1.21.1)
+    compileOnly "maven.modrinth:mod-menu-neoforge-edition:NTKPm1J1" // Mod Menu (NeoForge Edition) 1.0.2
+    compileOnly "maven.modrinth:async:pP8zrgTu"                 // Async 0.2.0+alpha: its worker-thread check (reflection)
+    compileOnly "curse.maven:better-fps-render-distance-551520:8319712" // Better FPS - Render Distance 6.1 (CurseForge only)
+    compileOnly "curse.maven:living-horizons-1770037:10020714"  // Living Horizons 1.14.3 (CurseForge only): atmosphere, by TheKryzzz_
+    compileOnly "curse.maven:living-horizon-1730768:10350580"   // Living Horizon 0.21.0 (CurseForge only): far mobs, by clixmods (reflection)
 
     // Unit tests (./gradlew test, part of build): plain JUnit on classes that need no running game
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"

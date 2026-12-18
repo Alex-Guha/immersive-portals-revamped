@@ -7,12 +7,17 @@
 # dependency check (.github/workflows/dependencies.yml) reports newer releases: bump the line, and update the reflected
 # members below from the new jar.
 
-# One line per mod watched without a check, "watch <Modrinth slug> <version id> <version>": mods that hook Sable's
-# physics (its Rapier classes, its physics loop), which runs on our library and our fused step. check.sh has nothing
-# to check there; the twice-weekly dependency check only reports their releases, which want the headless physics tests run
-# with them loaded before the line is bumped.
+# One line per mod watched without a check, "watch <Modrinth slug> <version id> <version>": the twice-weekly
+# dependency check only reports their releases (scripts/dependency-check.py NOTES says what each wants before its line
+# is bumped).
+# Mods that hook Sable's physics (its Rapier classes, its physics loop), which runs on our library and our fused step:
+# check.sh has nothing to check there; run the headless physics tests with them loaded.
 watch create-cosmonatics ra9FEsE4 26.12.310
 watch create-aeronautics-gadgets-and-gizmos Bnneh4R7 2.2.3
+# Mods we hook by name whose jars are too large to pin in build.gradle (about 100 MB each, for one mixin each):
+# check the mixin's target with javap in the new jar.
+watch physicsmod J2nDhjf2 3.0.37
+watch spectrum SFAcr6AP 1.13.1-1.21.1-neo
 
 # Create: Simurail and Create: Teleporters hooked our internals up to Simurail 0.1.7 and Create Teleporters 3.0.2, which
 # 3.x marks discouraged (neoforge.mods.toml): Simurail's portal support is keyed on the mod id 2.x had, so it is off here,
