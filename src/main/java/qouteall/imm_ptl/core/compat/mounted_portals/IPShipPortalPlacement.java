@@ -40,8 +40,14 @@ import java.util.UUID;
  */
 public final class IPShipPortalPlacement {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** How far [blocks] an end may be from where its driver last put it and still count as not moved by its mod. */
-    private static final double MOVED = 1.0E-6;
+    /**
+     * How far [blocks, and for its unit axes] an end may be from where its driver last put it and still count as not
+     * moved by its mod. Rounding alone reaches a few millionths: taking one end of a cluster off its ship (disassembled)
+     * snaps the other end's axes to the world's by about 2.5E-6, and at 1E-6 that end, still on its own ship, was taken
+     * off it too as moved by its mod. A mod's own moves start at a thousandth: Immersive Portal Gun sets a portal 0.001
+     * off the wall it hits, and an end of it put back there by its mod must count as moved.
+     */
+    private static final double MOVED = 1.0E-4;
 
     /** Set while ends are placed, as placing them resyncs portals. */
     private static boolean placing;
@@ -151,7 +157,12 @@ public final class IPShipPortalPlacement {
                 return;
             }
             if (IPShipPortalAnchors.carriesEnd(holder, ship.getUniqueId(), plot)) {
-                // another portal of this end, not linked to it yet, already holds it there: IP links them next
+                // another portal of this end, not linked to it yet, already holds it there: IP links them next. The
+                // mount this end had elsewhere (a gun's unpaired portal leads to a spot of its own) is let go first, or
+                // the merge of the two holders kept that stale mount and dropped the other portal's
+                if (driver != null) {
+                    IPShipPortalAnchors.detach(holder, thisSide, world, null, "moved by its mod onto another portal's mount");
+                }
                 return;
             }
             IPShipPortalAnchors.attach(holder, thisSide, ship.getUniqueId(), plot, DeltaUnilateralPortalState.fromDiff(plot, world));
