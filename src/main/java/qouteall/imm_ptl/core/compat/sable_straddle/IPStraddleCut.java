@@ -450,4 +450,157 @@ public final class IPStraddleCut {
         });
         return planes;
     }
+
+    /**
+     * The portals an entity touches while it collides with the ship at {@code pose} (plot space): ship blocks behind one of
+     * them and in its opening do not collide ({@link #withPortalPlanes}). {@code seenThrough}, the portal the ship is seen
+     * through, is left out: the ship's part behind it is what collides there.
+     */
+    public record PortalCut(Pose3dc pose, List<qouteall.imm_ptl.core.portal.Portal> portals,
+                            qouteall.imm_ptl.core.portal.@org.jetbrains.annotations.Nullable Portal seenThrough) {
+    }
+
+    /** Above this many blocks of one box near a touched portal, the box is cut as a whole, as one block. */
+    private static final int MAX_SPLIT_CELLS = 1024;
+
+    /**
+     * Like IP's own collision of an entity touching a portal (which leaves out this world's blocks behind the portal,
+     * in its opening: that space belongs to the other side), ship blocks behind a touched portal and in its opening
+     * (plus half a block, at most 10 blocks deep) do not collide: an entity walking into a portal is not stopped by a
+     * ship sitting in the opening on the other side of the plane (one straddling it from the other face, say).
+     *
+     * @return {@code planes} with the plane of each portal of {@code cut} the block at plot position {@code pos} is
+     * behind and in the opening of
+     */
+    public static List<double[]> withPortalPlanes(final List<double[]> planes, final PortalCut cut, final BlockPos pos) {
+        List<double[]> result = planes;
+        final Vec3 center = cut.pose().transformPosition(Vec3.atCenterOf(pos));
+        for (final qouteall.imm_ptl.core.portal.Portal portal : cut.portals()) {
+            if (portal == cut.seenThrough()) {
+                continue;
+            }
+            final Vec3 rel = center.subtract(portal.getOriginPos());
+            final double depth = rel.dot(portal.getNormal());
+            if (depth > 1.0 || depth < -10.0
+                    || Math.abs(rel.dot(portal.getAxisW())) > portal.getWidth() * 0.5 + 0.5
+                    || Math.abs(rel.dot(portal.getAxisH())) > portal.getHeight() * 0.5 + 0.5) {
+                continue;
+            }
+            if (result == planes) {
+                result = new ArrayList<>(planes);
+            }
+            result.add(toLocal(cut.pose(), portal.getOriginPos(), portal.getNormal()));
+        }
+        return result;
+    }
+
+    /**
+     * Trims a collision box of the block at plot position {@code pos} (relative to its corner) at the straddle planes
+     * {@code planes} and, block by block, at the planes of the touched portals in {@code cut} ({@link #withPortalPlanes}).
+     * Pym's indexed collision serves a box merged over several blocks under the first one's position (a ship's whole deck
+     * under its corner block): tested at that position only, the deck under a portal on it stayed solid and an entity
+     * stood on the portal. The part of such a box near a touched portal is cut into blocks for the test; the rest stays
+     * one box. Adds what is kept to {@code out}, as {min x, y, z, max x, y, z}.
+     */
+    public static void trimNearPortals(final double[] min, final double[] max, final BlockPos pos, final List<double[]> planes,
+                                       @org.jetbrains.annotations.Nullable final PortalCut cut, final List<double[]> out) {
+        final int[] region = cut == null ? null : portalRegion(cut, pos, min, max);
+        if (region == null) {
+            final List<double[]> all = cut == null ? planes : withPortalPlanes(planes, cut, pos.offset(
+                (int) Math.floor((min[0] + max[0]) * 0.5), (int) Math.floor((min[1] + max[1]) * 0.5),
+                (int) Math.floor((min[2] + max[2]) * 0.5)));
+            trimPiece(min, max, pos, all, out);
+            return;
+        }
+        // split along each axis at the region's bounds; the piece inside it, block by block
+        final double[][] at = new double[3][];
+        for (int axis = 0; axis < 3; axis++) {
+            at[axis] = new double[]{min[axis], Math.max(min[axis], Math.min(max[axis], region[axis])),
+                Math.max(min[axis], Math.min(max[axis], region[axis + 3])), max[axis]};
+        }
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                for (int k = 0; k < 3; k++) {
+                    final double[] lo = {at[0][i], at[1][j], at[2][k]};
+                    final double[] hi = {at[0][i + 1], at[1][j + 1], at[2][k + 1]};
+                    if (hi[0] - lo[0] <= 1.0e-9 || hi[1] - lo[1] <= 1.0e-9 || hi[2] - lo[2] <= 1.0e-9) {
+                        continue;
+                    }
+                    if (i != 1 || j != 1 || k != 1) {
+                        trimPiece(lo, hi, pos, planes, out);
+                        continue;
+                    }
+                    for (int x = (int) Math.floor(lo[0]); x < hi[0]; x++) {
+                        for (int y = (int) Math.floor(lo[1]); y < hi[1]; y++) {
+                            for (int z = (int) Math.floor(lo[2]); z < hi[2]; z++) {
+                                final double[] cmin = {Math.max(lo[0], x), Math.max(lo[1], y), Math.max(lo[2], z)};
+                                final double[] cmax = {Math.min(hi[0], x + 1), Math.min(hi[1], y + 1), Math.min(hi[2], z + 1)};
+                                if (cmax[0] - cmin[0] > 1.0e-9 && cmax[1] - cmin[1] > 1.0e-9 && cmax[2] - cmin[2] > 1.0e-9) {
+                                    trimPiece(cmin, cmax, pos, withPortalPlanes(planes, cut, pos.offset(x, y, z)), out);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void trimPiece(final double[] min, final double[] max, final BlockPos pos, final List<double[]> planes,
+                                  final List<double[]> out) {
+        final double[] lo = min.clone(), hi = max.clone();
+        if (planes.isEmpty() || trimBox(lo, hi, pos, planes)) {
+            out.add(new double[]{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]});
+        }
+    }
+
+    /**
+     * For a box over more than one block: the blocks whose centres may pass {@link #withPortalPlanes}'s test for a portal
+     * of {@code cut}, as cell bounds relative to {@code pos} (min x, y, z, max x, y, z: a bounding box of them, clipped to
+     * the box); null when the box is one block, meets none of them, or would split into too many blocks.
+     */
+    private static int @org.jetbrains.annotations.Nullable [] portalRegion(final PortalCut cut, final BlockPos pos,
+                                                                        final double[] min, final double[] max) {
+        if (max[0] - min[0] <= 1.0 + 1.0e-6 && max[1] - min[1] <= 1.0 + 1.0e-6 && max[2] - min[2] <= 1.0 + 1.0e-6) {
+            return null;
+        }
+        final double[] lo = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
+        final double[] hi = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final qouteall.imm_ptl.core.portal.Portal portal : cut.portals()) {
+            if (portal == cut.seenThrough()) {
+                continue;
+            }
+            // the centres the test takes: within the opening plus half a block, from 10 blocks behind to 1 in front
+            final double w = portal.getWidth() * 0.5 + 0.5, h = portal.getHeight() * 0.5 + 0.5;
+            for (int c = 0; c < 8; c++) {
+                final Vec3 corner = portal.getOriginPos()
+                    .add(portal.getAxisW().scale((c & 1) == 0 ? -w : w))
+                    .add(portal.getAxisH().scale((c & 2) == 0 ? -h : h))
+                    .add(portal.getNormal().scale((c & 4) == 0 ? -10.0 : 1.0));
+                final Vec3 local = cut.pose().transformPositionInverse(corner);
+                final double[] v = {local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ()};
+                for (int axis = 0; axis < 3; axis++) {
+                    lo[axis] = Math.min(lo[axis], v[axis]);
+                    hi[axis] = Math.max(hi[axis], v[axis]);
+                }
+            }
+        }
+        final int[] region = new int[6];
+        long cells = 1;
+        for (int axis = 0; axis < 3; axis++) {
+            if (!(lo[axis] <= hi[axis])) {
+                return null;
+            }
+            // blocks whose centre (c + 0.5) is within [lo, hi]
+            final int from = Math.max((int) Math.ceil(lo[axis] - 0.5), (int) Math.floor(min[axis]));
+            final int to = Math.min((int) Math.floor(hi[axis] - 0.5) + 1, (int) Math.ceil(max[axis]));
+            if (to <= from) {
+                return null;
+            }
+            region[axis] = from;
+            region[axis + 3] = to;
+            cells *= to - from;
+        }
+        return cells > MAX_SPLIT_CELLS ? null : region;
+    }
 }
