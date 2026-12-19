@@ -154,8 +154,9 @@ public final class IPLaserPortalsClient {
         }
         final Vec3 camera = event.getCamera().getPosition();
         final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        // laser() is a Veil fixed buffer, flushed at AFTER_PARTICLES with the beams Simulated's block entities drew:
+        // after IP draws this pass's portals, so a beam never hides the portal behind it (no flush here)
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        boolean drew = false;
         for (final LaserBehaviour laser : List.copyOf(THROUGH)) {
             final BlockEntity blockEntity = laser.blockEntity;
             if (blockEntity.isRemoved() || blockEntity.getLevel() == null) {
@@ -169,26 +170,23 @@ public final class IPLaserPortalsClient {
             for (int i = 1; i < trace.legs().size(); i++) {
                 final IPLaserPortals.Leg leg = trace.legs().get(i);
                 if (leg.level() == rendered) {
-                    drew |= drawLeg((AbstractLaserBlockEntity) blockEntity, laser, trace, i, camera, partialTick, buffers);
+                    drawLeg((AbstractLaserBlockEntity) blockEntity, laser, trace, i, camera, partialTick, buffers);
                 }
             }
-        }
-        if (drew) {
-            buffers.endBatch(SimRenderTypes.laser());
         }
     }
 
     /** Draws leg {@code index} of a beam: the whole beam mapped into that leg's world, cut to the leg. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static boolean drawLeg(final AbstractLaserBlockEntity blockEntity, final LaserBehaviour laser, final IPLaserPortals.Trace trace,
-                                   final int index, final Vec3 camera, final float partialTick, final MultiBufferSource buffers) {
+    private static void drawLeg(final AbstractLaserBlockEntity blockEntity, final LaserBehaviour laser, final IPLaserPortals.Trace trace,
+                                final int index, final Vec3 camera, final float partialTick, final MultiBufferSource buffers) {
         final BlockEntityRenderer<BlockEntity> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
         if (!(renderer instanceof final AbstractLaserRenderer laserRenderer)) {
-            return false;
+            return;
         }
         final Vector4f colors = laserRenderer.getColors(blockEntity, partialTick);
         if (colors.w <= 0.0f || (laserRenderer instanceof LaserPointerRenderer && colors.x == 0.0f && colors.y == 0.0f && colors.z == 0.0f)) {
-            return false;
+            return;
         }
 
         final IPLaserPortals.Leg leg = trace.legs().get(index);
@@ -233,7 +231,6 @@ public final class IPLaserPortalsClient {
         for (int i = clips.size() - 1; i >= 0; i--) {
             clips.get(i).flush();
         }
-        return true;
     }
 
     private static MultiBufferSource clip(final MultiBufferSource source, final List<IPPlaneClippingBufferSource> clips,
