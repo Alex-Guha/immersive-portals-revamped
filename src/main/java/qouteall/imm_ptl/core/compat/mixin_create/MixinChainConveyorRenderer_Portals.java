@@ -10,7 +10,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,7 +23,10 @@ import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorPackage;
 import net.minecraft.core.BlockPos;
 import qouteall.imm_ptl.core.portal.Portal;
 
-/** Chain conveyor strands through a portal end at its plane on each side (IPCreateChainPortalStrands). */
+/**
+ * Chain conveyor strands through a portal end at its plane on each side (IPCreateChainPortalStrands); packages near the
+ * plane are drawn by Create's own renderBox, cut there (IPCreateChainPortalPackages).
+ */
 @Mixin(value = ChainConveyorRenderer.class, remap = false)
 public abstract class MixinChainConveyorRenderer_Portals {
     @WrapOperation(method = "renderChains", at = @At(value = "INVOKE",
@@ -39,7 +45,21 @@ public abstract class MixinChainConveyorRenderer_Portals {
                                final int overlay, final CallbackInfo ci) {
         IPCreateChainPortalStrands.drawFarStrands(be, ms, buffer);
         // packages at the plane, cut there (here: with Flywheel on, renderSafe returns before its own packages)
-        IPCreateChainPortalPackages.drawPackages(be, ms, buffer);
+        IPCreateChainPortalPackages.drawPackages(be, ms, buffer, overlay,
+                (owner, poses, buffers, packedOverlay, pos, box, partialTicks) -> renderBox(owner, poses, buffers, packedOverlay, pos, box, partialTicks));
+    }
+
+    @Shadow
+    private void renderBox(final ChainConveyorBlockEntity be, final PoseStack ms, final MultiBufferSource buffer, final int overlay,
+                           final BlockPos pos, final ChainConveyorPackage box, final float partialTicks) {
+    }
+
+    /** A far wheel's package drawn on this side (IPCreateChainPortalPackages): its light where it is seen, not behind the far portal. */
+    @WrapOperation(method = "renderBox", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;getBrightness(Lnet/minecraft/world/level/LightLayer;Lnet/minecraft/core/BlockPos;)I"))
+    private int ip_lightWhereSeen(final Level level, final LightLayer layer, final BlockPos pos, final Operation<Integer> original) {
+        final IPCreateChainPortalPackages.SeenAt seen = IPCreateChainPortalPackages.seenAt();
+        return seen == null ? original.call(level, layer, pos) : original.call(seen.level(), layer, pos.offset(seen.shift()));
     }
 
     /** Packages at or past a portal's plane are drawn cut there (IPCreateChainPortalPackages), not whole. */

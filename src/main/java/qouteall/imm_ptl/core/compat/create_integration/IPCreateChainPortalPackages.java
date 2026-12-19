@@ -4,31 +4,17 @@
 package qouteall.imm_ptl.core.compat.create_integration;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorPackage;
-import com.simibubi.create.content.logistics.box.PackageItem;
 import dev.engine_room.flywheel.api.visualization.VisualizationManager;
-import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import iprevamped.api.IPPortalLinkAPI;
 import net.createmod.catnip.animation.AnimationTickHolder;
-import net.createmod.catnip.math.AngleHelper;
-import net.createmod.catnip.math.VecHelper;
-import net.createmod.catnip.render.CachedBuffers;
-import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import qouteall.imm_ptl.core.compat.IPPortalLinks;
 import qouteall.imm_ptl.core.compat.mixin_create.IPChainConveyorPackagesAccessor;
@@ -96,7 +82,8 @@ public final class IPCreateChainPortalPackages {
     }
 
     /** The packages of {@code wheel}'s chains through portals that are near the plane or through it, on this side. */
-    public static void drawPackages(final ChainConveyorBlockEntity wheel, final PoseStack ms, final MultiBufferSource buffer) {
+    public static void drawPackages(final ChainConveyorBlockEntity wheel, final PoseStack ms, final MultiBufferSource buffer, final int overlay,
+                                    final BoxRenderer renderBox) {
         final Level level = wheel.getLevel();
         if (level == null || IPCreateChainPortals.links(wheel).isEmpty()) {
             return;
@@ -114,7 +101,7 @@ public final class IPCreateChainPortalPackages {
                 for (final ChainConveyorPackage box : own) {
                     final double past = box.worldPosition == null ? Double.NaN : pastPlane(portal, wheel, box.worldPosition);
                     if (past >= -NEAR && past < NEAR) {
-                        draw(wheel, wheel, level, UnaryOperator.identity(), portal, box, ms, buffer, partialTicks);
+                        draw(wheel, wheel, UnaryOperator.identity(), portal, box, ms, buffer, overlay, partialTicks, renderBox);
                     }
                 }
             }
@@ -128,71 +115,59 @@ public final class IPCreateChainPortalPackages {
             if (coming != null) {
                 for (final ChainConveyorPackage box : coming) {
                     if (box.worldPosition != null && pastPlane(portal, wheel, far.framed().toNear(box.worldPosition)) < NEAR) {
-                        draw(wheel, farWheel, far.level(), far.framed()::toNear, portal, box, ms, buffer, partialTicks);
+                        draw(wheel, farWheel, far.framed()::toNear, portal, box, ms, buffer, overlay, partialTicks, renderBox);
                     }
                 }
             }
         }
     }
 
-    /**
-     * One package as Create's {@code ChainConveyorRenderer.renderBox} draws one, its positions taken through {@code toHere}
-     * (from {@code owner}'s level to {@code wheel}'s), cut at {@code portal}'s plane on {@code wheel}'s side.
-     */
-    private static void draw(final ChainConveyorBlockEntity wheel, final ChainConveyorBlockEntity owner, final Level ownerLevel,
-                             final UnaryOperator<Vec3> toHere, final IPPortalLinks.Framed portal, final ChainConveyorPackage box, final PoseStack ms,
-                             final MultiBufferSource buffer, final float partialTicks) {
-        if (box.item == null || box.item.isEmpty()) {
-            return;
-        }
-        final ChainConveyorPackage.ChainConveyorPackagePhysicsData physics = box.physicsData(ownerLevel);
-        final Vec3 position;
-        final Vec3 target;
-        final float yaw;
-        if (physics.prevPos != null && physics.pos != null && physics.prevTargetPos != null && physics.targetPos != null) {
-            position = toHere.apply(physics.prevPos.lerp(physics.pos, partialTicks));
-            target = toHere.apply(physics.prevTargetPos.lerp(physics.targetPos, partialTicks));
-            yaw = AngleHelper.angleLerp(partialTicks, physics.prevYaw, physics.yaw);
-        } else {
-            target = toHere.apply(box.worldPosition.subtract(0, 0.5625, 0));
-            position = target;
-            yaw = box.yaw;
-        }
-        final ResourceLocation key = BuiltInRegistries.ITEM.getKey(box.item.getItem());
-        final PartialModel rigModel = AllPartialModels.PACKAGE_RIGGING.get(key);
-        final PartialModel boxModel = AllPartialModels.PACKAGES.get(key);
-        if (key == BuiltInRegistries.ITEM.getDefaultKey() || rigModel == null || boxModel == null) {
-            return;
-        }
-        final BlockPos pos = wheel.getBlockPos();
-        final Level level = wheel.getLevel();
-        final BlockPos containing = BlockPos.containing(position);
-        final int light = LightTexture.pack(level.getBrightness(LightLayer.BLOCK, containing), level.getBrightness(LightLayer.SKY, containing));
-        final Vec3 offset = target.subtract(Vec3.atLowerCornerOf(pos));
-        final Vec3 dangle = VecHelper.rotate(target.add(0, 0.5, 0).subtract(position), -yaw, Direction.Axis.Y);
-        final float zRot = Mth.clamp(Mth.wrapDegrees((float) Mth.atan2(-dangle.x, dangle.y) * Mth.RAD_TO_DEG) / 2, -25, 25);
-        final float xRot = Mth.clamp(Mth.wrapDegrees((float) Mth.atan2(dangle.z, dangle.y) * Mth.RAD_TO_DEG) / 2, -25, 25);
+    /** Create's {@code ChainConveyorRenderer.renderBox} (`MixinChainConveyorRenderer_Portals`). */
+    @FunctionalInterface
+    public interface BoxRenderer {
+        void render(ChainConveyorBlockEntity owner, PoseStack ms, MultiBufferSource buffer, int overlay, BlockPos pos,
+                    ChainConveyorPackage box, float partialTicks);
+    }
 
+    /** Where Create's light lookups for the package being drawn go: the world it is seen in, the block moved by {@code shift}. */
+    public record SeenAt(Level level, BlockPos shift) {
+    }
+
+    @Nullable
+    private static SeenAt seenAt;
+
+    /** While a far wheel's package is drawn here: where its light is read (null otherwise). Render thread only. */
+    @Nullable
+    public static SeenAt seenAt() {
+        return seenAt;
+    }
+
+    /**
+     * One package, drawn by Create's own {@code renderBox} (so other mods' additions to it are drawn too: fluids in Create
+     * Factory Logistics' jars, its composite packages) for {@code owner}, in a pose moved from {@code owner}'s frame to
+     * {@code wheel}'s ({@code toHere}: the portals chains pass through only translate, {@code IPPortalLinks.mapsBlocks}),
+     * cut at {@code portal}'s plane on {@code wheel}'s side, its light read where it is seen.
+     */
+    private static void draw(final ChainConveyorBlockEntity wheel, final ChainConveyorBlockEntity owner, final UnaryOperator<Vec3> toHere,
+                             final IPPortalLinks.Framed portal, final ChainConveyorPackage box, final PoseStack ms, final MultiBufferSource buffer,
+                             final int overlay, final float partialTicks, final BoxRenderer renderBox) {
         // the plane in the space the vertices come out in: this block's pose
+        final BlockPos pos = wheel.getBlockPos();
         final Vec3 keep = keptNormal(portal, wheel);
         final Vec3 local = portal.planePoint().subtract(Vec3.atLowerCornerOf(pos));
         final Vector3f point = ms.last().pose().transformPosition(new Vector3f((float) local.x, (float) local.y, (float) local.z));
         final Vector3f normal = ms.last().normal().transform(new Vector3f((float) keep.x, (float) keep.y, (float) keep.z));
-        final IPPlaneClipConsumer cut = new IPPlaneClipConsumer(buffer.getBuffer(RenderType.cutoutMipped()), point, normal);
+        final IPPlaneClipBuffers cut = new IPPlaneClipBuffers(buffer, point, normal);
 
-        for (final PartialModel model : new PartialModel[]{rigModel, boxModel}) {
-            final SuperByteBuffer buf = CachedBuffers.partial(model, wheel.getBlockState());
-            buf.translate(offset);
-            buf.translate(0, 0.625F, 0);
-            buf.rotateYDegrees(yaw);
-            buf.rotateZDegrees(zRot);
-            buf.rotateXDegrees(xRot);
-            if (owner.reversed && model == rigModel) {
-                buf.rotateYDegrees(180);
-            }
-            buf.uncenter();
-            buf.translate(0, -PackageItem.getHookDistance(box.item) + 0.4375F, 0);
-            buf.light(light).overlay(OverlayTexture.NO_OVERLAY).renderInto(ms, cut);
+        final Vec3 shift = owner == wheel ? Vec3.ZERO : toHere.apply(Vec3.atLowerCornerOf(owner.getBlockPos())).subtract(Vec3.atLowerCornerOf(pos));
+        ms.pushPose();
+        ms.translate(shift.x, shift.y, shift.z);
+        seenAt = owner == wheel ? null : new SeenAt(wheel.getLevel(), BlockPos.containing(shift.add(0.5, 0.5, 0.5)).offset(pos.subtract(owner.getBlockPos())));
+        try {
+            renderBox.render(owner, ms, cut, overlay, owner.getBlockPos(), box, partialTicks);
+        } finally {
+            seenAt = null;
+            ms.popPose();
         }
         cut.finish();
     }
