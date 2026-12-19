@@ -16,6 +16,7 @@
     "MixinLodestonePostProcess_PortalPassSkip",
     "MixinPunchyShoulderCamera_PortalViews",
     "MixinBetterFpsDist_PassCamera",
+    "MixinRenderScale_OneCanvasPerFrame",
     "MixinDatabankPostShaders_PortalPassSkip",
     "MixinLivingHorizonsClientTick_PlayerWorldOnly",
     "MixinLivingHorizonsFrameMatrices_MainViewOnly",

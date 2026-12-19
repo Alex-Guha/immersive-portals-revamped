@@ -56,6 +56,7 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("com.misterblusky9.pocket.", "pocket"),
         Map.entry("punchymoves.", "punchy_moves"),
         Map.entry("com.betterfpsdist.", "betterfpsdist"),
+        Map.entry("dev.zelo.renderscale.", "renderscale"),
         Map.entry("dev.letitwalk.", "let_it_walk"),
         Map.entry("net.mehvahdjukaar.vista.", "vista"),
         Map.entry("com.sonicether.soundphysics.", "sound_physics_remastered"),
