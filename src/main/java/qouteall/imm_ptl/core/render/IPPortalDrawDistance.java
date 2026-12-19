@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 import net.neoforged.fml.ModList;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import qouteall.imm_ptl.core.compat.dh_integration.IPDhLodOcclusionCapture;
 import qouteall.imm_ptl.core.compat.dh_integration.IPDhPortalView;
 import qouteall.imm_ptl.core.compat.iris_integration.IPIrisCompat;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
@@ -32,7 +33,8 @@ import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
  * pack (portal passes cost the most there). For a dimension stack's ceiling that made the whole stacked dimension (an
  * Aether over the overworld, its blocks and DH LODs) vanish at once when the player went past that distance below it.
  * Now the range is the option's when it is set, otherwise the render distance, or {@link #SHADER_PACK_DEFAULT} under a
- * pack. Only a dimension stack's floor or ceiling is drawn past the render distance, and only with LODs (DH or Voxy):
+ * pack. Only a dimension stack's ceiling, or its floor where void lies over it ({@link IPStackFloorCover}), is drawn
+ * past the render distance, and only with LODs drawn (DH with its rendering on, or Voxy):
  * past the vanilla terrain nothing else is there to see. Regular portals stop at the render distance: the server
  * sends a portal only while its chunk is in the player's view distance, and a view through a portal farther than that
  * has no terrain in range of its camera (drawing them past it was tried and given up). Over the last quarter of the range the portal fades out: what was behind the portal is
@@ -62,7 +64,9 @@ public final class IPPortalDrawDistance {
         if (chunks <= 0) {
             return IPIrisCompat.isShaderPackInUse() ? Math.min(range, SHADER_PACK_DEFAULT) : range;
         }
-        if (portal instanceof GlobalTrackedPortal && fades(portal) && hasLods()) {
+        // a floor under solid ground stops at the render distance: past it, where LODs are missing, it would show
+        // through what is ground (IPStackFloorCover)
+        if (portal instanceof GlobalTrackedPortal && fades(portal) && hasLods() && !IPStackFloorCover.isUnderGround(portal)) {
             // the projection's far plane is 4 times the render distance: past it the portal itself is clipped
             return Math.min(chunks * 16.0, Minecraft.getInstance().gameRenderer.getDepthFar() * 0.95);
         }
@@ -71,12 +75,16 @@ public final class IPPortalDrawDistance {
 
     private static Boolean voxyLoaded = null;
 
-    /** Whether LODs are drawn (Distant Horizons or Voxy): only they show anything past the render distance. */
+    /**
+     * Whether LODs are drawn (Distant Horizons with its rendering on, or Voxy): only they show anything past the render
+     * distance.
+     */
     public static boolean hasLods() {
         if (voxyLoaded == null) {
             voxyLoaded = ModList.get() != null && ModList.get().isLoaded("voxy");
         }
-        return (IPDhPortalView.ENABLED && IPDhPortalView.isDhLoaded()) || voxyLoaded;
+        return (IPDhPortalView.ENABLED && IPDhPortalView.isDhLoaded() && IPDhLodOcclusionCapture.isDhRendering())
+            || voxyLoaded;
     }
 
     /** 1 where {@code portal} is fully shown, falling to 0 over the last quarter of its view range. */

@@ -177,7 +177,6 @@
   "text.autoconfig.immersive_portals.title": "Immersive Portals Yapılandırması",
   "text.autoconfig.immersive_portals.option.enableWarning": "Uyarıyı aktif et",
   "text.autoconfig.immersive_portals.option.maxPortalLayer": "Maksimum Portal Oluşturma Yineleme Katmanı",
-  "text.autoconfig.immersive_portals.option.compatibilityRenderMode": "Uyumluluk İşleme Modu",
   "text.autoconfig.immersive_portals.option.enableMirrorCreation": "Ayna Oluşturmayı Etkinleştir",
   "text.autoconfig.immersive_portals.option.enableCrossPortalSound": "Portallar Arası Sesi Etkinleştir",
   "text.autoconfig.immersive_portals.option.pureMirror": "Saf Ayna",

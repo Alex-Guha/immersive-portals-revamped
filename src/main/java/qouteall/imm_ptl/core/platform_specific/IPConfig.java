@@ -62,7 +62,9 @@ public class IPConfig {
     public boolean netherPortalOverlay = false;
     public boolean enableNetherPortalEffect = true;
     public boolean clientTolerantVersionMismatchWithServer = false;
-    public boolean compatibilityRenderMode = false;
+    // Immersive Aeronautics: the option is gone (only read to drop it from old config files); portals always use the
+    // normal renderers
+    public Boolean compatibilityRenderMode = null;
     
     // client invisible configs
     
@@ -189,7 +191,8 @@ public class IPConfig {
             endPortalMode = IPGlobal.EndPortalMode.normal;
         }
         
-        IPGlobal.renderMode = compatibilityRenderMode ? IPGlobal.RenderMode.compatibility : IPGlobal.RenderMode.normal;
+        compatibilityRenderMode = null;
+        IPGlobal.renderMode = IPGlobal.RenderMode.normal;
         IPGlobal.enableWarning = enableWarning;
         IPGlobal.enableMirrorCreation = enableMirrorCreation;
         IPGlobal.doCheckGlError = doCheckGlError;

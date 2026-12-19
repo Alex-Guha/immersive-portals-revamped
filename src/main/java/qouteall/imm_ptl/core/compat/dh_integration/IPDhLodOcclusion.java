@@ -35,8 +35,9 @@ import qouteall.imm_ptl.core.render.context_management.RenderStates;
  * distance from the camera with DH's inverse projection and compares it with the view-area fragment's. A portal hidden
  * everywhere by LODs is then not rendered at all (its occlusion query sees no samples).
  * <p>
- * Not with an Iris shader pack (the pack draws LODs into its own buffers). No DH types here: this class is loaded
- * whether or not DH is present.
+ * With an Iris shader pack DH applies nothing (the pack draws LODs into its own buffers, still on DH's depth texture),
+ * so {@code IrisPortalRenderer} captures each pass's LOD depth itself before the pass's portals, with Iris's DH
+ * projection ({@code IPIrisDhLodDepth}). No DH types here: this class is loaded whether or not DH is present.
  */
 public final class IPDhLodOcclusion {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -88,8 +89,11 @@ public final class IPDhLodOcclusion {
      * @param dhProjection DH's projection matrix for this pass
      * @param depthScale   NDC z = depth * depthScale + depthOffset
      * @param emptyDepth   the depth DH clears to (no LOD at that pixel)
+     * @param shaderPack   whether the caller is the shader-pack path; each path captures only in its own mode
      */
-    public static void capture(int depthTexture, Matrix4f dhProjection, float depthScale, float depthOffset, float emptyDepth) {
+    public static void capture(
+        int depthTexture, Matrix4f dhProjection, float depthScale, float depthOffset, float emptyDepth, boolean shaderPack
+    ) {
         if (!ENABLED || failed || depthTexture <= 0) {
             return;
         }
@@ -103,7 +107,7 @@ public final class IPDhLodOcclusion {
             slot = SLOTS[layer] = new Slot();
         }
         slot.valid = false;
-        if (IrisInterface.invoker.isShaders()) {
+        if (IrisInterface.invoker.isShaders() != shaderPack) {
             return;
         }
 
@@ -158,8 +162,8 @@ public final class IPDhLodOcclusion {
                     return;
                 }
                 slot.checked = true;
-                LOGGER.info("[IPDhLodOcclusion] copying DH's depth ({}x{}, format 0x{}) for portal layer {}; portals behind LODs are hidden",
-                    width, height, Integer.toHexString(internalFormat), layer);
+                LOGGER.info("[IPDhLodOcclusion] copying DH's depth ({}x{}, format 0x{}, {}) for portal layer {}; portals behind LODs are hidden",
+                    width, height, Integer.toHexString(internalFormat), shaderPack ? "shader pack" : "no shader pack", layer);
             }
 
             slot.inverseProjection.set(dhProjection).invert();
@@ -220,7 +224,7 @@ public final class IPDhLodOcclusion {
 
     /**
      * Binds this pass's LOD depth to the view-area shader {@code portal_area_lod}; false if this pass has none (no DH
-     * render in it yet, an Iris shader pack, or a size mismatch), in which case the plain view-area shader is used.
+     * render in it yet, or a size mismatch), in which case the plain view-area shader is used.
      */
     public static boolean applyTo(ShaderInstance shader) {
         if (!ENABLED || failed) {
@@ -231,7 +235,7 @@ public final class IPDhLodOcclusion {
             return false;
         }
         Slot slot = SLOTS[layer];
-        if (slot == null || !slot.valid || slot.frame != RenderStates.frameIndex || IrisInterface.invoker.isShaders()) {
+        if (slot == null || !slot.valid || slot.frame != RenderStates.frameIndex) {
             return false;
         }
         RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
