@@ -182,8 +182,6 @@
   "text.autoconfig.immersive_portals.option.enableWarning": "啟用警告",
   "text.autoconfig.immersive_portals.option.maxPortalLayer": "最大傳送門渲染遞迴層數",
   "text.autoconfig.immersive_portals.option.maxPortalLayer.@Tooltip": "控制傳送門中傳送門渲染的最大級別",
-  "text.autoconfig.immersive_portals.option.compatibilityRenderMode": "相容性渲染模式",
-  "text.autoconfig.immersive_portals.option.compatibilityRenderMode.@Tooltip": "在正常情況下，不應觸碰此選項。",
   "text.autoconfig.immersive_portals.option.enableMirrorCreation": "啟用鏡面建立",
   "text.autoconfig.immersive_portals.option.enableCrossPortalSound": "啟用跨傳送門聲音",
   "text.autoconfig.immersive_portals.option.pureMirror": "純淨鏡面",

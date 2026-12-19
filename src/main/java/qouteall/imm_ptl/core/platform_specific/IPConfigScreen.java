@@ -242,7 +242,6 @@ public class IPConfigScreen extends OptionsSubScreen {
             (o, v) -> o.portalWandUsableOnSurvivalMode = v);
 
         heading("compatibility");
-        bool("compatibilityRenderMode", c.compatibilityRenderMode, (o, v) -> o.compatibilityRenderMode = v);
         bool("clientTolerantVersionMismatchWithServer", c.clientTolerantVersionMismatchWithServer,
             (o, v) -> o.clientTolerantVersionMismatchWithServer = v);
         // read on both sides: the client's warnings and the message a server sends

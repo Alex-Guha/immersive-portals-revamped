@@ -177,7 +177,6 @@
   "text.autoconfig.immersive_portals.title": "Настройки Immersive Portals",
   "text.autoconfig.immersive_portals.option.enableWarning": "Включить предупреждения",
   "text.autoconfig.immersive_portals.option.maxPortalLayer": "Максимальный уровень рекурсии порталов",
-  "text.autoconfig.immersive_portals.option.compatibilityRenderMode": "Режим совместимой прорисовки",
   "text.autoconfig.immersive_portals.option.enableMirrorCreation": "Включить создание зеркал",
   "text.autoconfig.immersive_portals.option.enableCrossPortalSound": "Включить межпортальные звуки",
   "text.autoconfig.immersive_portals.option.pureMirror": "Чистые зеркала",

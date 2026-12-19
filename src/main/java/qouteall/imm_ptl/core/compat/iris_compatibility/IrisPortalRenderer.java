@@ -167,6 +167,9 @@ public class IrisPortalRenderer extends PortalRenderer {
         // Immersive Aeronautics: nothing is copied until one of this pass's portals is to be drawn (preparePass)
         preparedLayers[portalLayer] = false;
         
+        // Immersive Aeronautics: this pass's LOD depth, so that its portals stay behind Distant Horizons' LODs
+        IPIrisDhLodDepth.captureForPass();
+        
         renderPortals(modelView);
         
         // Immersive Aeronautics: this pass's laser beams are drawn in its portal views by now
@@ -458,7 +461,7 @@ public class IrisPortalRenderer extends PortalRenderer {
                 portal, Vec3.ZERO,
                 modelView,
                 RenderSystem.getProjectionMatrix(),
-                true, paintArea, true, true
+                true, paintArea, true, true, true
             );
         };
         // Immersive Aeronautics: or already decided in the main framebuffer (testVisibilityInMainFrameBuffer)
@@ -492,7 +495,7 @@ public class IrisPortalRenderer extends PortalRenderer {
                 portal, Vec3.ZERO,
                 modelView,
                 RenderSystem.getProjectionMatrix(),
-                true, false, false, true
+                true, false, false, true, true
             );
         });
         client.getMainRenderTarget().bindWrite(false);

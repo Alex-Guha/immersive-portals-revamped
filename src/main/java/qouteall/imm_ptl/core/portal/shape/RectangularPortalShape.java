@@ -152,7 +152,10 @@ public final class RectangularPortalShape implements PortalShape {
         
         // Immersive Aeronautics: a large area as a grid, fine around the camera
         if (Math.max(w, h) > VIEW_AREA_CELL * 4) {
-            outputViewAreaGrid(portalOriginRelativeToCamera, portalState, w, h, vertexOutput);
+            // the true size: the grid keeps to a window around the camera itself
+            outputViewAreaGrid(
+                portalOriginRelativeToCamera, portalState, portalState.width(), portalState.height(), vertexOutput
+            );
             return;
         }
         
@@ -170,11 +173,19 @@ public final class RectangularPortalShape implements PortalShape {
     private static final double VIEW_AREA_CELL = 16;
     
     /**
-     * Immersive Aeronautics: the view area of a large portal (a dimension stack's floor or ceiling is 23333 blocks
-     * across) as a grid whose cells grow from {@link #VIEW_AREA_CELL} around the camera's foot on the plane. Drawn as
-     * one quad, its corners thousands of blocks away left the depth interpolated near the camera a hair off the plane:
-     * where a wall meets the plane, the view area won over the wall's last centimetres and the far world was drawn
-     * there, a dashed line that flickered as the camera moved. The cells share their corners, so the grid has no gaps.
+     * Immersive Aeronautics: half the side of the largest view area drawn, around the camera: a dimension stack's floor
+     * or ceiling is billions of blocks across, too far for float vertices.
+     */
+    private static final double VIEW_AREA_MAX_HALF = 23333 / 2.0;
+    
+    /**
+     * Immersive Aeronautics: the view area of a large portal (a dimension stack's floor or ceiling) as a grid whose
+     * cells grow from {@link #VIEW_AREA_CELL} around the camera's foot on the plane. Drawn as one quad, its corners
+     * thousands of blocks away left the depth interpolated near the camera a hair off the plane: where a wall meets
+     * the plane, the view area won over the wall's last centimetres and the far world was drawn there, a dashed line
+     * that flickered as the camera moved. The cells share their corners, so the grid has no gaps. The grid covers
+     * {@link #VIEW_AREA_MAX_HALF} each way from the camera's foot, within the portal: centred on the portal's origin,
+     * a stack's plane ended in sight 10000 blocks away from it once its draw distance went past the render distance.
      */
     private static void outputViewAreaGrid(
         Vec3 portalOriginRelativeToCamera, UnilateralPortalState portalState, double w, double h,
@@ -200,14 +211,16 @@ public final class RectangularPortalShape implements PortalShape {
     /** Immersive Aeronautics: the grid's lines on one axis, from {@code -half} to {@code half}, dense near {@code center}. */
     private static double[] gridLines(double center, double half) {
         double c = Math.max(-half, Math.min(half, center));
+        double lo = Math.max(-half, c - VIEW_AREA_MAX_HALF);
+        double hi = Math.min(half, c + VIEW_AREA_MAX_HALF);
         java.util.TreeSet<Double> lines = new java.util.TreeSet<>();
-        lines.add(-half);
-        lines.add(half);
-        for (double step = VIEW_AREA_CELL; step < half * 2; step *= 4) {
-            if (c - step > -half) {
+        lines.add(lo);
+        lines.add(hi);
+        for (double step = VIEW_AREA_CELL; step < hi - lo; step *= 4) {
+            if (c - step > lo) {
                 lines.add(c - step);
             }
-            if (c + step < half) {
+            if (c + step < hi) {
                 lines.add(c + step);
             }
         }
