@@ -21,6 +21,7 @@ Everything another mod may call is in the package [`iprevamped.api`](../../src/m
 | Reach a distance through portals (wireless links, networks) | [Blocks through portals](blocks-through-portals.md#ipportalreachapi-server) |
 | Send block packets to players watching through a portal | [Blocks through portals](blocks-through-portals.md#ipportalviewersapi-server) |
 | Cast rays that follow portals (sensors, lasers) | [Blocks through portals](blocks-through-portals.md#ipportalrayapi-server-and-client) |
+| Add portals too big to be entities (thousands of blocks wide) | [Overview](#ipglobalportalsapi-huge-portals) |
 | Keep players out of portals or dimensions until they earn them | [Access](access.md) (a mod) or [Access: for modpacks](access.md#for-modpacks-access-rules) (a datapack, no code) |
 
 ## Setup
@@ -70,6 +71,10 @@ Each entry's heading says where it may be called: server, client, or both. "Serv
 ## `PortalMap`: positions through a portal
 
 [`PortalMap`](../../src/main/java/iprevamped/api/PortalMap.java) (server and client) is a map through a portal, scale included, and most of the API hands you one: `mapPoint`, `mapDisplacement` for differences and velocities, `mapDirection` for normals and axes, `mapPose`, `unmap...`, `inverse`, `then`. Displacements are scaled and directions are not: mixing them up shows only at a portal of another scale. `PortalMap.of(portal)` gives a portal's map (it throws for a mirror: a reflection is no turn), `PortalMap.of(origin, dest, rotation, scale)` rebuilds a saved one.
+
+## `IPGlobalPortalsAPI`: huge portals
+
+[`IPGlobalPortalsAPI`](../../src/main/java/iprevamped/api/IPGlobalPortalsAPI.java) (server; `portals` and `isGlobal` on both sides) adds global portals: not entities, but kept per dimension and saved with it, sent to every player there and found by their nearest point. An entity portal reaches only the players near its centre, so use one of these for a portal thousands of blocks wide. Crossing, ships, rims, animation drivers and drawing past the render distance work as with entity portals. Make the portal as usual (a rectangle), then `add(portal)` instead of spawning it; `update(portal)` after changing it with its setters, `remove(portal)` to take it away. Each costs a little every frame and in every entity's collision, so keep to tens per dimension: add them near the players who need them.
 
 ## Questions
 

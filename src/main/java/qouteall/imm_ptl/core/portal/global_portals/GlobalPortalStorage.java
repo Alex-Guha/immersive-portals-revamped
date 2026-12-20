@@ -353,9 +353,10 @@ public class GlobalPortalStorage extends SavedData {
     
     public void tick() {
         // Immersive Aeronautics: global portals are not entities and are not ticked as one: their animation runs here
-        // (deterministic from the game time, so nothing is sent per tick), and a resync they ask for is sent alone
+        // (deterministic from the game time, so nothing is sent per tick), and a resync they ask for is sent alone. Over
+        // a copy: a mod's animation driver may add or remove global portals (IPGlobalPortalsAPI)
         if (data != null) {
-            for (Portal portal : data) {
+            for (Portal portal : List.copyOf(data)) {
                 if (portal.animation.hasAnimationDriver()) {
                     portal.animation.tick(portal);
                 }
