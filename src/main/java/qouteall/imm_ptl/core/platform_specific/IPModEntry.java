@@ -49,6 +49,11 @@ public class IPModEntry {
                 qouteall.imm_ptl.core.compat.create_integration.IPCreatePortalShaftPlacement::register));
         }
 
+        // Immersive Aeronautics: Vista's far cameras sent through IP's chunk loading, by Vista's API
+        if (ModList.get().isLoaded("vista")) {
+            qouteall.imm_ptl.core.compat.IPVistaCameras.init();
+        }
+
         SubCommandArgumentType.init(modEventBus);
         TimingFunctionArgumentType.init(modEventBus);
         AxisArgumentType.init(modEventBus);

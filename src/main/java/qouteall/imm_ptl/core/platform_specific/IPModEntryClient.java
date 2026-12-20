@@ -161,6 +161,15 @@ public class IPModEntryClient {
             Helper.log("Sodium is not present");
         }
         
+        // Immersive Aeronautics: Vista's camera feeds and mirrors drawn as IP world renders, by Vista's API; at client
+        // setup, after Vista's own wrappers (registered in its constructor), so that ours wraps them
+        if (ModList.get().isLoaded("vista")) {
+            modEventBus.addListener(
+                net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
+                event -> qouteall.imm_ptl.core.compat.IPVistaViewRenderer.register()
+            );
+        }
+
         if (ModList.get().isLoaded("iris")) {
             Helper.log("Iris is present");
             IrisInterface.invoker = new IrisInterface.OnIrisPresent();

@@ -3,23 +3,22 @@
  */
 package qouteall.imm_ptl.core.compat;
 
-import net.mehvahdjukaar.vista.common.broadcast.BroadcastManager;
-import net.mehvahdjukaar.vista.common.broadcast.IBroadcastLocation;
-import net.mehvahdjukaar.vista.common.broadcast.LevelBEBroadcastLocation;
-import net.mehvahdjukaar.vista.common.tv.TVBlockEntity;
-import net.mehvahdjukaar.vista.integration.sable.SableCompat;
+import com.google.common.collect.ImmutableSet;
+import com.mojang.logging.LogUtils;
+import net.mehvahdjukaar.vista.VistaMod;
+import net.mehvahdjukaar.vista.api.VistaApi;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.slf4j.Logger;
 import qouteall.imm_ptl.core.chunk_loading.ChunkLoader;
 import qouteall.imm_ptl.core.chunk_loading.ChunkVisibility;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
-import qouteall.imm_ptl.core.compat.mixin_render_tweaks.IEVistaServerCameraChunkManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,157 +26,139 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.function.BiPredicate;
 
 /**
- * Vista's far cameras under IP (server). Vista sends a player the area around each viewfinder shown by a television
- * the player can see: it finds those televisions with vanilla's chunk tracking view (empty under IP, so never any) in
- * the player's own dimension, and sends the areas through vanilla's chunk tracking (replaced by IP's).
+ * Vista's far cameras under IP (server), through Vista's API (Vista 7). Vista sends a player the area around each
+ * viewfinder shown by a television the player can see. It asks us which chunks the player sees beyond vanilla's
+ * tracking (IP's, through portals included, in any dimension) to find those televisions, follows them to their
+ * viewfinders and to televisions near those, two deep, and skips a viewfinder the player already sees.
  * <p>
- * Here the televisions are those whose chunk IP sends the player, in any dimension (seen through portals included),
- * followed as Vista does to their viewfinders and to televisions near those, two deep. Each viewfinder's area is sent
+ * Vista sends a viewfinder's area through vanilla's chunk tracking, which IP replaces, so here each area is sent
  * through IP: a per-player {@link ChunkLoader} of Vista's radius, in the viewfinder's own dimension, so the chunks and
- * their entities reach the client's world of that dimension.
+ * their entities reach the client's world of that dimension. Vista hands over the viewfinders in other dimensions
+ * itself; those in the player's dimension are read from its per-player record.
  * <p>
  * Vista only sends an area that is loaded anyway, and loads it itself only with its {@code load_viewed_chunks} option
  * (force-loading, which works in any dimension). An IP chunk loader also loads what it sends, so one is given only
  * while the viewfinder's chunk is loaded by something else: force-loaded (Vista's option, {@code /forceload}), or sent
- * to another player for another reason than a viewfinder.
+ * to another player for another reason than a viewfinder. That is checked again every {@link #REFRESH_INTERVAL} ticks.
  */
-public final class IPVistaCameras {
+public final class IPVistaCameras implements VistaApi.ExtraChunkView {
     private IPVistaCameras() {
     }
 
-    private static final int MAX_TV_CHAIN_DEPTH = 2;
-    private static final int CHAINED_TV_SCAN_RADIUS = 4;
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final int REFRESH_INTERVAL = 40;
 
     private static final Map<ServerPlayer, Map<GlobalPos, ChunkLoader>> LOADERS = new WeakHashMap<>();
+    /** The viewfinders Vista last gave for each player to send, and the radius to send around them. */
+    private static final Map<ServerPlayer, Watched> WATCHED = new WeakHashMap<>();
+    private static final Map<ServerPlayer, BaseLoaders> BASE_LOADERS = new WeakHashMap<>();
+    private static boolean warnedNoWatchedRecord = false;
 
-    /** In place of Vista's {@code findViewFindersWatchedBy}. */
-    public static Set<GlobalPos> findWatchedViewfinders(ServerPlayer player) {
-        MinecraftServer server = player.server;
-        Map<ResourceKey<Level>, Set<TVBlockEntity>> loadedTvs = IEVistaServerCameraChunkManager.ip_getLoadedTvs();
-
-        List<ChunkLoader> baseLoaders = new ArrayList<>();
-        ChunkVisibility.foreachBaseChunkLoaders(player, baseLoaders::add);
-
-        Set<GlobalPos> found = new HashSet<>();
-        Set<TVBlockEntity> visited = new HashSet<>();
-        List<GlobalPos> frontier = new ArrayList<>();
-
-        for (Map.Entry<ResourceKey<Level>, Set<TVBlockEntity>> entry : loadedTvs.entrySet()) {
-            ResourceKey<Level> dimension = entry.getKey();
-            ServerLevel level = server.getLevel(dimension);
-            if (level == null) {
-                continue;
-            }
-            collect(
-                level, entry.getValue(),
-                (x, z) -> ImmPtlChunkTracking.isPlayerWatchingChunk(player, dimension, x, z),
-                baseLoaders, found, visited, frontier
-            );
-        }
-
-        for (int depth = 1; depth < MAX_TV_CHAIN_DEPTH && !frontier.isEmpty(); depth++) {
-            List<GlobalPos> next = new ArrayList<>();
-            for (GlobalPos viewfinder : frontier) {
-                ServerLevel level = server.getLevel(viewfinder.dimension());
-                Set<TVBlockEntity> tvs = loadedTvs.get(viewfinder.dimension());
-                if (level == null || tvs == null) {
-                    continue;
-                }
-                ChunkPos center = new ChunkPos(viewfinder.pos());
-                collect(
-                    level, tvs,
-                    (x, z) -> center.getChessboardDistance(x, z) <= CHAINED_TV_SCAN_RADIUS,
-                    baseLoaders, found, visited, next
-                );
-            }
-            frontier = next;
-        }
-
-        return found;
+    private record Watched(Set<GlobalPos> viewfinders, int radius) {
     }
 
-    private static void collect(
-        ServerLevel level, Set<TVBlockEntity> tvs, BiPredicate<Integer, Integer> isChunkInArea,
-        List<ChunkLoader> baseLoaders, Set<GlobalPos> found, Set<TVBlockEntity> visited, List<GlobalPos> newlyFound
-    ) {
-        BroadcastManager broadcasts = BroadcastManager.getInstance(level);
-        MinecraftServer server = level.getServer();
-        for (TVBlockEntity tv : List.copyOf(tvs)) {
-            if (tv.isRemoved() || visited.contains(tv)) {
-                continue;
-            }
-            ChunkPos tvChunk = SableCompat.projectChunkOutOfSubLevel(level, tv.getBlockPos());
-            if (tvChunk == null || !isChunkInArea.test(tvChunk.x, tvChunk.z)) {
-                continue;
-            }
-            visited.add(tv);
-            Shown shown = findViewfinderShownBy(tv, broadcasts, server);
-            if (shown == null) {
-                continue;
-            }
-            // already sent to the player with its surroundings, through its view or a portal's (as Vista skips one in
-            // view); one on a ship is followed anyway, as Vista does from 6.0.5
-            if (!shown.onShip() && isCovered(baseLoaders, shown.viewfinder())) {
-                continue;
-            }
-            if (found.add(shown.viewfinder())) {
-                newlyFound.add(shown.viewfinder());
-            }
-        }
+    private record BaseLoaders(int tick, List<ChunkLoader> loaders) {
     }
 
-    /** A television's viewfinder, projected out of its ship if on one, and whether it is on a ship. */
-    private record Shown(GlobalPos viewfinder, boolean onShip) {
+    public static void init() {
+        VistaApi.registerExtraChunkView(new IPVistaCameras());
+        NeoForge.EVENT_BUS.addListener(PlayerTickEvent.Post.class, event -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                refresh(player);
+            }
+        });
     }
 
     /**
-     * Vista's {@code findViewFinderShownBy} (up to 6.0.4) and {@code findViewFinderToSend} (6.0.5, which also tells
-     * whether the viewfinder is on a ship) through Vista's public API, so every Vista from 6.0.0 works.
+     * Chunks IP sends the player through its own view and portals' (its base loaders), never through our viewfinder
+     * loaders: a viewfinder counted as seen through its own loader is dropped by Vista, which drops the loader, which
+     * makes it unseen again, every scan.
      */
-    private static @Nullable Shown findViewfinderShownBy(TVBlockEntity tv, BroadcastManager broadcasts, MinecraftServer server) {
-        UUID feedId = tv.getViewingFeedId();
-        if (feedId == null) {
-            return null;
-        }
-        IBroadcastLocation location = broadcasts.getFeedLocationById(feedId);
-        if (location == null) {
-            return null;
-        }
-        GlobalPos sendPos = location.getChunkSendPosition();
-        if (sendPos == null) {
-            return null;
-        }
-        ServerLevel level = server.getLevel(sendPos.dimension());
-        if (level == null) {
-            return new Shown(sendPos, false);
-        }
-        ChunkPos chunk = SableCompat.projectChunkOutOfSubLevel(level, sendPos.pos());
-        if (chunk == null) {
-            return null;
-        }
-        boolean onShip = location instanceof LevelBEBroadcastLocation blockEntity
-            && SableCompat.isOnSubLevel(level, blockEntity.globalPos().pos());
-        return new Shown(GlobalPos.of(sendPos.dimension(), chunk.getWorldPosition()), onShip);
+    @Override
+    public boolean canSeeChunk(ServerPlayer player, ResourceKey<Level> dimension, int x, int z) {
+        return isCovered(baseLoaders(player), dimension, x, z);
     }
 
-    private static boolean isCovered(List<ChunkLoader> loaders, GlobalPos pos) {
-        ChunkPos chunk = new ChunkPos(pos.pos());
+    @Override
+    public void onUnsentViewFindersChanged(ServerPlayer player, ImmutableSet<GlobalPos> viewFinders, int chunkRadius) {
+        Set<GlobalPos> viewfinders = new HashSet<>(viewFinders);
+        if (chunkRadius > 0) {
+            addThoseInPlayersDimension(player, viewfinders);
+        }
+        if (viewfinders.isEmpty() || chunkRadius <= 0) {
+            WATCHED.remove(player);
+        }
+        else {
+            WATCHED.put(player, new Watched(Set.copyOf(viewfinders), chunkRadius));
+        }
+        updateLoaders(player, viewfinders, chunkRadius);
+    }
+
+    /**
+     * The viewfinders in the player's own dimension that Vista would send through vanilla's tracking (inert under IP).
+     * Not in Vista's API: read from its per-player record, which Vista sets before it calls
+     * {@link #onUnsentViewFindersChanged}. If a later Vista renames it, only those viewfinders go unsent.
+     */
+    private static void addThoseInPlayersDimension(ServerPlayer player, Set<GlobalPos> viewfinders) {
+        try {
+            ResourceKey<Level> dimension = player.level().dimension();
+            for (GlobalPos viewfinder : VistaMod.EXTRA_VIEW_AREAS.getOrCreate(player).getWatchedViewFinders()) {
+                if (viewfinder.dimension() == dimension) {
+                    viewfinders.add(viewfinder);
+                }
+            }
+        }
+        catch (LinkageError e) {
+            if (!warnedNoWatchedRecord) {
+                warnedNoWatchedRecord = true;
+                LOGGER.warn("[IPR] Vista's watched viewfinders not found ({}): far viewfinders in the player's own "
+                    + "dimension are not sent", e.toString());
+            }
+        }
+    }
+
+    private static void refresh(ServerPlayer player) {
+        if ((player.serverLevel().getGameTime() + player.getId()) % REFRESH_INTERVAL != 0) {
+            return;
+        }
+        Watched watched = WATCHED.get(player);
+        if (watched != null) {
+            updateLoaders(player, watched.viewfinders(), watched.radius());
+        }
+    }
+
+    private static List<ChunkLoader> baseLoaders(ServerPlayer player) {
+        int tick = player.server.getTickCount();
+        BaseLoaders cached = BASE_LOADERS.get(player);
+        if (cached == null || cached.tick() != tick) {
+            List<ChunkLoader> loaders = new ArrayList<>();
+            ChunkVisibility.foreachBaseChunkLoaders(player, loaders::add);
+            cached = new BaseLoaders(tick, loaders);
+            BASE_LOADERS.put(player, cached);
+        }
+        return cached.loaders();
+    }
+
+    private static boolean isCovered(List<ChunkLoader> loaders, ResourceKey<Level> dimension, int x, int z) {
         for (ChunkLoader loader : loaders) {
-            if (loader.dimension() == pos.dimension()
-                && Math.max(Math.abs(loader.x() - chunk.x), Math.abs(loader.z() - chunk.z)) <= loader.radius()) {
+            if (loader.dimension() == dimension
+                && Math.max(Math.abs(loader.x() - x), Math.abs(loader.z() - z)) <= loader.radius()) {
                 return true;
             }
         }
         return false;
     }
 
-    /** After Vista's {@code refreshWatchedViewFinders}: the player's loaders follow the viewfinders it watches. */
-    public static void updateLoaders(ServerPlayer player, Set<GlobalPos> viewfinders, int radius) {
+    private static boolean isCovered(List<ChunkLoader> loaders, GlobalPos pos) {
+        ChunkPos chunk = new ChunkPos(pos.pos());
+        return isCovered(loaders, pos.dimension(), chunk.x, chunk.z);
+    }
+
+    /** The player's loaders follow the viewfinders Vista gave. */
+    private static void updateLoaders(ServerPlayer player, Set<GlobalPos> viewfinders, int radius) {
         Map<GlobalPos, ChunkLoader> mine = LOADERS.computeIfAbsent(player, p -> new HashMap<>());
 
         Set<GlobalPos> wanted = new HashSet<>();
@@ -209,15 +190,6 @@ public final class IPVistaCameras {
 
         if (mine.isEmpty()) {
             LOADERS.remove(player);
-        }
-    }
-
-    public static void removeLoaders(ServerPlayer player) {
-        Map<GlobalPos, ChunkLoader> mine = LOADERS.remove(player);
-        if (mine != null) {
-            for (ChunkLoader loader : mine.values()) {
-                ImmPtlChunkTracking.removePerPlayerAdditionalChunkLoader(player, loader);
-            }
         }
     }
 

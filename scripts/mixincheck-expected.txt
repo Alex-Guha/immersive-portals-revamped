@@ -30,9 +30,3 @@ imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NO
 # SodiumDynamicLights 1.0.x names the call sodiumdynamiclights$updateDynamicLight, 2.0 (which we compile against)
 # sodium_dynamic_lights$updateDynamicLight: one wrap with both targets, each version has one of them (require = 0)
 imm_ptl_render_tweaks.mixins.json  MixinSodiumDynamicLights_PerDimensionUpdate  AT TARGET NOT FOUND  toni.sodiumdynamiclights.DynamicLightSource#sodiumdynamiclights$updateDynamicLight
-
-# Vista 6.0.x's ScreenOcclusion (isScreenOutsideView, isScreenHiddenFrom), which 6.1.0 (which we compile against) merged
-# into OcclusionChecker#isOccluded: one mixin on both classes, each version has one of them (@Pseudo, require = 0)
-imm_ptl_render_tweaks.mixins.json  MixinVistaOcclusion_PortalViews  TARGET CLASS NOT FOUND  net.mehvahdjukaar.vista.client.renderer.ScreenOcclusion
-imm_ptl_render_tweaks.mixins.json  MixinVistaOcclusion_PortalViews  METHOD NOT FOUND  net.mehvahdjukaar.vista.client.renderer.OcclusionChecker#isScreenHiddenFrom
-imm_ptl_render_tweaks.mixins.json  MixinVistaOcclusion_PortalViews  METHOD NOT FOUND  net.mehvahdjukaar.vista.client.renderer.OcclusionChecker#isScreenOutsideView
