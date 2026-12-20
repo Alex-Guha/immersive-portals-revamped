@@ -340,7 +340,22 @@ public class ClientTeleportationManager {
             
             Vec3 newDelta = teleportation.newThisTickEyePos()
                 .subtract(teleportation.newLastTickEyePos());
-            
+            if (!teleportation.isDynamic()) {
+                // Immersive Portals Revamped: the checkpoint goes past the destination plane the way the eye went
+                // through the portal, not the way the player moved this tick. The check at the end of a tick compares
+                // eyes up to the start of the tick: a player who stepped back during it has a tick motion pointing
+                // back, which put the checkpoint behind the destination plane. The next trace then crossed the
+                // destination's other face, bounced between the two sides until the combo limit, and that left the
+                // player on the far face of the portal they never went through.
+                Vec3 crossingDelta = portal.transformPoint(teleportation.currentWorldEyePos())
+                    .subtract(portal.transformPoint(teleportation.lastWorldEyePos()));
+                if (crossingDelta.dot(newDelta) < 0) {
+                    LOGGER.info("[IPR] crossed {} while stepping back within the tick: the player returns through the destination portal",
+                        portal.getUUID());
+                }
+                newDelta = crossingDelta;
+            }
+
             lastPlayerEyePos = teleportation.teleportationCheckpoint()
                 .add(newDelta.scale(adjustment));
             
