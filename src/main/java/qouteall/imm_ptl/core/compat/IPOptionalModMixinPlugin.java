@@ -43,6 +43,7 @@ public class IPOptionalModMixinPlugin implements IMixinConfigPlugin {
         Map.entry("dev.qwxon.bitsntracks.", "bits_n_tracks"),
         Map.entry("toni.sodiumdynamiclights.", "sodiumdynamiclights|sodium_dynamic_lights"), // 1.0.x | 2.0
         Map.entry("top.leonx.dynlight.", "createdynlight"),
+        Map.entry("dev.lambdaurora.lambdynlights.", "lambdynlights"),
         Map.entry("net.createteleporters.", "createteleporters"),
         Map.entry("com.playsi.aero_cam_sync.", "aero_cam_sync"),
         Map.entry("com.euphoriapatches.euphoria_patcher.", "euphoria_patcher"),
