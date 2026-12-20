@@ -178,6 +178,18 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
+# Skein ticks dimensions truly in parallel. Ship crossings, straddling and the fused physics step reach into other
+# dimensions from one dimension's tick: Skein refuses such a request partway through, leaving a crossing half done, and
+# the fused step races the other dimensions' ticks (docs/lessons/project/mod-compat-runtime.md). Discouraged, not refused:
+# servers run it for speed, so players are warned at load and choose.
+[[dependencies.ip_aeronautics]]
+modId="skein"
+type="discouraged"
+reason="Skein ticks dimensions at the same time and can refuse part of a ship crossing from one dimension to another: ships can get stuck in a portal or be lost. Without Skein, ships cross portals normally."
+versionRange="*"
+ordering="NONE"
+side="BOTH"
+
 # Sable 64-bit Physics Patch loads its own build of Sable's physics library in place of Sable's, as we load ours
 # (IPPhysicsBackend). Only one library can run: with theirs, ours steps aside and ships can no longer straddle portals,
 # and their library has none of the functions our portal physics calls.
