@@ -261,7 +261,7 @@ dependencies {
     compileOnly "maven.modrinth:aero_cam_sync:UbgVQ0qd"         // Aeronautics Camera Sync 1.4.0
     compileOnly "maven.modrinth:create-sable-dynamic-lights:sKw2ERw2" // Create Dynamic Lights 2.3.1-sodium-sable
     compileOnly "maven.modrinth:lodestonelib:CohX6yP1"          // Lodestone 1.8.2
-    compileOnly "maven.modrinth:vista_tv:MwNhuimK"              // Vista 6.1.0: camera feeds from other dimensions and far away
+    compileOnly "maven.modrinth:vista_tv:5aCndswx"              // Vista 7.0.0 (its API): camera feeds from other dimensions and far away
     compileOnly "maven.modrinth:moonlight:RPo9xKin"             // Moonlight 3.9.6 (Vista's library)
     compileOnly "maven.modrinth:sound-physics-remastered:FzWntP3D" // Sound Physics Remastered 1.5.5 (NeoForge 1.21.1)
     compileOnly "maven.modrinth:mod-menu-neoforge-edition:NTKPm1J1" // Mod Menu (NeoForge Edition) 1.0.2

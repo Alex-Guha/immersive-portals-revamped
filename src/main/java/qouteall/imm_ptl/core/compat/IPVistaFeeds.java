@@ -57,8 +57,8 @@ public final class IPVistaFeeds {
     }
 
     /**
-     * Around Vista's whole feed render (its {@code doRender}), before Vista binds and clears the canvas: gives the
-     * canvas a stencil buffer when portal views will be drawn in it, which rebuilds its buffers.
+     * Around Vista's whole feed render ({@link IPVistaViewRenderer#wrapPassRenderer}), before Vista binds and clears
+     * the canvas: gives the canvas a stencil buffer when portal views will be drawn in it, which rebuilds its buffers.
      */
     public static void beginFeed(UUID feedId, RenderTarget canvas) {
         FEEDS.push(feedId);
@@ -72,8 +72,9 @@ public final class IPVistaFeeds {
     }
 
     /**
-     * Around Vista's {@code LevelRenderer.renderLevel} call for a feed, with the feed's camera, view rotation and
-     * projection. The canvas is {@code Minecraft.getMainRenderTarget()} by then.
+     * Around Vista's {@code LevelRenderer.renderLevel} call for a feed ({@link IPVistaViewRenderer#wrapLevelRenderer}),
+     * with the feed's camera, view rotation and projection. The canvas is {@code Minecraft.getMainRenderTarget()} by
+     * then.
      */
     public static void drawFeedLevel(Camera camera, Matrix4f view, Matrix4f projection, Runnable draw) {
         Minecraft mc = Minecraft.getInstance();
