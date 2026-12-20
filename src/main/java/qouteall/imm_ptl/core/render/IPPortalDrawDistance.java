@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 import net.neoforged.fml.ModList;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import qouteall.imm_ptl.core.compat.IPPortalShipSettings;
 import qouteall.imm_ptl.core.compat.dh_integration.IPDhLodOcclusionCapture;
 import qouteall.imm_ptl.core.compat.dh_integration.IPDhPortalView;
 import qouteall.imm_ptl.core.compat.iris_integration.IPIrisCompat;
@@ -57,8 +58,17 @@ public final class IPPortalDrawDistance {
         return PortalRendering.getPortalLayer() == 0 && !IPViewGuard.nearbyOnly();
     }
 
-    /** The distance (blocks) beyond which {@code portal} is not rendered. */
+    /**
+     * The distance (blocks) beyond which {@code portal} is not rendered: the player's own limit, or the portal's own
+     * range when its mod set a shorter one ({@code IPPortalSettingsAPI.setDrawRange}).
+     */
     public static double viewRange(Portal portal) {
+        double own = IPPortalShipSettings.of(portal).drawRange();
+        double limit = playerRange(portal);
+        return own > 0 ? Math.min(own, limit) : limit;
+    }
+
+    private static double playerRange(Portal portal) {
         double range = PortalRenderer.getRenderRange();
         int chunks = IPConfig.getConfig().portalDrawDistance;
         if (chunks <= 0) {

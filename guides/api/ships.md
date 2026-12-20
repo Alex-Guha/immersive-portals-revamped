@@ -41,8 +41,9 @@ Settings of your portal, saved with it:
 - `setShips`, a [`ShipUse`](../../src/main/java/iprevamped/api/ShipUse.java): `ALLOW`, `REFUSE` (ships can rest half through but not cross) or `IGNORE` (they pass as if it weren't there).
 - `setRim`: the invisible frame of portals in open air, `AUTO`, `ALWAYS` or `NEVER`.
 - `setMountable(false)`: the portal stays off ships when the blocks under it are assembled.
+- `setDrawRange(blocks)`: how far away this portal shows its far side, if less than the player's own limit ([Rendering](rendering.md)). Unlike the others it is set on the one portal, not its whole cluster.
 
-Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}`.
+Commands can set the same: `/portal set_portal_nbt {immersive_portals_revamped:{ships:"refuse"}}` (`drawRange:500.0` for the range).
 
 ## [`IPShipPortalsAPI`](../../src/main/java/iprevamped/api/IPShipPortalsAPI.java) (server and client)
 

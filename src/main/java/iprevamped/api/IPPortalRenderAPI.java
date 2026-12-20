@@ -51,7 +51,8 @@ public final class IPPortalRenderAPI {
     /**
      * @return how far from the camera {@code portal} is drawn in the player's view [blocks]: past it the portal shows
      * nothing of its far side (the player's render distance for most portals, the portal draw distance option when
-     * set; further for a dimension stack's floor and ceiling with LODs)
+     * set; further for a dimension stack's floor and ceiling with LODs; shortened by the portal's own range when its
+     * mod set one, {@link IPPortalSettingsAPI#setDrawRange})
      */
     public static double drawRange(final Portal portal) {
         return IPPortalRenderAPIImpl.drawRange(portal);
