@@ -18,7 +18,7 @@ import java.util.Set;
  */
 public final class IPSableBackendVersion {
     /** Sable versions whose {@code Rapier3D} natives ours match, member for member. */
-    public static final Set<String> SUPPORTED = Set.of("2.0.6");
+    public static final Set<String> SUPPORTED = Set.of("2.0.6", "2.0.7");
 
     private IPSableBackendVersion() {
     }
