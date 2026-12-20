@@ -19,6 +19,7 @@
     "MixinLivingHorizonsFrameMatrices_MainViewOnly",
     "MixinLivingHorizonsShadowCasters_MainViewOnly",
     "MixinSodiumDynamicLights_PerDimensionUpdate",
+    "MixinLambDynLightsLevelTick_PlayerWorldOnly",
     "MixinSodiumDynamicLights_StraddleLights",
     "MixinCreateDynLights_PortalBlocks",
     "MixinEuphoriaDimensionRefresh_NoRebuild",
