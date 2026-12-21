@@ -30,3 +30,6 @@ imm_ptl_create_compat.mixins.json  MixinSableTrackBlockEntity_Portals  METHOD NO
 # SodiumDynamicLights 1.0.x names the call sodiumdynamiclights$updateDynamicLight, 2.0 (which we compile against)
 # sodium_dynamic_lights$updateDynamicLight: one wrap with both targets, each version has one of them (require = 0)
 imm_ptl_render_tweaks.mixins.json  MixinSodiumDynamicLights_PerDimensionUpdate  AT TARGET NOT FOUND  toni.sodiumdynamiclights.DynamicLightSource#sodiumdynamiclights$updateDynamicLight
+
+# RenderScale's render hook is on CommonClass up to 1.3.x and on RenderScale since 1.4: one mixin targets both (@Pseudo)
+imm_ptl_render_tweaks.mixins.json  MixinRenderScale_OneCanvasPerFrame  TARGET CLASS NOT FOUND  dev.zelo.renderscale.CommonClass

@@ -13,13 +13,16 @@
 # Mods that hook Sable's physics (its Rapier classes, its physics loop), which runs on our library and our fused step:
 # check.sh has nothing to check there; run the headless physics tests with them loaded.
 watch create-cosmonatics ra9FEsE4 26.12.310
-watch create-aeronautics-gadgets-and-gizmos Bnneh4R7 2.2.3
+watch create-aeronautics-gadgets-and-gizmos w3qG0M47 2.2.4
 # Mods we hook by name whose jars are too large to pin in build.gradle (about 100 MB each, for one mixin each):
 # check the mixin's target with javap in the new jar.
 watch physicsmod J2nDhjf2 3.0.37
 watch spectrum SFAcr6AP 1.13.1-1.21.1-neo
 
-# Create: Simurail and Create: Teleporters hooked our internals up to Simurail 0.1.7 and Create Teleporters 3.0.2, which
-# 3.x marks discouraged (neoforge.mods.toml): Simurail's portal support is keyed on the mod id 2.x had, so it is off here,
-# and Create Teleporters' mixins and reflection key on 2.x's class names (compat.ship_portals, since moved), so they are
-# skipped. Their versions made for 3.x come back here once released.
+# Create: Teleporters hooked our internals up to 3.0.2, which 3.x marks discouraged (neoforge.mods.toml): its mixins and
+# reflection key on 2.x's class names (compat.ship_portals, since moved), so they are skipped. Its version made for 3.x
+# comes back here once released.
+
+# Create: Simurail (github.com/Crystaelix/Create-Simurail): from 0.1.8 its 3.x support runs on our API; its 2.x mixins
+# (defaultRequire 1) arm only on 2.x's mod id
+mod create-simurail Vvqn2Qyr 0.1.10+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
