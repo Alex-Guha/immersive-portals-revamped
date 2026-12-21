@@ -263,6 +263,8 @@ public class MyGameRenderer {
         
         // Immersive Aeronautics: a frustum captured with F3+U culls this pass from the captured camera (IPFrustumCapture)
         IPFrustumCapture.beginPass(worldRenderer);
+        // Immersive Aeronautics: the view gets the main view's Aileron camera roll
+        qouteall.imm_ptl.core.compat.IPAileronCompat.beforeView(newCamera, oldCamera);
         //invoke rendering
         invokeWrapper.accept(() -> {
             client.getProfiler().push("render_portal_content");
