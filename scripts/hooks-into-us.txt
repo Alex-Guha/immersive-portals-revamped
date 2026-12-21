@@ -13,7 +13,7 @@
 # Mods that hook Sable's physics (its Rapier classes, its physics loop), which runs on our library and our fused step:
 # check.sh has nothing to check there; run the headless physics tests with them loaded.
 watch create-cosmonatics ra9FEsE4 26.12.310
-watch create-aeronautics-gadgets-and-gizmos Bnneh4R7 2.2.3
+watch create-aeronautics-gadgets-and-gizmos w3qG0M47 2.2.4
 # Mods we hook by name whose jars are too large to pin in build.gradle (about 100 MB each, for one mixin each):
 # check the mixin's target with javap in the new jar.
 watch physicsmod J2nDhjf2 3.0.37
@@ -21,7 +21,7 @@ watch spectrum SFAcr6AP 1.13.1-1.21.1-neo
 
 # Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
 # its Session's fields and IPStraddleRender
-mod create-simurail gYZdASgn 0.1.7+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
+mod create-simurail Vvqn2Qyr 0.1.10+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
 
 # Create: Teleporters: required @Pseudo mixins into IPShipPortals and IPShipPortalAnchors, and the members its
 # AeronauticsPortalIntegration reaches by reflection, listed below
