@@ -28,12 +28,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build.gradle"
 HOOKS = ROOT / "scripts" / "hooks-into-us.txt"
 LOADER, GAME = "neoforge", "1.21.1"
+STABILITY = {"alpha": 0, "beta": 1, "release": 2}  # Modrinth's version types
 NOTES = {
     "sable": "Our physics library is matched to exact Sable versions (IPSableBackendVersion): with a new Sable, ships "
              "fall back to stock physics until its Rust changes are merged into natives/.",
     "create": "Create bundles Flywheel and Ponder: their hooks are checked with it.",
-    "sodium": "Sodium 0.8.14 refuses Veil below 4.3.3, and Sable 2.0.6 bundles Veil 4.3.2: keep the pin at the newest "
-              "Sodium that loads beside the Sable we support (its mods.toml, [[dependencies.sodium]] veil).",
+    "sodium": "Players on Sable 2.0.6 (Veil 4.3.2) run Sodium 0.8.13 or older: Sodium 0.8.14 renamed its quad and vertex "
+              "API and refuses older Veil. Our compat must keep running on both, so a bump that changes our bytecode "
+              "needs a look at the old Sodium too.",
     "create-pocket-sized": "Create: Pocket Sized needs Pym (a mod of its own since Pym 0.8), which most of our hooks reach: "
                            "bump the two together when Pocket's mods.toml asks for a newer Pym. A newer Pocket may need a "
                            "newer Create Aeronautics than the one we test with.",
@@ -117,6 +119,11 @@ def find(current=None):
         if not versions:
             continue
         mine = next((v for v in versions if pinned in (v["id"], v["version_number"])), None)
+        if mine:
+            # only versions as stable as the pin: a release pin is not offered alphas, which some mods delete once the
+            # next one is out, so they could not be pinned anyway
+            versions = [v for v in versions if v["id"] == mine["id"]
+                        or STABILITY.get(v["version_type"], 0) >= STABILITY.get(mine["version_type"], 0)]
         newest = versions[0]
         if mine and (newest["id"] == mine["id"] or newest["date_published"] <= mine["date_published"]):
             if current is not None:
