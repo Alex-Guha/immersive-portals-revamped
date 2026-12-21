@@ -203,6 +203,9 @@ public class TransformationManager {
                 finalPitch = -90 + (-90 - finalPitch);
             }
             
+            // Immersive Aeronautics: Aileron's eased yaw turns with the player
+            qouteall.imm_ptl.core.compat.IPAileronCompat.onPlayerTurned(finalYaw - player.getYRot());
+            
             player.setYRot(finalYaw);
             player.setXRot(finalPitch);
             

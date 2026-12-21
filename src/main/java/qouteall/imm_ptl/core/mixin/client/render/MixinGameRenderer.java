@@ -90,6 +90,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         // Note do not use delta tick. use partial tick.
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
         RenderStates.updatePreRenderInfo(partialTick);
+        // Immersive Aeronautics: Aileron's eased speed eases once per frame, not once per portal view
+        qouteall.imm_ptl.core.compat.IPAileronCompat.beforeFrame();
         StableClientTimer.update(
             minecraft.level.getGameTime(), partialTick
         );
