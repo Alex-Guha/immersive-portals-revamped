@@ -12,7 +12,7 @@
 # is bumped).
 # Mods that hook Sable's physics (its Rapier classes, its physics loop), which runs on our library and our fused step:
 # check.sh has nothing to check there; run the headless physics tests with them loaded.
-watch create-cosmonatics ra9FEsE4 26.12.310
+watch create-cosmonautics ra9FEsE4 26.12.310
 watch create-aeronautics-gadgets-and-gizmos w3qG0M47 2.2.4
 # Mods we hook by name whose jars are too large to pin in build.gradle (about 100 MB each, for one mixin each):
 # check the mixin's target with javap in the new jar.

@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -106,16 +107,24 @@ def find_curseforge(project, pinned, where, current=None):
             "date": newest["uploaded_at"][:10]}
 
 
-def find(current=None):
-    """the newer releases; every pin with nothing newer is added to current, if given, as (project, where, version)"""
+def find(current, missing):
+    """the newer releases; every pin with nothing newer is added to current as (project, where, version), and every pin
+    whose project is not found (renamed or removed) to missing as (project, where, pinned, HTTP status)"""
     updates = []
     for project, pinned, where in pins():
-        if where.endswith("(CurseForge)"):
-            update = find_curseforge(project, pinned, where, current)
-            if update:
-                updates.append(update)
+        try:
+            if where.endswith("(CurseForge)"):
+                update = find_curseforge(project, pinned, where, current)
+                if update:
+                    updates.append(update)
+                continue
+            versions = api(f"project/{project}/version", loaders=[LOADER], game_versions=[GAME])
+        except urllib.error.HTTPError as error:
+            # api.cfwidget.com answers 500, not 404, for a project it does not know
+            if error.code != 404 and not (error.code == 500 and where.endswith("(CurseForge)")):
+                raise
+            missing.append((project, where, pinned, error.code))
             continue
-        versions = api(f"project/{project}/version", loaders=[LOADER], game_versions=[GAME])
         if not versions:
             continue
         mine = next((v for v in versions if pinned in (v["id"], v["version_number"])), None)
@@ -181,7 +190,23 @@ def try_update(update):
             backup.rename(deps)
 
 
-def report(updates, results, current):
+def report(updates, results, current, missing):
+    lines = []
+    if missing:
+        lines += ["These projects were not found, so they were not checked: renamed or removed (for CurseForge, a 500 may "
+                  "also be an outage of api.cfwidget.com). For a renamed one, put its new address in the file named.", ""]
+        lines += [f"- {project}, pinned at `{pinned}` ({where}): HTTP {status}" for project, where, pinned, status in missing]
+        lines += [""]
+    if updates:
+        lines += report_updates(updates, results)
+    lines += ["", f"<details><summary>{len(current)} other pins are current</summary>", "",
+              "Watched, with nothing newer for NeoForge 1.21.1:", ""]
+    lines += [f"- {project} {version} ({where})" for project, where, version in sorted(current)]
+    lines += ["</details>"]
+    return "\n".join(lines) + "\n"
+
+
+def report_updates(updates, results):
     lines = ["The twice-weekly dependency check found newer NeoForge 1.21.1 releases on Modrinth or CurseForge of mods we build against or "
              "that hook into us. Our jar was built against each one alone and its hooks were checked "
              "(`scripts/check.sh --only mixins,hooks`). Nothing was changed in the repository.", "",
@@ -201,26 +226,24 @@ def report(updates, results, current):
         if note:
             lines += [note, ""]
         lines += ["```", "\n\n".join(log)[-20000:], "```", "</details>"]
-    lines += ["", f"<details><summary>{len(current)} other pins are current</summary>", "",
-              "Watched, with nothing newer for NeoForge 1.21.1:", ""]
-    lines += [f"- {project} {version} ({where})" for project, where, version in sorted(current)]
-    lines += ["</details>"]
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "find":
-        current = []
-        for update in find(current):
+        current, missing = [], []
+        for update in find(current, missing):
             print(f"{update['project']}: {update['pinned_number']} -> {update['number']} ({update['type']}, "
                   f"{update['date']}, {update['id']}) in {update['where']}")
+        for project, where, pinned, status in missing:
+            print(f"{project}: not found (HTTP {status}), pinned at {pinned} in {where}")
         print(f"{len(current)} other pins current")
     elif command == "run" and len(sys.argv) == 3:
         if (ROOT / "deps").is_symlink():
             sys.exit("deps/ is a link (a worktree shares it): run this in a clone of its own")
-        current = []
-        updates = find(current)
+        current, missing = [], []
+        updates = find(current, missing)
         results = []
         for update in updates:
             print(f"== {update['project']} {update['number']}", flush=True)
@@ -231,11 +254,11 @@ def main():
             results.append(try_update(update))
             print("built" if results[-1][0] else "build failed", "/", "checks pass" if results[-1][1] else "checks fail")
         out = pathlib.Path(sys.argv[2])
-        if updates:
-            out.write_text(report(updates, results, current))
+        if updates or missing:
+            out.write_text(report(updates, results, current, missing))
         elif out.exists():
             out.unlink()
-        print(f"{len(updates)} update(s)")
+        print(f"{len(updates)} update(s), {len(missing)} not found")
     else:
         sys.exit(__doc__)
 
