@@ -14,6 +14,7 @@ import de.nick1st.imm_ptl.events.ServerPortalTickEvent;
 import de.nick1st.imm_ptl.events.WritePortalDataEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -161,6 +162,37 @@ public class PortalExtension {
         else {
             updateClusterStatusServer(portal);
         }
+    }
+    
+    /**
+     * Immersive Aeronautics: server only. Links the portals of {@code portal}'s cluster that are loaded, by their saved
+     * ids, without waiting for its entity tick: a portal in chunks that tick blocks but not entities (just loaded, or
+     * at the edge of the simulation distance) has no links until then, while a ship carrying it already moves.
+     * It drops no id: only the tick can tell that a portal is gone.
+     */
+    public void findLoadedLinks(Portal portal) {
+        if (!bindCluster || portal instanceof Mirror) {
+            return;
+        }
+        if (isMissing(flippedPortal, flippedPortalId)) {
+            flippedPortal = findLoaded(portal, portal.level(), flippedPortalId, flippedPortal);
+        }
+        if (isMissing(reversePortal, reversePortalId)) {
+            reversePortal = findLoaded(portal, portal.getDestWorld(), reversePortalId, reversePortal);
+        }
+        if (isMissing(parallelPortal, parallelPortalId)) {
+            parallelPortal = findLoaded(portal, portal.getDestWorld(), parallelPortalId, parallelPortal);
+        }
+    }
+    
+    private static boolean isMissing(@Nullable Portal linked, @Nullable UUID id) {
+        return id != null && (linked == null || linked.isRemoved());
+    }
+    
+    @Nullable
+    private static Portal findLoaded(Portal portal, @Nullable Level world, UUID id, @Nullable Portal otherwise) {
+        return world != null && ((IEWorld) world).portal_getEntityLookup().get(id) instanceof Portal p && p != portal
+            ? p : otherwise;
     }
     
     private void updateClusterStatusServer(Portal portal) {

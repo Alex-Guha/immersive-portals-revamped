@@ -3,6 +3,7 @@
  */
 package qouteall.imm_ptl.core.compat.ship_portals;
 
+import qouteall.imm_ptl.core.collision.IPPortalIndex;
 import qouteall.imm_ptl.core.compat.IPSavedNames;
 import qouteall.imm_ptl.core.compat.sable_straddle.IPShipScale;
 import com.mojang.logging.LogUtils;
@@ -159,7 +160,7 @@ public final class IPShipPortalAnchors {
         TO_SHATTER.clear();
     }
 
-    /** End of a server tick: moves far ends whose holder did not tick, shatters what was scheduled. */
+    /** End of a server tick: moves mounted portals whose holder did not tick, shatters what was scheduled. */
     public static void tick(final MinecraftServer server) {
         finishBrokenLinks(server);
         tickUntickedHolders(server);
@@ -223,17 +224,34 @@ public final class IPShipPortalAnchors {
 
     private static final boolean[] SIDES = {true, false};
 
+    /** Also true for a portal framed on a ship while its cluster's holder, at the other end, is not loaded. */
     public static boolean isShipMounted(final Portal portal) {
-        return IPShipPortals.isShipMounted(portal);
+        return IPShipPortals.isShipMounted(portal) || plotAnchor(portal) != null;
     }
 
     /**
      * True for the portals of a cluster mounted on {@code ship} that are in its level: a carrier never goes through its
-     * own portal, at either end.
+     * own portal, at either end. While the holder, at the other end, is not loaded, the frame says whose portal it is
+     * (a portal without a frame is then not known to be carried).
      */
     public static boolean isCarriedBy(final Portal portal, final SubLevel ship) {
+        if (portal.level() != ship.getLevel()) {
+            return false;
+        }
         final Portal holder = portal.getAnimationHolder();
-        return holder != null && portal.level() == ship.getLevel() && carries(holder, ship.getUniqueId());
+        if (holder != null) {
+            return carries(holder, ship.getUniqueId());
+        }
+        final BlockPos anchor = plotAnchor(portal);
+        return anchor != null && Sable.HELPER.getContaining(portal.level(), anchor) == ship;
+    }
+
+    /** A block of {@code portal}'s frame shape when it is in a ship's plot, or null (no frame, or one in the world). */
+    @Nullable
+    private static BlockPos plotAnchor(final Portal portal) {
+        return portal instanceof final BreakablePortalEntity breakable && breakable.blockPortalShape != null
+                && IPSableCompatHelper.isPlotSpacePosition(breakable.blockPortalShape.anchor.getX(), breakable.blockPortalShape.anchor.getZ())
+                ? breakable.blockPortalShape.anchor : null;
     }
 
     /** @return the ships carrying {@code portal}'s cluster, at either end, loaded or not; empty for a portal not mounted */
@@ -713,18 +731,24 @@ public final class IPShipPortalAnchors {
     }
 
     /**
-     * End of the server tick: a holder with its far end on a ship moves that end, so it must update even when its own
-     * entity did not tick (a player at the far end, nobody near the holder: IP keeps its chunks loaded for the view,
-     * but they need not tick entities). Its animation runs here once, still in this tick, so it never runs twice.
+     * End of the server tick: a mounted portal follows its ship even when its holder's entity did not tick. Sable moves
+     * ships in chunks that tick blocks, entities tick in fewer (the edge of the simulation distance, chunks still
+     * loading), and a holder with its far end on a ship may be loaded only for the view from there. A portal left where
+     * it was is swept through by its own ship. The animation runs here once, still in this tick, so it never runs twice.
      * The far end then lags its ship by a tick on the server while entities there tick.
      */
     private static void tickUntickedHolders(final MinecraftServer server) {
         for (final Portal holder : new ArrayList<>(HOLDERS.values())) {
-            if (holder.isRemoved() || TICKED.contains(holder.getUUID()) || driverOf(holder, false) == null
-                    || mergeHolders(holder) != holder) {
+            if (holder.isRemoved() || TICKED.contains(holder.getUUID())
+                    || (driverOf(holder, false) == null && loadedCarrier(driverOf(holder)) == null)) {
+                continue;
+            }
+            PortalExtension.get(holder).findLoadedLinks(holder);
+            if (mergeHolders(holder) != holder) {
                 continue;
             }
             holder.animation.tick(holder);
+            PortalExtension.forClusterPortals(holder, IPPortalIndex::onPortalTick);
             check(holder, server.getTickCount());
         }
         TICKED.clear();

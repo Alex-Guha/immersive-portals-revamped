@@ -1932,6 +1932,11 @@ public class Portal extends Entity implements
         
         PortalExtension portalExtension = PortalExtension.get(this);
         
+        // Immersive Aeronautics: a portal whose entity has not ticked yet has no links
+        if (!level().isClientSide()) {
+            portalExtension.findLoadedLinks(this);
+        }
+        
         if (portalExtension.flippedPortal != null) {
             if (portalExtension.flippedPortal.animation.hasAnimationDriver()) {
                 return portalExtension.flippedPortal;
