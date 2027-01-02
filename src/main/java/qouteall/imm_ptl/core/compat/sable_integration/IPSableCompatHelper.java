@@ -12,18 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import qouteall.imm_ptl.core.chunk_loading.ImmPtlChunkTracking;
-import qouteall.imm_ptl.core.mixin.common.chunk_sync.IPChunkMapAccessor;
 
 /**
  * Sable packet-routing helpers wired into IP's packet redirection.
  * <p>
- * {@link #getPlayersMerged} widens IP's {@code ChunkMap.getPlayers} override so mods that use it to pick
+ * {@link #getPlayersMerged} widens IP's {@code ChunkMap.getPlayers} answer so mods that use it to pick
  * packet recipients (Sable) also see vanilla-tracked players. {@link #isDimensionAgnosticPacket} exempts
  * {@code sable}/{@code sable_*}/{@code veil}/{@code ragdoll_reactions} custom payloads from IP's
  * dimension-redirect wrapper unless {@link IPSablePortalSync#isForceRedirect()} is set.
@@ -63,17 +61,17 @@ public final class IPSableCompatHelper {
             || qouteall.imm_ptl.core.compat.sable_straddle.IPSeatProxies.isProxy(vehicle));
     }
 
-    public static List<ServerPlayer> getPlayersMerged(ChunkMap chunkMap, ServerLevel level, ChunkPos pos, boolean boundaryOnly) {
+    /** @param tracked vanilla's answer: the players tracking the chunk without IP */
+    public static List<ServerPlayer> getPlayersMerged(List<ServerPlayer> tracked, ServerLevel level, ChunkPos pos, boolean boundaryOnly) {
         List<ServerPlayer> ipPlayers = ImmPtlChunkTracking.getPlayersViewingChunk(level.dimension(), pos.x, pos.z, boundaryOnly);
         if (boundaryOnly) {
             return ipPlayers;
         }
 
-        IPChunkMapAccessor accessor = (IPChunkMapAccessor) chunkMap;
         ArrayList<ServerPlayer> merged = null;
 
-        for (ServerPlayer player : accessor.ip_getPlayerMap().getAllPlayers()) {
-            if (accessor.ip_isChunkTracked(player, pos.x, pos.z) && !ipPlayers.contains(player)) {
+        for (ServerPlayer player : tracked) {
+            if (!ipPlayers.contains(player)) {
                 if (merged == null) {
                     merged = new ArrayList<>(ipPlayers);
                 }

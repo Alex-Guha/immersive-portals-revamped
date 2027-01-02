@@ -7,7 +7,6 @@
  */
 package qouteall.imm_ptl.core.mixin.common.other_sync;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -18,13 +17,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -108,41 +103,5 @@ public class MixinPlayerList {
         newPlayer.restoreFrom(that, keepEverything);
         
         newPlayer.connection.player = newPlayer;
-    }
-    
-    /**
-     * @author qoutall
-     * mostly for sound events
-     * @reason make incompat fail fast
-     */
-    @Overwrite
-    public void broadcast(
-        @Nullable Player excludingPlayer,
-        double x, double y, double z, double distance,
-        ResourceKey<Level> dimension, Packet<?> packet
-    ) {
-        ChunkPos chunkPos = new ChunkPos(BlockPos.containing(new Vec3(x, y, z)));
-        
-        var recs =
-            ImmPtlChunkTracking.getWatchRecordForChunk(dimension, chunkPos.x, chunkPos.z);
-        
-        if (recs == null) {
-            return;
-        }
-        
-        for (ImmPtlChunkTracking.PlayerWatchRecord rec : recs.values()) {
-            if (rec.isLoadedToPlayer && rec.player != excludingPlayer) {
-                if (ImmPtlChunkTracking.isPlayerWatchingChunkWithinRadius(
-                    rec.player, dimension, chunkPos.x, chunkPos.z, (int) distance + 16
-                )) {
-                    rec.player.connection.send(
-                        PacketRedirection.createRedirectedMessage(
-                            rec.player.getServer(),
-                            dimension, (Packet<ClientGamePacketListener>) packet
-                        )
-                    );
-                }
-            }
-        }
     }
 }

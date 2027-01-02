@@ -7,17 +7,16 @@
  */
 package qouteall.imm_ptl.core.compat.mixin.sodium;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.SortedRenderLists;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.compat.sodium_compatibility.IESodiumRenderRegion;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
@@ -25,14 +24,10 @@ import qouteall.q_misc_util.Helper;
 
 @Mixin(value = RenderRegion.class, remap = false)
 public class MixinSodiumRenderRegion implements IESodiumRenderRegion {
-    @Shadow
-    @Final
-    private ChunkRenderList renderList;
-    
     @Unique
     private @Nullable ObjectArrayList<ChunkRenderList> chunkRenderListsForPortalRendering = null;
     
-    /** Immersive Aeronautics: the portal layers' lists for Iris's shadow pass. See {@link #getRenderList()}. */
+    /** Immersive Aeronautics: the portal layers' lists for Iris's shadow pass. See {@link #ip_layerRenderList}. */
     @Unique
     private @Nullable ObjectArrayList<ChunkRenderList> ip_shadowListsForPortalRendering = null;
     
@@ -51,8 +46,7 @@ public class MixinSodiumRenderRegion implements IESodiumRenderRegion {
     }
     
     /**
-     * @author qouteall
-     * @reason With ImmPtl, the world rendering process is as follows:
+     * With ImmPtl, the world rendering process is as follows:
      * 1. render solid things
      * 2. render portal recursively (will increase frame counter)
      * 3. render transparent things
@@ -61,11 +55,13 @@ public class MixinSodiumRenderRegion implements IESodiumRenderRegion {
      * {@link SortedRenderLists.Builder#add(RenderSection)} it will reset the ChunkRenderList,
      * which makes upcoming transparent block rendering in outer world to break.
      * So use separate ChunkRenderList for each portal rendering layer.
+     * Immersive Aeronautics: changes the answer instead of overwriting the method, so other mods' injectors into it find
+     * their targets.
      */
-    @Overwrite
-    public ChunkRenderList getRenderList() {
+    @ModifyReturnValue(method = "getRenderList", at = @At("RETURN"))
+    private ChunkRenderList ip_layerRenderList(ChunkRenderList original) {
         if (!PortalRendering.isRendering()) {
-            return renderList;
+            return original;
         }
         
         RenderRegion this_ = (RenderRegion) (Object) this;

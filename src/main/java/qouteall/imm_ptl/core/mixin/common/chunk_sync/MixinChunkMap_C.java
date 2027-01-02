@@ -12,10 +12,8 @@ package qouteall.imm_ptl.core.mixin.common.chunk_sync;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -66,6 +64,9 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
     
     /**
      * packets will be sent on {@link PlayerChunkLoading}
+     * Immersive Aeronautics: this keeps every player's vanilla tracking view empty, so {@code onChunkReadyToSend} sends
+     * nothing by itself and needs no hook of ours (an overwrite of it crashed mods with required injectors there, such
+     * as Steam 'n' Rails).
      */
     @Inject(
         method = "applyChunkTrackingView",
@@ -78,15 +79,6 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
         ci.cancel();
     }
     
-    /**
-     * @author qouteall
-     * @reason
-     */
-    @Overwrite
-    private void onChunkReadyToSend(LevelChunk chunk) {
-        ImmPtlChunkTracking.onChunkProvidedDeferred(chunk);
-    }
-
     /**
      * Immersive Aeronautics: answers from IP's own chunk tracking. With {@link #onUpdateChunkTracking} cancelled, a
      * player's vanilla tracking view stays empty, so this answered false for every chunk. Vanilla's own callers are
@@ -103,12 +95,13 @@ public abstract class MixinChunkMap_C implements IEChunkMap {
     }
 
     /**
-     * @author Nick1st
-     * @reason otherwise, an empty list will always be returned here
+     * Otherwise the list is always empty (by Nick1st).
+     * Immersive Aeronautics: merges IP's viewers with the vanilla-tracked players (Sable uses this). Changes vanilla's
+     * answer instead of overwriting the method, so other mods' injectors into it find their targets. Sable's answer for
+     * plot chunks is returned from HEAD and does not pass through here.
      */
-    @Overwrite
-    public List<ServerPlayer> getPlayers(ChunkPos pos, boolean boundaryOnly) {
-        // Immersive Aeronautics: merge IP's viewers with vanilla-tracked players (Sable uses this)
-        return IPSableCompatHelper.getPlayersMerged((ChunkMap) (Object) this, level, pos, boundaryOnly);
+    @ModifyReturnValue(method = "getPlayers", at = @At("RETURN"))
+    private List<ServerPlayer> ip_getPlayers(List<ServerPlayer> original, ChunkPos pos, boolean boundaryOnly) {
+        return IPSableCompatHelper.getPlayersMerged(original, level, pos, boundaryOnly);
     }
 }

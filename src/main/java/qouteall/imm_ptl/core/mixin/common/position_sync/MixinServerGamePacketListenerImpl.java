@@ -8,6 +8,7 @@
 package qouteall.imm_ptl.core.mixin.common.position_sync;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -30,7 +31,6 @@ import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,7 +43,6 @@ import qouteall.imm_ptl.core.ducks.IEPlayerMoveC2SPacket;
 import qouteall.imm_ptl.core.ducks.IEPlayerPositionLookS2CPacket;
 import qouteall.imm_ptl.core.ducks.IEServerPlayNetworkHandler;
 import qouteall.imm_ptl.core.mc_utils.ServerTaskList;
-import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
 import qouteall.imm_ptl.core.platform_specific.IPConfig;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 import qouteall.q_misc_util.my_util.CountDownInt;
@@ -56,12 +55,6 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
     public ServerPlayer player;
     @Shadow
     private Vec3 awaitingPositionFromClient;
-    @Shadow
-    private int awaitingTeleport;
-    @Shadow
-    private int awaitingTeleportTime;
-    @Shadow
-    private int tickCount;
     
     @Shadow
     private double vehicleLastGoodX;
@@ -180,14 +173,16 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
     }
     
     /**
-     * @reason make PlayerPositionLookS2CPacket contain dimension data and do some special handling
-     * @author qouteall
+     * Immersive Aeronautics: around vanilla's method instead of an overwrite of it, so other mods' injectors into it find
+     * their targets. This part does what comes before vanilla's own work,
+     * {@link MixinServerGamePacketListenerImpl_TeleportDimension} the rest.
      */
-    @Overwrite
-    @IPVanillaCopy
-    public void teleport(
+    @Inject(
+        method = "teleport(DDDFFLjava/util/Set;)V", at = @At("HEAD"), cancellable = true
+    )
+    private void ip_beforeTeleport(
         double x, double y, double z, float yaw, float pitch,
-        Set<RelativeMovement> relativeAttrs
+        Set<RelativeMovement> relativeAttrs, CallbackInfo ci
     ) {
         // it may request teleport while this.player is marked removed during respawn
         
@@ -196,6 +191,7 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
                 "[ImmPtl] Tries to send player pos packet to a removed player {}",
                 player, new Throwable()
             );
+            ci.cancel();
             return;
         }
         
@@ -206,29 +202,7 @@ public abstract class MixinServerGamePacketListenerImpl implements IEServerPlayN
             );
         }
         
-        double xBase = relativeAttrs.contains(RelativeMovement.X) ? this.player.getX() : 0.0;
-        double yBase = relativeAttrs.contains(RelativeMovement.Y) ? this.player.getY() : 0.0;
-        double zBase = relativeAttrs.contains(RelativeMovement.Z) ? this.player.getZ() : 0.0;
-        float yRotBase = relativeAttrs.contains(RelativeMovement.Y_ROT) ? this.player.getYRot() : 0.0f;
-        float xRotBase = relativeAttrs.contains(RelativeMovement.X_ROT) ? this.player.getXRot() : 0.0f;
-        
-        this.awaitingPositionFromClient = new Vec3(x, y, z);
         this.ip_dimOfAwaitingPosition = player.level().dimension();
-        if (++this.awaitingTeleport == Integer.MAX_VALUE) {
-            this.awaitingTeleport = 0;
-        }
-        
-        this.awaitingTeleportTime = this.tickCount;
-        this.player.absMoveTo(x, y, z, yaw, pitch);
-        ClientboundPlayerPositionPacket lookPacket = new ClientboundPlayerPositionPacket(
-            x - xBase, y - yBase, z - zBase,
-            yaw - yRotBase, pitch - xRotBase,
-            relativeAttrs, this.awaitingTeleport
-        );
-        
-        ((IEPlayerPositionLookS2CPacket) lookPacket).ip_setPlayerDimension(player.level().dimension());
-        
-        this.player.connection.send(lookPacket);
     }
     
     @Inject(
