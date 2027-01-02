@@ -158,13 +158,7 @@ public final class IPVoxyIrisPipelines {
             }
             LOGGER.info("[IPVoxy] Rebuilding Voxy's renderer of {} for its Iris pipeline", level.dimension().location());
             holder.voxy$shutdownRenderer();
-            IPVoxyPortalView.beginRendererCreation(level);
-            try {
-                holder.voxy$createRenderer();
-            }
-            finally {
-                IPVoxyPortalView.endRendererCreation();
-            }
+            IPVoxyRendererCreation.create(levelRenderer, level);
         });
     }
 }
