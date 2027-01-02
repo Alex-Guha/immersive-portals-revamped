@@ -71,7 +71,7 @@ public final class IPAileronCompat {
     }
 
     /** The field a mixin added under this name, or under a name ending with it (a renamed unique field). */
-    private static Field field(Class<?> owner, String name, Class<?> type) throws NoSuchFieldException {
+    static Field field(Class<?> owner, String name, Class<?> type) throws NoSuchFieldException {
         Field found = null;
         for (Field f : owner.getDeclaredFields()) {
             if (f.getType() != type) {

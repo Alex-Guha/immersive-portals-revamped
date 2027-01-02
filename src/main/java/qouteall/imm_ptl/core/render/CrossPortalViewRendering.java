@@ -20,6 +20,7 @@ import qouteall.imm_ptl.core.IPCGlobal;
 import qouteall.imm_ptl.core.IPGlobal;
 import qouteall.imm_ptl.core.ScaleUtils;
 import qouteall.imm_ptl.core.commands.PortalCommand;
+import qouteall.imm_ptl.core.compat.IPHypertubeCompat;
 import qouteall.imm_ptl.core.ducks.IECamera;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
@@ -85,12 +86,15 @@ public class CrossPortalViewRendering {
         float lastCameraY = ((IECamera) RenderStates.originalCamera).ip_getLastCameraY();
         ((IECamera) camera1).ip_setCameraY(cameraY, lastCameraY);
         Camera camera = camera1;
+        // Immersive Aeronautics: Hypertubes' camera eases by the time since this camera's last setup
+        IPHypertubeCompat.carryCameraTime(RenderStates.originalCamera, camera);
         camera.setup(
             client.level, cameraEntity,
             isThirdPerson(),
             isFrontView(),
             RenderStates.getPartialTick()
         );
+        IPHypertubeCompat.carryCameraTime(camera, RenderStates.originalCamera);
         // Immersive Aeronautics: where the main camera will be, mods that move only it included (afterMainView)
         probePos = camera.getPosition();
         probeFrame = RenderStates.frameIndex;
