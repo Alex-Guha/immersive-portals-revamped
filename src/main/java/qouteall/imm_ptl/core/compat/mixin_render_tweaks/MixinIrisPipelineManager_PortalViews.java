@@ -64,6 +64,7 @@ public class MixinIrisPipelineManager_PortalViews {
                 // Immersive Aeronautics: the view pack's pipeline in the same pause
                 IPIrisViewPack.onIrisPipelineMade(dimension);
             }
+            IPIrisPortalViewPipelines.attachVoxy(dimension, made);
             return made;
         }
         Map<NamespacedId, WorldRenderingPipeline> own = pipelinesPerDimension;
@@ -79,6 +80,9 @@ public class MixinIrisPipelineManager_PortalViews {
         if (!existed && views.get(dimension) == pipeline) {
             IPIrisPortalViewPipelines.onCreated(dimension, pipeline);
             IPIrisViewPack.onIrisPipelineMade(dimension);
+        }
+        if (!IPIrisPortalViewPipelines.attachVoxy(dimension, pipeline)) {
+            return original.call(dimension);
         }
         return pipeline;
     }

@@ -10,6 +10,7 @@
   "client": [
     "IPVoxyIrisPipelineManagerAccessor",
     "IPVoxyIrisRenderPipelineAccessor",
+    "IPVoxyRenderSystemAccessor",
     "IPVoxyViewportSelectorAccessor",
     "MixinLevelRenderer_VoxyCreationLevel",
     "MixinSodiumDefaultChunkRenderer_VoxyStencil",
@@ -18,6 +19,7 @@
     "MixinVoxyDistantExtras_PlayerWorldOnly",
     "MixinVoxyDistantLaserRenderer_PlayerWorldOnly",
     "MixinVoxyDistantTrackRenderer_PortalEdges",
+    "MixinVoxyIrisPipelineData_UniformOrder",
     "MixinVoxyKineticSnapshots_PlayerWorldOnly",
     "MixinVoxyMDICSectionRenderer_OwnLevel",
     "MixinVoxyMipGen_OneAtATime",

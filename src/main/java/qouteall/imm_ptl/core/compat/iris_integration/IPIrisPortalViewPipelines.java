@@ -22,8 +22,10 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -49,8 +51,8 @@ import java.util.UUID;
  * the place of a more nested one, and any view left over shares with the most nested: the views the player looks at
  * directly fill the most screen and show a shared history the most.
  * <p>
- * Not while Voxy's LODs are bound to the player's pipeline: a Voxy render system binds one pipeline
- * ({@code IPVoxyIrisPipelines}), so another pipeline would have no LODs; those views keep sharing.
+ * With Voxy, a render system draws its LODs through one Iris pipeline at a time: each pass attaches it to its own
+ * ({@link #attachVoxy}). Where that is not possible, the dimension's views keep sharing.
  */
 public final class IPIrisPortalViewPipelines {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -69,6 +71,9 @@ public final class IPIrisPortalViewPipelines {
         List.of(new HashMap<>(), new HashMap<>(), new HashMap<>());
 
     private static final Map<NamespacedId, View[]> VIEWS = new HashMap<>();
+
+    /** Dimensions whose Voxy render system cannot be attached to a view's pipeline, until the pipelines are remade. */
+    private static final Set<NamespacedId> SHARED = new HashSet<>();
 
     private static final class View {
         final UUID portal;
@@ -95,7 +100,7 @@ public final class IPIrisPortalViewPipelines {
             return null;
         }
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || (VOXY && VoxyHook.bindsVoxy(level))) {
+        if (level == null || SHARED.contains(dimension)) {
             return null;
         }
         int view = viewOfPass(dimension);
@@ -104,23 +109,55 @@ public final class IPIrisPortalViewPipelines {
     }
 
     /**
-     * {@code IPVoxyIrisPipelines.bindsVoxy}, found by name: the Voxy compat is left out of a build with
+     * With the pipeline of a pass ready: Voxy's LODs of the drawn level go through it. Returns false when they cannot;
+     * the pass then has to take the dimension's own pipeline, and so do the dimension's later views.
+     */
+    public static boolean attachVoxy(NamespacedId dimension, WorldRenderingPipeline pipeline) {
+        if (!VOXY || VoxyHook.attach(dimension, pipeline)) {
+            return true;
+        }
+        if (SHARED.add(dimension)) {
+            LOGGER.warn("[IPIris] Voxy cannot draw through another Iris pipeline of {}: its portal views share one",
+                dimension);
+        }
+        return false;
+    }
+
+    /**
+     * {@code IPVoxyIrisPipelines.bindsVoxy} and {@code attachToPass}, found by name: the Voxy compat is left out of a build with
      * {@code -PwithoutVoxy} (a clone without the Roxy-patched Voxy jar it compiles against), and this class must compile
      * without it. A holder, so the Voxy class loads where it did when this called it directly: at the first call with
      * Voxy installed. A jar without the Voxy compat answers false, as if no render system bound a pipeline.
      */
     private static final class VoxyHook {
-        private static final @Nullable MethodHandle BINDS_VOXY = find();
+        private static final @Nullable MethodHandle BINDS_VOXY =
+            find("bindsVoxy", MethodType.methodType(boolean.class, ClientLevel.class));
+        private static final @Nullable MethodHandle ATTACH = find("attachToPass",
+            MethodType.methodType(boolean.class, NamespacedId.class, WorldRenderingPipeline.class));
 
-        private static @Nullable MethodHandle find() {
+        private static @Nullable MethodHandle find(String name, MethodType type) {
             try {
                 Class<?> pipelines = Class.forName("qouteall.imm_ptl.core.compat.voxy_integration.IPVoxyIrisPipelines");
-                return MethodHandles.lookup().findStatic(
-                    pipelines, "bindsVoxy", MethodType.methodType(boolean.class, ClientLevel.class));
+                return MethodHandles.lookup().findStatic(pipelines, name, type);
             }
             catch (ReflectiveOperationException e) {
                 LOGGER.warn("[IPIris] Voxy is installed but this jar was built without its compat: {}", e.toString());
                 return null;
+            }
+        }
+
+        static boolean attach(NamespacedId dimension, WorldRenderingPipeline pipeline) {
+            if (ATTACH == null) {
+                return true;
+            }
+            try {
+                return (boolean) ATTACH.invokeExact(dimension, pipeline);
+            }
+            catch (RuntimeException | Error e) {
+                throw e;
+            }
+            catch (Throwable e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -191,5 +228,6 @@ public final class IPIrisPortalViewPipelines {
     public static void onDestroyed() {
         PIPELINES.forEach(Map::clear);
         VIEWS.clear();
+        SHARED.clear();
     }
 }
