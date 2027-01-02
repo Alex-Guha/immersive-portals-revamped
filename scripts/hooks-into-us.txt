@@ -19,6 +19,11 @@ watch create-aeronautics-gadgets-and-gizmos w3qG0M47 2.2.4
 watch physicsmod J2nDhjf2 3.0.37
 watch spectrum SFAcr6AP 1.13.1-1.21.1-neo
 
+# The Roxy release whose Voxy our Voxy compat is written for, "roxy <Modrinth slug> <version id> <version>": the
+# dependency check runs a newer one on Voxy (scripts/roxy-voxy.py), builds and checks our jar against the result, and
+# lists the calls it newly adds to Voxy.
+roxy roxy SQcEe4E5 0.5.1+1.21.1-neoforge
+
 # Create: Simurail (github.com/Crystaelix/Create-Simurail): required mixins (defaultRequire 1) into IPStraddleSessions,
 # its Session's fields and IPStraddleRender
 mod create-simurail Vvqn2Qyr 0.1.10+mc1.21.1 simurail.mixins.json com/crystaelix/simurail/mixin
