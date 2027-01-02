@@ -5,7 +5,8 @@
 # Run by hand with a tag to upload (or retry) an already published release, to one site or both, or as a dry run that
 # checks the tokens and prints what would be sent; a site that already has the version is skipped.
 # A published release is also posted to the Discord server, 15 minutes after its upload, under a link to its file on
-# CurseForge, which reviews a new file for up to about 10 minutes (scripts/post-discord.py; discord.yml reposts by hand).
+# CurseForge, which reviews a new file for up to about 10 minutes, and pings the releases role (scripts/post-discord.py;
+# discord.yml reposts by hand).
 name: Publish
 
 on:
@@ -79,4 +80,4 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           CURSEFORGE_FILE: ${{ needs.upload.outputs.curseforge_file_id }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: python3 scripts/post-discord.py "$TAG" --curseforge-file "$CURSEFORGE_FILE"
+        run: python3 scripts/post-discord.py "$TAG" --curseforge-file "$CURSEFORGE_FILE" --ping

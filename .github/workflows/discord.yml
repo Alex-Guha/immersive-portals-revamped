@@ -9,6 +9,10 @@ on:
       tag:
         description: Release tag to post, e.g. v2.10.0
         required: true
+      ping:
+        description: Ping the releases role again
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,5 +30,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          PING: ${{ inputs.ping && '--ping' || '' }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: python3 scripts/post-discord.py "$TAG"
+        run: python3 scripts/post-discord.py "$TAG" $PING
