@@ -265,6 +265,8 @@ public class MyGameRenderer {
         IPFrustumCapture.beginPass(worldRenderer);
         // Immersive Aeronautics: the view gets the main view's Aileron camera roll
         qouteall.imm_ptl.core.compat.IPAileronCompat.beforeView(newCamera, oldCamera);
+        // Immersive Aeronautics: Hypertubes' camera eases by the frame's time, not by its longest step for each view
+        qouteall.imm_ptl.core.compat.IPHypertubeCompat.carryCameraTime(oldCamera, newCamera);
         //invoke rendering
         invokeWrapper.accept(() -> {
             client.getProfiler().push("render_portal_content");
@@ -274,6 +276,7 @@ public class MyGameRenderer {
             client.getProfiler().pop();
         });
         
+        qouteall.imm_ptl.core.compat.IPHypertubeCompat.carryCameraTime(newCamera, oldCamera);
         IPFrustumCapture.endPass(worldRenderer);
         qouteall.imm_ptl.core.compat.IPBadOptimizationsCompat.afterPortalPass(newWorld, boSkyColor);
         qouteall.imm_ptl.core.compat.IPDatabankCompat.afterPortalPass(databankViewMatrix);
