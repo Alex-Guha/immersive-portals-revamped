@@ -95,6 +95,8 @@ public final class IPShipPortalAnchors {
     /** The chunks around a ship's last position that must tick before it counts as missing (the ship may be longer). */
     private static final int MISSING_CHECK_CHUNKS = 2;
     private static final int INTEGRITY_INTERVAL = 10;
+    /** Frame checks in a row that must miss a fixed far end before it counts as gone (its chunk may only just be loaded). */
+    private static final int FAR_END_GONE_CHECKS = 3;
 
     /** Loaded holders (portals carrying a driver on either side of their animation), by portal UUID. */
     private static final Map<UUID, Portal> HOLDERS = new HashMap<>();
@@ -111,6 +113,12 @@ public final class IPShipPortalAnchors {
     private static final Set<UUID> MAYBE_REMOVED = new HashSet<>();
     /** Mounts to shatter at the end of the tick (never from inside their own tick), with the reason. */
     private static final Map<Portal, String> TO_SHATTER = new LinkedHashMap<>();
+    /** Portals of mounted clusters destroyed since the last tick other than by shattering, with their cluster's holder (null: not loaded). */
+    private static final Map<Portal, Portal> LOST = new LinkedHashMap<>();
+    /** Holder UUID -> frame checks in a row that found its fixed far end gone. */
+    private static final Map<UUID, Integer> FAR_END_GONE = new HashMap<>();
+    /** True while this class breaks portals itself: their removal is no loss to handle. */
+    private static boolean breaking;
 
     private IPShipPortalAnchors() {
     }
@@ -125,8 +133,10 @@ public final class IPShipPortalAnchors {
             }
         });
         NeoForge.EVENT_BUS.addListener(EntityLeaveLevelEvent.class, event -> {
-            if (!event.getLevel().isClientSide() && event.getEntity() instanceof Portal) {
-                HOLDERS.remove(event.getEntity().getUUID());
+            if (!event.getLevel().isClientSide() && event.getEntity() instanceof final Portal portal) {
+                HOLDERS.remove(portal.getUUID());
+                FAR_END_GONE.remove(portal.getUUID());
+                noteLost(portal);
             }
         });
         SableEventPlatform.INSTANCE.onSubLevelContainerReady((level, container) -> {
@@ -158,11 +168,14 @@ public final class IPShipPortalAnchors {
         REMOVED_CARRIERS.clear();
         MAYBE_REMOVED.clear();
         TO_SHATTER.clear();
+        LOST.clear();
+        FAR_END_GONE.clear();
     }
 
     /** End of a server tick: moves mounted portals whose holder did not tick, shatters what was scheduled. */
     public static void tick(final MinecraftServer server) {
         finishBrokenLinks(server);
+        handleLost();
         tickUntickedHolders(server);
         if (!MAYBE_REMOVED.isEmpty()) {
             for (final UUID carrierId : new ArrayList<>(MAYBE_REMOVED)) {
@@ -238,12 +251,27 @@ public final class IPShipPortalAnchors {
         if (portal.level() != ship.getLevel()) {
             return false;
         }
-        final Portal holder = portal.getAnimationHolder();
+        final Portal holder = holderOf(portal);
         if (holder != null) {
             return carries(holder, ship.getUniqueId());
         }
         final BlockPos anchor = plotAnchor(portal);
         return anchor != null && Sable.HELPER.getContaining(portal.level(), anchor) == ship;
+    }
+
+    /** The holder of {@code portal}'s cluster, also one destroyed this tick whose mount is not dealt with yet, or null. */
+    @Nullable
+    private static Portal holderOf(final Portal portal) {
+        final Portal holder = portal.getAnimationHolder();
+        if (holder != null || LOST.isEmpty()) {
+            return holder;
+        }
+        for (final Portal lost : LOST.keySet()) {
+            if (isHolder(lost) && clusterIds(lost).contains(portal.getUUID())) {
+                return lost;
+            }
+        }
+        return null;
     }
 
     /** A block of {@code portal}'s frame shape when it is in a ship's plot, or null (no frame, or one in the world). */
@@ -256,7 +284,7 @@ public final class IPShipPortalAnchors {
 
     /** @return the ships carrying {@code portal}'s cluster, at either end, loaded or not; empty for a portal not mounted */
     public static Set<UUID> carriersOf(final Portal portal) {
-        final Portal holder = portal.getAnimationHolder();
+        final Portal holder = holderOf(portal);
         if (holder == null) {
             return Set.of();
         }
@@ -281,7 +309,7 @@ public final class IPShipPortalAnchors {
     /** @return the carriers of {@code portal}'s cluster, all of them loaded on this server, or null */
     @Nullable
     public static Mount mountFor(final Portal portal) {
-        final Portal holder = portal.getAnimationHolder();
+        final Portal holder = holderOf(portal);
         if (holder == null) {
             return null;
         }
@@ -514,15 +542,38 @@ public final class IPShipPortalAnchors {
         if (portal.isRemoved() || broken.contains(portal.getUUID())) {
             return;
         }
+        final Portal holder = portal.getAnimationHolder();
+        final Set<UUID> gone = new HashSet<>();
+        if (holder != null && isFixedFarEndGone(holder)) {
+            // the portals that led to it still have its ids
+            gone.addAll(clusterIds(holder));
+            final Portal flipped = left(PortalExtension.get(holder).flippedPortal);
+            if (flipped != null) {
+                gone.addAll(clusterIds(flipped));
+                gone.remove(flipped.getUUID());
+            }
+            gone.remove(holder.getUUID());
+        }
+        shatterCluster(portal, holder, gone, reason);
+    }
+
+    /**
+     * Shatters what is left of {@code portal}'s cluster ({@code portal} itself may be gone already). {@code gone}: ids of
+     * portals that no longer exist, so nothing waits for them.
+     */
+    private static void shatterCluster(final Portal portal, @Nullable final Portal holder, final Set<UUID> gone, final String reason) {
+        final IPShipPortalBrokenLinks broken = IPShipPortalBrokenLinks.of(MiscHelper.getServer());
         LOGGER.info("[IPShipPortal] shattering {}: {}", portal, reason);
-        IPShipPortalsAPIImpl.fireShattered(portal, reason);
         final List<Portal> members = new ArrayList<>();
         PortalExtension.forClusterPortals(portal, p -> {
             if (!members.contains(p)) {
                 members.add(p);
             }
         });
+        // listeners hear of it before the portals go: a part destroyed already is not the one to show them
+        IPShipPortalsAPIImpl.fireShattered(members.stream().filter(p -> !p.isRemoved()).findFirst().orElse(portal), reason);
         final Set<UUID> memberIds = members.stream().map(Portal::getUUID).collect(Collectors.toSet());
+        memberIds.addAll(gone);
         for (final Portal member : members) {
             for (final UUID id : clusterIds(member)) {
                 if (!memberIds.contains(id)) {
@@ -530,23 +581,146 @@ public final class IPShipPortalAnchors {
                 }
             }
         }
-        final Portal holder = portal.getAnimationHolder();
-        final List<Portal> breaking = new ArrayList<>();
+        final List<Portal> toBreak = new ArrayList<>();
         for (final Portal member : members) {
             HOLDERS.remove(member.getUUID());
             MISSING.remove(member.getUUID());
+            if (member.isRemoved()) {
+                continue;
+            }
             if (waitsForItsShip(holder, member)) {
                 broken.add(member.getUUID());
                 makeInert(member);
             } else {
-                breaking.add(member);
+                toBreak.add(member);
             }
         }
         final Set<String> effectsAt = new HashSet<>();
-        for (final Portal member : breaking) {
+        for (final Portal member : toBreak) {
             shatterEffectsOnce(effectsAt, member);
         }
-        breaking.forEach(IPShipPortalAnchors::breakPortal);
+        toBreak.forEach(IPShipPortalAnchors::breakPortal);
+    }
+
+    // ---- portals of a mounted cluster destroyed from outside ----
+
+    /**
+     * A portal left its level. When it was destroyed (a command, its frame, another mod) and its cluster is on a ship, the
+     * rest of the cluster is dealt with at the end of the tick ({@link #handleLost}): the mount is on one portal of the
+     * cluster, and the others would stay behind in the world, where the ship goes through them.
+     */
+    private static void noteLost(final Portal portal) {
+        if (breaking || portal.getRemovalReason() == null || !portal.getRemovalReason().shouldDestroy()) {
+            return;
+        }
+        final Portal holder = portal.getAnimationHolder();
+        if ((holder != null && isHolder(holder)) || plotAnchor(portal) != null) {
+            LOST.put(portal, holder);
+        }
+    }
+
+    /**
+     * A nether portal is one thing: with a part of it gone the rest shatters. Custom portals are removed one by one on
+     * purpose (commands, a portal gun closing one end), so there the mount goes to a portal that is left.
+     */
+    private static void handleLost() {
+        if (LOST.isEmpty()) {
+            return;
+        }
+        final Map<Portal, Portal> lost = new LinkedHashMap<>(LOST);
+        final Set<UUID> gone = lost.keySet().stream().map(Portal::getUUID).collect(Collectors.toSet());
+        for (final Map.Entry<Portal, Portal> entry : lost.entrySet()) {
+            final Portal portal = entry.getKey();
+            try {
+                if (!(portal instanceof BreakablePortalEntity)) {
+                    handOverMount(portal);
+                } else if (hasRest(portal, gone)) {
+                    shatterCluster(portal, entry.getValue(), gone, "a part of it was removed");
+                }
+            } catch (final RuntimeException e) {
+                LOGGER.warn("[IPShipPortal] could not deal with the rest of {}", portal, e);
+            }
+        }
+        LOST.clear();
+    }
+
+    /** Whether portals of {@code portal}'s cluster are left that do not wait to break already, loaded or not. */
+    private static boolean hasRest(final Portal portal, final Set<UUID> gone) {
+        final IPShipPortalBrokenLinks broken = IPShipPortalBrokenLinks.of(MiscHelper.getServer());
+        final Set<UUID> rest = clusterIds(portal);
+        rest.removeAll(gone);
+        PortalExtension.forConnectedPortals(portal, p -> {
+            if (p.isRemoved()) {
+                rest.remove(p.getUUID());
+            }
+        });
+        rest.removeIf(broken::contains);
+        return !rest.isEmpty();
+    }
+
+    /** Mounts each end of the destroyed holder {@code lost} that still has a portal on a portal left of its cluster. */
+    private static void handOverMount(final Portal lost) {
+        if (!isHolder(lost)) {
+            return;
+        }
+        final PortalExtension links = PortalExtension.get(lost);
+        final Portal flipped = left(links.flippedPortal);
+        final Portal far = left(links.reversePortal) != null ? links.reversePortal : left(links.parallelPortal);
+        final Portal into = flipped != null ? flipped : far;
+        if (into == null || isHolder(into) || (far != null && isHolder(far))) {
+            return;
+        }
+        if (TICKED.contains(lost.getUUID())) {
+            // the cluster moved this tick already; IP clears every driver of a portal moved twice in one tick
+            TICKED.add(into.getUUID());
+        }
+        for (final boolean lostSide : SIDES) {
+            final End end = new End(lost, lostSide);
+            final IPShipPortalDriver driver = end.driver();
+            final UnilateralPortalState plot = end.plotState();
+            if (driver == null || plot == null || (lostSide ? flipped : far) == null) {
+                continue;
+            }
+            final boolean intoSide = (into == flipped) == lostSide;
+            final UnilateralPortalState world = intoSide ? into.getThisSideState() : into.getOtherSideState();
+            final UnilateralPortalState intoPlot = plotStateLike(plot, end.worldState(), world);
+            attach(into, intoSide, driver.carrier, intoPlot, DeltaUnilateralPortalState.fromDiff(intoPlot, world));
+        }
+    }
+
+    @Nullable
+    private static Portal left(@Nullable final Portal portal) {
+        return portal == null || portal.isRemoved() ? null : portal;
+    }
+
+    /**
+     * {@code state}, another portal's world state of the end that is at {@code plot} in its ship's plot and at
+     * {@code world} in the world, in that plot: the same place, with {@code state}'s own orientation convention.
+     */
+    private static UnilateralPortalState plotStateLike(final UnilateralPortalState plot, final UnilateralPortalState world,
+                                                       final UnilateralPortalState state) {
+        final DQuaternion toPlot = plot.orientation().hamiltonProduct(world.orientation().getConjugated());
+        // a scaled carrier's end is larger in the world than in its plot (Create: Pocket Sized)
+        final double toPlotSize = world.width() == 0 ? 1.0 : plot.width() / world.width();
+        return new UnilateralPortalState.Builder().from(state)
+                .position(plot.position()).orientation(toPlot.hamiltonProduct(state.orientation()))
+                .width(state.width() * toPlotSize).height(state.height() * toPlotSize)
+                .thickness(state.thickness() * toPlotSize).build();
+    }
+
+    /**
+     * Whether the far end of {@code holder}, fixed in the world, no longer exists although its place is loaded: it broke
+     * while this end was not loaded, and nothing else tells this end.
+     */
+    private static boolean isFixedFarEndGone(final Portal holder) {
+        if (!(holder instanceof final BreakablePortalEntity breakable) || breakable.isOneWay() || driverOf(holder, false) != null
+                || !holder.isOtherSideChunkLoaded() || !(holder.getDestWorld() instanceof final ServerLevel level)
+                || !level.areEntitiesLoaded(ChunkPos.asLong(BlockPos.containing(holder.getDestPos())))) {
+            return false;
+        }
+        final PortalExtension links = PortalExtension.get(holder);
+        return left(links.reversePortal) == null && left(links.parallelPortal) == null
+                && level.getEntity(breakable.reversePortalId) == null;
     }
 
     /** The ids of the portals linked to {@code portal}, whether loaded or not. */
@@ -583,6 +757,15 @@ public final class IPShipPortalAnchors {
     }
 
     private static void breakPortal(final Portal portal) {
+        breaking = true;
+        try {
+            breakPortalUnnoticed(portal);
+        } finally {
+            breaking = false;
+        }
+    }
+
+    private static void breakPortalUnnoticed(final Portal portal) {
         if (!(portal instanceof final BreakablePortalEntity breakable)) {
             portal.remove(Entity.RemovalReason.KILLED);
             return;
@@ -666,6 +849,15 @@ public final class IPShipPortalAnchors {
             final int range = IPConfig.getConfig().shipPortalRangeChunks;
             if (strain > range) {
                 scheduleShatter(holder, String.format("its link is under a strain of %.1f chunks, past the range of %d", strain, range));
+                return;
+            }
+        }
+        if (tick % INTEGRITY_INTERVAL == 0) {
+            if (!isFixedFarEndGone(holder)) {
+                FAR_END_GONE.remove(holder.getUUID());
+            } else if (FAR_END_GONE.merge(holder.getUUID(), 1, Integer::sum) >= FAR_END_GONE_CHECKS) {
+                FAR_END_GONE.remove(holder.getUUID());
+                scheduleShatter(holder, "its other end is gone");
                 return;
             }
         }
@@ -780,16 +972,8 @@ public final class IPShipPortalAnchors {
                 // the far end in the holder's terms: the end's plot state, with the holder's orientation convention
                 // for its other side (its other side and the other portal's own side are the same end right now:
                 // whichever updated last set the other with rectifyClusterPortals)
-                final UnilateralPortalState fromWorld = from.getThisSideState();
-                final UnilateralPortalState fromPlot = from.animation.thisSideReferenceState;
-                final UnilateralPortalState intoWorld = into.getOtherSideState();
-                final DQuaternion toPlot = fromPlot.orientation().hamiltonProduct(fromWorld.orientation().getConjugated());
-                // a scaled carrier's end is larger in the world than in its plot (Create: Pocket Sized)
-                final double toPlotSize = fromWorld.width() == 0 ? 1.0 : fromPlot.width() / fromWorld.width();
-                final UnilateralPortalState plot = new UnilateralPortalState.Builder().from(intoWorld)
-                        .position(fromPlot.position()).orientation(toPlot.hamiltonProduct(intoWorld.orientation()))
-                        .width(intoWorld.width() * toPlotSize).height(intoWorld.height() * toPlotSize)
-                        .thickness(intoWorld.thickness() * toPlotSize).build();
+                final UnilateralPortalState plot = plotStateLike(from.animation.thisSideReferenceState,
+                        from.getThisSideState(), into.getOtherSideState());
                 into.animation.otherSideAnimations.add(moved);
                 into.animation.otherSideReferenceState = plot;
                 LOGGER.info("[IPShipPortal] {} takes the mount of {} on ship {} as its far end", into, from, moved.carrier);

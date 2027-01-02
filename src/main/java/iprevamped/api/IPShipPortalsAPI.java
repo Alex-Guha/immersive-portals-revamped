@@ -113,8 +113,9 @@ public final class IPShipPortalsAPI {
         /**
          * {@code portal}'s cluster, mounted on a ship, is being shattered: its ship was removed, went through a portal,
          * was not loaded for too long, was packed into a Create: Pocket Sized case, its link is under too much strain,
-         * or ship-mounted portals were switched off. Called on the server before the cluster's portals are removed (a
-         * portal of it whose ship is not loaded is made inert instead). {@code reason} is in words, for a log.
+         * ship-mounted portals were switched off, or a part of a nether portal was destroyed. Called on the server before
+         * the cluster's portals are removed (a portal of it whose ship is not loaded is made inert instead); when a part
+         * was destroyed, {@code portal} is one that is left, if any is loaded. {@code reason} is in words, for a log.
          */
         void shattered(Portal portal, String reason);
     }
