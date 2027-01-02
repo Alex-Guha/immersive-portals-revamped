@@ -59,10 +59,6 @@ public class ImmPtlChunkTracking {
                 beforeRemovingDimensionEvent -> ImmPtlChunkTracking.onDimensionRemove(beforeRemovingDimensionEvent.dimension));
     }
 
-    public static void onChunkProvidedDeferred(LevelChunk chunk) {
-        // do nothing for now
-    }
-
     // if the player object is recreated, pass in the old player object
     public static void removePlayerFromChunkTrackersAndEntityTrackers(ServerPlayer oldPlayer) {
         for (ServerLevel world : oldPlayer.server.getAllLevels()) {

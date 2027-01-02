@@ -1,71 +1,56 @@
+/*
+ * Immersive Portals Revamped - modified file.
+ * Original: Immersive Portals for NeoForge (iPortalTeam; Apache License 2.0).
+ * Modified for Immersive Portals Revamped, 2026; changes are marked "Immersive Aeronautics:"
+ * in the code and summarised in changelog/. This project's changes are licensed under the
+ * PolyForm Shield License 1.0.0; the original code stays under the Apache License 2.0. See NOTICE.
+ */
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import net.minecraft.client.renderer.culling.Frustum;
 import org.joml.FrustumIntersection;
-import org.joml.Vector4f;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
-import qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
 import qouteall.imm_ptl.core.render.TransformationManager;
 import qouteall.q_misc_util.Helper;
 import qouteall.q_misc_util.my_util.LimitedLogger;
 
-@Mixin(Frustum.class)
+// Immersive Aeronautics: priority 2000, as an injection at a call crashes if another mod overwrites the method at the
+// same or a higher priority
+@Mixin(value = Frustum.class, priority = 2000)
 public abstract class MixinFrustum_FixDeadLoop {
-    @Shadow
-    private double camX;
-    
-    @Shadow
-    private double camY;
-    
-    @Shadow
-    private double camZ;
-    
-    @Shadow
-    private Vector4f viewVector;
-    
-    @Shadow @Final private FrustumIntersection intersection;
-    private static LimitedLogger limitedLogger = new LimitedLogger(10);
+    @Unique
+    private static final LimitedLogger ip_limitedLogger = new LimitedLogger(10);
     
     /**
      * Make it to not deadloop when using isometric view.
      * Also make it to not deadloop even if the projection matrix is broken. (In normal cases the projection should not be broken.)
-     *
-     * @author qouteall
-     * @reason Hard to do by injection or redirection
+     * Immersive Aeronautics: ends vanilla's loop through its condition instead of overwriting the method, so other mods'
+     * injectors into it find their targets. The loop goes on until this answers -2 (inside).
      */
-    @Overwrite
-    @IPVanillaCopy
-    public Frustum offsetToFullyIncludeCameraCube(int gridSize) {
-        if (TransformationManager.isIsometricView) {
-            return (Frustum) (Object) this;
+    @ModifyExpressionValue(
+        method = "offsetToFullyIncludeCameraCube",
+        at = @At(value = "INVOKE", target = "Lorg/joml/FrustumIntersection;intersectAab(FFFFFF)I", remap = false),
+        require = 0
+    )
+    private int ip_limitSteps(int original, @Share("steps") LocalIntRef steps) {
+        if (original == FrustumIntersection.INSIDE || TransformationManager.isIsometricView) {
+            return FrustumIntersection.INSIDE;
         }
         
-        double minX = Math.floor(this.camX / (double) gridSize) * (double) gridSize;
-        double minY = Math.floor(this.camY / (double) gridSize) * (double) gridSize;
-        double minZ = Math.floor(this.camZ / (double) gridSize) * (double) gridSize;
-        double maxX = Math.ceil(this.camX / (double) gridSize) * (double) gridSize;
-        double maxY = Math.ceil(this.camY / (double) gridSize) * (double) gridSize;
-        double maxZ = Math.ceil(this.camZ / (double) gridSize) * (double) gridSize;
-        
-        int countLimit = 10; // limit the loop count
-        
-        while (this.intersection.intersectAab((float) (minX - this.camX), (float) (minY - this.camY), (float) (minZ - this.camZ), (float) (maxX - this.camX), (float) (maxY - this.camY), (float) (maxZ - this.camZ))!= -2) {
-            this.camX -= (double) (this.viewVector.x() * 4.0F);
-            this.camY -= (double) (this.viewVector.y() * 4.0F);
-            this.camZ -= (double) (this.viewVector.z() * 4.0F);
-            countLimit--;
-            if (countLimit <= 0) {
-                limitedLogger.invoke(() -> {
-                    Helper.err("the projection matrix and the frustum are abnormal");
-                    new Throwable().printStackTrace();
-                });
-                break;
-            }
+        if (steps.get() >= 10) {
+            ip_limitedLogger.invoke(() -> {
+                Helper.err("the projection matrix and the frustum are abnormal");
+                new Throwable().printStackTrace();
+            });
+            return FrustumIntersection.INSIDE;
         }
         
-        return (Frustum) (Object) this;
+        steps.set(steps.get() + 1);
+        return original;
     }
 }
