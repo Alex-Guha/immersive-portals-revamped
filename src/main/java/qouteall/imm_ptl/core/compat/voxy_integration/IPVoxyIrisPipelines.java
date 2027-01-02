@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import me.cortex.voxy.client.core.AbstractRenderPipeline;
 import me.cortex.voxy.client.core.IGetVoxyRenderSystem;
 import me.cortex.voxy.client.core.IrisVoxyRenderPipeline;
+import me.cortex.voxy.client.core.VoxyRenderSystem;
 import me.cortex.voxy.client.iris.IGetIrisVoxyPipelineData;
 import me.cortex.voxy.client.iris.IrisVoxyRenderPipelineData;
 import net.irisshaders.iris.Iris;
@@ -21,13 +22,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL45C;
 import org.slf4j.Logger;
 import qouteall.imm_ptl.core.IPGlobal;
+import qouteall.imm_ptl.core.compat.iris_integration.IPIrisPortalViewPipelines;
 import qouteall.imm_ptl.core.compat.mixin_voxy.IPVoxyIrisPipelineManagerAccessor;
 import qouteall.imm_ptl.core.compat.mixin_voxy.IPVoxyIrisRenderPipelineAccessor;
+import qouteall.imm_ptl.core.compat.mixin_voxy.IPVoxyRenderSystemAccessor;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 
 /**
@@ -43,6 +49,11 @@ import java.util.WeakHashMap;
  * when the pipeline it would take changes (the dimension's pipeline made, the pack reloaded or switched off). Each
  * renderer is rebuilt at most once per pipeline it is after, so a pipeline that cannot be bound does not rebuild every
  * frame.
+ * <p>
+ * A portal view that would share its dimension's Iris pipeline with another view has one of its own
+ * ({@link IPIrisPortalViewPipelines}), made from the same pack for the same dimension. The dimension's render system is
+ * attached to the pipeline of each pass as the pass begins ({@link #attachToPass}): its compiled shaders are the same
+ * for all of them, only the textures, uniforms and buffers they draw with change.
  */
 public final class IPVoxyIrisPipelines {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -116,7 +127,8 @@ public final class IPVoxyIrisPipelines {
         IrisVoxyRenderPipelineData wanted = voxyData(pipelineFor(level));
         IrisVoxyRenderPipelineData mine = own instanceof IrisVoxyRenderPipeline iris
             ? ((IPVoxyIrisRenderPipelineAccessor) iris).ip_getData() : null;
-        if (mine == wanted) {
+        if (mine == wanted
+            || mine != null && mine == voxyData(Iris.getPipelineManager().getPipelineNullable())) {
             return true;
         }
         boolean bindable = wanted == null || wanted.thePipeline == null;
@@ -126,6 +138,77 @@ public final class IPVoxyIrisPipelines {
         // Voxy's plain pipeline draws as it would with a pack that has no Voxy support; one bound to another Iris
         // pipeline's data (a reloaded pack's) does not
         return mine == null;
+    }
+
+    /**
+     * As a pass begins, with Iris's pipeline for it ready: attaches the render system of the drawn level to that
+     * pipeline, when it is attached to another live one of the same dimension. Returns false when it cannot be, so the
+     * pass has to draw through the pipeline it is attached to; true also when there is nothing to attach (no render
+     * system, Voxy's plain pipeline, a pack without Voxy support, a reloaded pack, whose render system is rebuilt).
+     */
+    public static boolean attachToPass(NamespacedId dimension, WorldRenderingPipeline passPipeline) {
+        IrisVoxyRenderPipelineData next = voxyData(passPipeline);
+        if (next == null || !(Minecraft.getInstance().levelRenderer instanceof IGetVoxyRenderSystem holder)) {
+            return true;
+        }
+        VoxyRenderSystem renderSystem = holder.voxy$getRenderSystem();
+        if (renderSystem == null
+            || !(((IPVoxyRenderSystemAccessor) renderSystem).ip_getPipeline() instanceof IrisVoxyRenderPipeline own)) {
+            return true;
+        }
+        IrisVoxyRenderPipelineData current = ((IPVoxyIrisRenderPipelineAccessor) own).ip_getData();
+        if (current == next || !isLive(dimension, current)) {
+            return true;
+        }
+        if (next.thePipeline != null || !sameShaders(current, next)) {
+            return false;
+        }
+        current.thePipeline = null;
+        next.thePipeline = own;
+        ((IPVoxyIrisRenderPipelineAccessor) own).ip_setData(next);
+        attachTargets(own.fb.framebuffer.id, next.opaqueDrawTargets);
+        attachTargets(own.fbTranslucent.framebuffer.id, next.translucentDrawTargets);
+        return true;
+    }
+
+    /** As Voxy's constructor attaches them; the draw buffers stay, being as many. */
+    private static void attachTargets(int framebuffer, int[] textures) {
+        for (int i = 0; i < textures.length; i++) {
+            GL45C.glNamedFramebufferTexture(framebuffer, GL30C.GL_COLOR_ATTACHMENT0 + i, textures[i], 0);
+        }
+    }
+
+    /** Whether {@code data} is of a pipeline Iris or we hold for the dimension, not of one destroyed since. */
+    private static boolean isLive(NamespacedId dimension, IrisVoxyRenderPipelineData data) {
+        Map<NamespacedId, WorldRenderingPipeline> pipelines =
+            ((IPVoxyIrisPipelineManagerAccessor) Iris.getPipelineManager()).ip_getPipelinesPerDimension();
+        if (voxyData(pipelines.get(dimension)) == data) {
+            return true;
+        }
+        for (Map<NamespacedId, WorldRenderingPipeline> views : IPIrisPortalViewPipelines.PIPELINES) {
+            if (voxyData(views.get(dimension)) == data) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether shaders compiled for one pipeline's data read everything from the right place with the other's. */
+    private static boolean sameShaders(IrisVoxyRenderPipelineData a, IrisVoxyRenderPipelineData b) {
+        return Objects.equals(a.opaqueFragPatch(), b.opaqueFragPatch())
+            && Objects.equals(a.translucentFragPatch(), b.translucentFragPatch())
+            && Objects.equals(a.TAA, b.TAA)
+            && a.opaqueDrawTargets.length == b.opaqueDrawTargets.length
+            && a.translucentDrawTargets.length == b.translucentDrawTargets.length
+            && Objects.equals(
+                a.getUniforms() == null ? null : a.getUniforms().layout(),
+                b.getUniforms() == null ? null : b.getUniforms().layout())
+            && Objects.equals(
+                a.getImageSet() == null ? null : a.getImageSet().layout(),
+                b.getImageSet() == null ? null : b.getImageSet().layout())
+            && Objects.equals(
+                a.getSsboSet() == null ? null : a.getSsboSet().layout(),
+                b.getSsboSet() == null ? null : b.getSsboSet().layout());
     }
 
     private static boolean scheduleRebuild(
