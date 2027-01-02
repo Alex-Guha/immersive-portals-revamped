@@ -9,7 +9,10 @@
 The pins are the Modrinth coordinates in build.gradle (maven.modrinth:<project>:<version id or number>), its CurseForge
 coordinates (curse.maven:<slug>-<project id>:<file id>, for mods only on CurseForge, whose files are listed by
 api.cfwidget.com without an API key) and the "mod" lines of scripts/hooks-into-us.txt (mods that hook into us). Its "watch" lines (mods that hook Sable's physics, which
-runs on ours, and mods too large to pin) are only reported, with what each wants before its line is bumped. run changes
+runs on ours, and mods too large to pin) are only reported, with what each wants before its line is bumped. Its "roxy"
+line is the Roxy release whose Voxy our Voxy compat is written for: a newer one is run on Voxy without the game
+(scripts/roxy-voxy.py), our jar is built against the result with the Voxy compat, which no other build here has, and the
+calls Roxy newly adds to Voxy are listed to be read. run changes
 build.gradle and hooks-into-us.txt for each try and puts them back after it, so the tree is as it was; it needs what a
 build needs (JDK 21, deps/ extracted).
 Nothing is bumped for real: the report says which updates break a hook, and a maintainer bumps the pins.
@@ -49,10 +52,14 @@ NOTES = {
                   "or renderAll (MixinPhysicsModMainRenderer, which skips its draw in portal passes), then bump its watch line.",
     "spectrum": "Not built (a 107 MB jar): check with javap that de.dafuqs.spectrum.sound.DimensionReverb$SourceEffects "
                 "still has tick (MixinSpectrumDimensionReverb_PlayerLevel), then bump its watch line.",
+    "roxy": "Read the calls below that Roxy newly adds to Voxy, against its source (github.com/RasaNovum/Roxy): one that "
+            "tells the player's renderer from others (Minecraft.levelRenderer) can switch Voxy off in the dimensions "
+            "behind portals while every hook holds, as shouldCreateVoxyRenderer did in 0.4.2. Then bump its line.",
     "living-horizon-1730768": "Releases every few days. IPLivingHorizonCompat reaches FarPlayerTracker and MobMemory by "
                               "reflection (scripts/reflected-members.txt): a failed check there means mobs may show "
                               "twice after a crossing.",
 }
+ROXY = "hooks-into-us.txt (roxy)"
 WATCH_NOTE = ("Not built: this mod hooks Sable's physics, which runs on our library and our fused step. Run the headless "
               "physics tests with it loaded, read what its new hooks into Sable do, then bump its watch line.")
 
@@ -81,9 +88,9 @@ def pins():
     for project, file_id in re.findall(r'"curse\.maven:([\w.-]+-\d+):(\d+)"', BUILD.read_text()):
         found.append((project, file_id, "build.gradle (CurseForge)"))
     for line in HOOKS.read_text().splitlines():
-        if line.startswith(("mod ", "watch ")):
+        if line.startswith(("mod ", "watch ", "roxy ")):
             kind, project, version_id, *_ = line.split()
-            found.append((project, version_id, "hooks-into-us.txt" + (" (watch)" if kind == "watch" else "")))
+            found.append((project, version_id, "hooks-into-us.txt" + ("" if kind == "mod" else f" ({kind})")))
     return found
 
 
@@ -166,8 +173,29 @@ def apply(update):
                                 f"mod {update['project']} {update['id']} {update['number']} ", text, flags=re.M))
 
 
+def try_roxy(update):
+    """(build ok, checks ok, log) against the Voxy this Roxy makes, with the Voxy compat; the checks are "read the calls"
+    when they pass but Roxy adds other calls to Voxy than the pinned one"""
+    log = []
+    gradle = ["./gradlew", "--console=plain", "-q"]
+    patched = ROOT / "deps" / "voxy-roxy-patched.jar"
+    try:
+        built = (run(gradle + ["writeCompileClasspath"], log)
+                 and run(["python3", "scripts/roxy-voxy.py", "patch", update["id"], str(patched)], log)
+                 and run(gradle + ["build", "-x", "test", "-PallowMissingNatives"], log))
+        checked = built and run(["scripts/check.sh", "--only", "mixins"], log)
+        compared = run(["python3", "scripts/roxy-voxy.py", "calls", update["pinned"], update["id"]], log)
+        if checked and not (compared and ": 0 changed" in log[-1]):
+            checked = "read the calls"
+        return built, checked, log
+    finally:
+        patched.unlink(missing_ok=True)
+
+
 def try_update(update):
     """(build ok, checks ok, log) with this one update applied"""
+    if update["where"] == ROXY:
+        return try_roxy(update)
     saved = {path: path.read_text() for path in (BUILD, HOOKS)}
     deps = ROOT / "deps"
     backup = ROOT / "build" / "deps-before-update"
@@ -215,14 +243,14 @@ def report_updates(updates, results):
         lines.append(f"| {update['project']} ({update['where']}) | {update['pinned_number']} | {update['number']} "
                      f"({update['type']}, `{update['id']}`) | {update['date']} | "
                      f"{'-' if built is None else 'yes' if built else '**no**'} | "
-                     f"{'yes' if checked else '**no**' if built else '-'} |")
+                     f"{checked if isinstance(checked, str) else 'yes' if checked else '**no**' if built else '-'} |")
     for update, (built, checked, log) in zip(updates, results):
         if built is None:
             lines += ["", f"{update['project']} {update['number']}: {NOTES.get(update['project'], WATCH_NOTE)}"]
             continue
         note = NOTES.get(update["project"])
         lines += ["", f"<details><summary>{update['project']} {update['number']}: "
-                  f"{'fine' if checked else 'breaks the build' if not built else 'breaks a hook'}</summary>", ""]
+                  f"{checked if isinstance(checked, str) else 'fine' if checked else 'breaks the build' if not built else 'breaks a hook'}</summary>", ""]
         if note:
             lines += [note, ""]
         lines += ["```", "\n\n".join(log)[-20000:], "```", "</details>"]
@@ -252,7 +280,9 @@ def main():
                 print("watched: not built")
                 continue
             results.append(try_update(update))
-            print("built" if results[-1][0] else "build failed", "/", "checks pass" if results[-1][1] else "checks fail")
+            built, checked, _log = results[-1]
+            print("built" if built else "build failed", "/",
+                  checked if isinstance(checked, str) else "checks pass" if checked else "checks fail")
         out = pathlib.Path(sys.argv[2])
         if updates or missing:
             out.write_text(report(updates, results, current, missing))

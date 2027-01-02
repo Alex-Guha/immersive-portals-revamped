@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false   # the check runs code of the mods it tries (scripts/roxy-voxy.py)
 
       - uses: actions/setup-java@v6
         with:
